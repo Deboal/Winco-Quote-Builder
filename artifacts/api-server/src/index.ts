@@ -2,7 +2,7 @@ import app from "./app";
 import { pool } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureStorage } from "./lib/storage";
-import { seedIfEmpty, migrateFleetToMd500530 } from "./lib/seed";
+import { seedIfEmpty, migrateFleetToMd500530, syncLocals } from "./lib/seed";
 
 async function ensureSessionTable(): Promise<void> {
   await pool.query(`
@@ -47,6 +47,11 @@ async function main(): Promise<void> {
     await migrateFleetToMd500530();
   } catch (err) {
     logger.error({ err }, "Fleet migration failed");
+  }
+  try {
+    await syncLocals();
+  } catch (err) {
+    logger.error({ err }, "Union local sync failed");
   }
 
   app.listen(port, (err) => {

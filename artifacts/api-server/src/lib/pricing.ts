@@ -28,6 +28,10 @@ export const DEFAULT_OT_CONFIG: OtConfig = {
 // A standard 6x10 week under daily OT (8h reg, 2h OT/day x 6 days) = 48 reg + 12 OT.
 const DEFAULT_WEEK = { hoursReg: 48, hoursOt: 12, hoursDt: 0 };
 
+// NEBF (National Electrical Benefit Fund) is an automatic 3% of gross wages,
+// matching the Winco Lineman Rate Calculator.
+const NEBF_RATE = 0.03;
+
 export interface StandardLineDef {
   itemKey: string;
   label: string;
@@ -275,20 +279,24 @@ export async function computeLineman(
     const dtWage = wage * ot.dtMult * hoursDt;
     const grossWage = regWage + otWage + dtWage;
 
-    // Fringes paid per hour worked.
-    const neapPerHr =
+    // Fringes. Flat fringes are paid per hour worked; percentage funds
+    // (NEAP-%, NEBF, Other-%) are calculated on gross wages (reg + OT/DT
+    // premium), matching the Winco Lineman Rate Calculator. NEAP-% and Other-%
+    // are stored as percentage numbers (e.g. 25, 1.1), so divide by 100.
+    const flatTotal =
+      ((local?.hw ?? 0) +
+        (local?.hra ?? 0) +
+        (local?.ltd ?? 0) +
+        (local?.jatc ?? 0) +
+        (local?.otherFlat ?? 0)) *
+      totalHours;
+    const neapTotal =
       local?.neapType === "flat"
-        ? (local?.neapAmount ?? 0)
-        : (local?.neapAmount ?? 0) * wage;
-    const fringePerHr =
-      (local?.hw ?? 0) +
-      (local?.hra ?? 0) +
-      (local?.ltd ?? 0) +
-      (local?.jatc ?? 0) +
-      (local?.otherFlat ?? 0) +
-      neapPerHr +
-      (local?.otherPct ?? 0) * wage;
-    const fringeTotal = fringePerHr * totalHours;
+        ? (local?.neapAmount ?? 0) * totalHours
+        : grossWage * ((local?.neapAmount ?? 0) / 100);
+    const nebfTotal = grossWage * NEBF_RATE;
+    const otherPctTotal = grossWage * ((local?.otherPct ?? 0) / 100);
+    const fringeTotal = flatTotal + neapTotal + nebfTotal + otherPctTotal;
 
     // Payroll burden on wages.
     const straightTimeWages = wage * totalHours; // base-rate wages, premium excluded

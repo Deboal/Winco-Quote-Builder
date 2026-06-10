@@ -22,3 +22,13 @@ Do NOT wrap shared `Layout` inside a `nest` route — `Layout`'s global nav `Lin
 `generateLargeProjectLines` guards on both `aircraftId` and `marginTierId`; if either is missing it returns `[]` and generation silently yields no lines. The pricing math is correct (escalate 2024 base cost by `(1+inflation)^years`, sell = cost/(1-margin)); the failure mode is always *missing inputs on the quote*, not the formula.
 **Why:** the quote workspace pricing form must persist `aircraftRequested` (server matches aircraft by name) and `marginTierId` via `PATCH /quotes/:id`. A form built with `defaultValue` and no onChange/save handler looks functional but saves nothing.
 **How to apply:** when a large-project quote shows no lines, check the quote row has `aircraftRequested` + `marginTierId` set before suspecting pricing.ts.
+
+# Union-local fringe units & gross-wage basis
+On `locals`, NEAP-% and `otherPct` are stored as percentage NUMBERS (e.g. `25`, `1.1`); pricing divides by 100. NEAP flat and every other flat fringe (hw/hra/ltd/jatc/otherFlat) are dollars per hour worked. Percentage funds — NEAP-%, `otherPct`, and the automatic NEBF (3%) — are all computed on **gross wages** (reg + OT premium + DT premium), matching the Winco Lineman Rate Calculator; WC stays on the straight-time basis.
+**Why:** the calculator's `LOCAL_DB` uses percent numbers and a gross-wage basis; the old engine applied percents per straight-time hour and omitted NEBF, so quote labor totals diverged.
+**How to apply:** keep seed values, the locals add/edit UI, and `computeLineman` on the same percent-number + gross-basis convention. Both the standalone compute path and the add-crew-to-quote path share `computeLineman`, so fix there once.
+
+# syncLocals overwrites local rate data every boot
+`syncLocals()` runs on every server start and upserts the full calculator library keyed by `localNumber`, overwriting all fringe/OT/verified/notes fields. It preserves only an already-set (`> 0`) `hourlyWage`.
+**Why:** the task's requirement was to keep the app's locals aligned to the calculator's rate library idempotently.
+**How to apply:** admin edits to a local's fringes (Task #3 UI) will be reverted on restart unless syncLocals is changed to a one-time/guarded load or to skip user-modified rows.

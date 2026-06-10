@@ -12,6 +12,7 @@ import {
   burdenConfigTable,
   classificationsTable,
 } from "@workspace/db";
+import type { OtConfig } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { hashPassword } from "./auth";
 import { DEFAULT_OT_CONFIG } from "./pricing";
@@ -112,11 +113,122 @@ const AIRCRAFT_BASIS: { name: string; hourly: number; weekly: number }[] = [
   { name: "MD500/530", hourly: 750.75, weekly: 35044.625 },
 ];
 
-const LOCALS_SEED = [
-  { localNumber: "125", name: "IBEW Local 125", region: "Portland, OR", hourlyWage: 62.5 },
-  { localNumber: "77", name: "IBEW Local 77", region: "Seattle, WA", hourlyWage: 64.2 },
-  { localNumber: "1245", name: "IBEW Local 1245", region: "Vacaville, CA", hourlyWage: 68.9 },
+// Default journeyman ("JL") scale used by the Winco Lineman Rate Calculator for
+// 2026 (~2.5%/yr). The calculator treats wage as a single scale, not per-local,
+// so every library local defaults to this unless a verified local wage is known.
+const JOURNEYMAN_SCALE_2026 = 69.41;
+
+// NEAP-% and Other-% are stored as percentage NUMBERS (e.g. 25 means 25%, 1.1
+// means 1.1%), matching the calculator's LOCAL_DB. The pricing engine divides by
+// 100. NEAP flat amounts and all other flat fringes are dollars per hour worked.
+
+// OT presets, resolved into the stored OtConfig shape. The calculator's
+// d8_15_16_2 ("Winco default") is the only preset referenced by the library.
+const OT_PRESETS: Record<string, OtConfig> = {
+  d8_15_16_2: {
+    mode: "daily",
+    dailyReg: 8,
+    otMult: 1.5,
+    dailyDT: 16,
+    dtMult: 2.0,
+    satMult: 1.5,
+    sunMult: 2.0,
+    holMult: 2.0,
+  },
+  d8_15_12_2: {
+    mode: "daily",
+    dailyReg: 8,
+    otMult: 1.5,
+    dailyDT: 12,
+    dtMult: 2.0,
+    satMult: 1.5,
+    sunMult: 2.0,
+    holMult: 2.0,
+  },
+  outside_dt8: {
+    mode: "daily",
+    dailyReg: 8,
+    otMult: 2.0,
+    dailyDT: 8,
+    dtMult: 2.0,
+    satMult: 2.0,
+    sunMult: 2.0,
+    holMult: 2.0,
+  },
+  weekly40: {
+    mode: "weekly40",
+    dailyReg: 8,
+    otMult: 1.5,
+    dailyDT: 12,
+    dtMult: 2.0,
+    satMult: 1.0,
+    sunMult: 2.0,
+    holMult: 2.0,
+  },
+};
+
+interface LocalLibEntry {
+  localNumber: string;
+  name: string;
+  agreement: string;
+  verified: boolean;
+  verifiedDate?: string;
+  effectiveDate?: string; // ISO date for verified locals
+  otPreset: keyof typeof OT_PRESETS;
+  hw: number;
+  neapType: "flat" | "pct";
+  neap: number;
+  hra: number;
+  ltd: number;
+  jatc: number;
+  otherFlat: number;
+  otherPct: number;
+  note: string;
+}
+
+// Transcribed from the Winco Lineman Rate Calculator's LOCAL_DB (full IBEW
+// library across NW Line JATC, ALB, Western Line, Southwestern, Mountain
+// West/States, and the Northeast).
+const LOCAL_LIBRARY: LocalLibEntry[] = [
+  // ── NW Line JATC ──
+  { localNumber: "125", name: "Local 125 – Portland, OR", agreement: "NW Line JATC", verified: false, otPreset: "d8_15_16_2", hw: 19.84, neapType: "flat", neap: 13.5, hra: 1.5, ltd: 0.75, jatc: 0.55, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. NW Line JATC rates are login-gated. Oregon jurisdiction. Verify fringe + OT schedule with current Four Local Agreement." },
+  { localNumber: "77", name: "Local 77 – Seattle / Spokane / Kennewick, WA", agreement: "NW Line JATC", verified: false, otPreset: "d8_15_16_2", hw: 20.5, neapType: "flat", neap: 14.0, hra: 1.5, ltd: 0.75, jatc: 0.55, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. NW Line JATC. WA jurisdiction. Verify fringe + OT with Four Local Agreement." },
+  { localNumber: "483", name: "Local 483 – Pendleton / Eastern OR & WA", agreement: "NW Line JATC", verified: false, otPreset: "d8_15_16_2", hw: 18.75, neapType: "flat", neap: 12.75, hra: 1.5, ltd: 0.75, jatc: 0.55, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. NW Line JATC. Eastern OR/WA. Verify fringe + OT with Four Local Agreement." },
+  { localNumber: "659", name: "Local 659 – Salem / Medford, OR", agreement: "NW Line JATC", verified: false, otPreset: "d8_15_16_2", hw: 18.75, neapType: "flat", neap: 13.0, hra: 1.5, ltd: 0.75, jatc: 0.55, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. NW Line JATC. Southern Oregon. Verify fringe + OT with Four Local Agreement." },
+  { localNumber: "76", name: "Local 76 – Tacoma, WA", agreement: "NW Line JATC", verified: false, otPreset: "d8_15_16_2", hw: 20.0, neapType: "flat", neap: 13.75, hra: 1.5, ltd: 0.75, jatc: 0.55, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. NW Line JATC. WA. Verify fringe + OT with Four Local Agreement." },
+  { localNumber: "191", name: "Local 191 – Everett, WA", agreement: "NW Line JATC", verified: false, otPreset: "d8_15_16_2", hw: 20.0, neapType: "flat", neap: 13.75, hra: 1.5, ltd: 0.75, jatc: 0.55, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. NW Line JATC. WA. Verify fringe + OT with Four Local Agreement." },
+
+  // ── American Line Builders (ALB) ──
+  { localNumber: "702", name: "Local 702 – Southern IL / MO / IN", agreement: "ALB – American Line Builders", verified: true, verifiedDate: "Jan 2026", effectiveDate: "2026-01-01", otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.0, ltd: 0.0, jatc: 0.0, otherFlat: 1.36, otherPct: 1.1, note: "VERIFIED Jan 2026. LineCo $7.50/hr. NEAP = 25% of gross wages. Other flat = $1.35/hr Retiree Welfare + $0.01/hr NLMCC. Other% = ALBAT 1% + ALBAMF 0.1%. Verify OT schedule." },
+  { localNumber: "1393", name: "Local 1393 – Northern Indiana (Calumet)", agreement: "ALB – American Line Builders", verified: true, verifiedDate: "Jan 2026", effectiveDate: "2026-01-01", otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.3, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "VERIFIED Jan 2026 (Agmt 6-1393-A). LineCo $7.50/hr. HRA $0.30/hr. NEAP = 25% gross. NLMCC $0.01/hr. ALBAT 1% + ALBAMF 0.1%. $0.45/hr FR clothing paid to employee, add separately if applicable. Verify OT schedule." },
+  { localNumber: "369", name: "Local 369 – Kentucky", agreement: "ALB – American Line Builders", verified: true, verifiedDate: "Sep 2024 (eff. 1/6/25)", effectiveDate: "2025-01-06", otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 22, hra: 0.15, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "VERIFIED Sep 2024 (eff. 1/6/25). LineCo $7.50/hr. HRA $0.15/hr. NEAP = 22% gross. NLMCC $0.01/hr. ALBAT 1% + ALBAMF 0.1%. Verify OT schedule." },
+  { localNumber: "159", name: "Local 159 – Tennessee / Alabama", agreement: "ALB – American Line Builders", verified: false, otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.0, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "ESTIMATED standard ALB structure. Verify fringe + OT for Local 159." },
+  { localNumber: "71", name: "Local 71 – North Carolina", agreement: "ALB – American Line Builders", verified: false, otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.0, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "ESTIMATED standard ALB structure. Verify fringe + OT for Local 71." },
+  { localNumber: "265", name: "Local 265 – ND / SD / MN", agreement: "ALB – American Line Builders", verified: false, otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.0, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "ESTIMATED standard ALB structure. Verify fringe + OT for Local 265." },
+  { localNumber: "245", name: "Local 245 – Kansas / Missouri", agreement: "ALB – American Line Builders", verified: false, otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.0, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "ESTIMATED standard ALB structure. Verify fringe + OT for Local 245." },
+  { localNumber: "388", name: "Local 388 – Michigan", agreement: "ALB – American Line Builders", verified: false, otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.0, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "ESTIMATED standard ALB structure. Verify fringe + OT for Local 388." },
+  { localNumber: "1520", name: "Local 1520 – Ohio", agreement: "ALB – American Line Builders", verified: false, otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.0, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "ESTIMATED standard ALB structure. Verify fringe + OT for Local 1520." },
+  { localNumber: "66", name: "Local 66 – Texas / Oklahoma", agreement: "ALB – American Line Builders", verified: false, otPreset: "d8_15_16_2", hw: 7.5, neapType: "pct", neap: 25, hra: 0.0, ltd: 0.0, jatc: 0.0, otherFlat: 0.01, otherPct: 1.1, note: "ESTIMATED standard ALB structure. Verify fringe + OT for Local 66." },
+
+  // ── Western Line Constructors NECA ──
+  { localNumber: "47", name: "Local 47 – Southern California", agreement: "Western Line Constructors NECA", verified: true, verifiedDate: "Jun 2026 (CBA 2022–2027)", effectiveDate: "2026-06-01", otPreset: "d8_15_16_2", hw: 7.0, neapType: "flat", neap: 14.33, hra: 1.4, ltd: 0.0, jatc: 0.0, otherFlat: 0.0, otherPct: 1.25, note: "VERIFIED CBA 2022–2027, eff. 6/1/2026. LineCo $7.00/hr. NEAP $14.33/hr. HRA $1.40/hr. Other% = JATC 0.75% + AMF 0.50%. Verify OT schedule." },
+  { localNumber: "1245", name: "Local 1245 – Northern CA / Nevada", agreement: "Western Line Constructors NECA", verified: true, verifiedDate: "Jun 2026 (CBA 2022–2027)", effectiveDate: "2026-06-01", otPreset: "d8_15_16_2", hw: 7.0, neapType: "flat", neap: 14.33, hra: 1.4, ltd: 0.0, jatc: 0.0, otherFlat: 0.0, otherPct: 1.25, note: "VERIFIED CBA 2022–2027, eff. 6/1/2026. Same agreement as Local 47. Verify OT schedule." },
+  { localNumber: "396", name: "Local 396 – Nevada (Southern / Western)", agreement: "Western Line Constructors NECA", verified: false, otPreset: "d8_15_16_2", hw: 7.0, neapType: "flat", neap: 13.5, hra: 1.2, ltd: 0.0, jatc: 0.0, otherFlat: 0.0, otherPct: 1.25, note: "ESTIMATED Western Line structure. Verify fringe + OT." },
+
+  // ── Southwestern / Mountain / Northeast ──
+  { localNumber: "769", name: "Local 769 – Arizona / New Mexico", agreement: "Southwestern Line Constructors NECA", verified: false, otPreset: "d8_15_16_2", hw: 7.25, neapType: "flat", neap: 0.0, hra: 1.6, ltd: 0.0, jatc: 0.75, otherFlat: 0.04, otherPct: 0.0, note: "ESTIMATED 2023–2026 CBA. LineCo ~$7.25/hr. HRA $1.60/hr. NEAP not confirmed, enter manually. Verify fringe + OT." },
+  { localNumber: "57", name: "Local 57 – Salt Lake City, UT", agreement: "Mountain West", verified: false, otPreset: "d8_15_16_2", hw: 7.5, neapType: "flat", neap: 11.0, hra: 0.5, ltd: 0.0, jatc: 0.5, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. Verify fringe + OT." },
+  { localNumber: "111", name: "Local 111 – Colorado (Statewide)", agreement: "Mountain States NECA", verified: false, otPreset: "d8_15_16_2", hw: 8.0, neapType: "flat", neap: 10.5, hra: 0.5, ltd: 0.0, jatc: 0.5, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED 2020 CO agreement (outdated). Verify 2026 fringe + OT." },
+  { localNumber: "113", name: "Local 113 – Denver / Front Range, CO", agreement: "Mountain States NECA", verified: false, otPreset: "d8_15_16_2", hw: 8.0, neapType: "flat", neap: 10.5, hra: 0.5, ltd: 0.0, jatc: 0.5, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. Verify 2026 fringe + OT." },
+  { localNumber: "1049", name: "Local 1049 – New York (Long Island)", agreement: "Northeast", verified: false, otPreset: "d8_15_16_2", hw: 12.0, neapType: "flat", neap: 15.0, hra: 2.0, ltd: 0.0, jatc: 0.75, otherFlat: 0.0, otherPct: 0.0, note: "ESTIMATED. NY fringes tend to run higher. Verify fringe + OT." },
 ];
+
+// Derive the human region (location) from the calculator name, e.g.
+// "Local 125 – Portland, OR" → "Portland, OR".
+function regionFromName(name: string): string {
+  const parts = name.split(" – ");
+  return parts.length > 1 ? parts[1] : name;
+}
 
 export async function seedIfEmpty(): Promise<void> {
   const existing = await db.select().from(usersTable).limit(1);
@@ -235,27 +347,63 @@ export async function seedIfEmpty(): Promise<void> {
     { label: "Groundman / Operator", wageFactor: 0.85, sortOrder: 4, active: true },
   ]);
 
-  await db.insert(localsTable).values(
-    LOCALS_SEED.map((l) => ({
-      localNumber: l.localNumber,
-      name: l.name,
-      agreement: "Outside Line Construction",
-      region: l.region,
-      hourlyWage: l.hourlyWage,
-      hw: 8.5,
-      neapType: "pct" as const,
-      neapAmount: 0.03,
-      hra: 2.0,
-      ltd: 0.35,
-      jatc: 0.85,
-      otherFlat: 0,
-      otherPct: 0,
-      otConfig: DEFAULT_OT_CONFIG,
-      verified: false,
-      source: "Requires CBA verification",
-      notes: "Placeholder fringe data pending CBA verification.",
-    })),
-  );
-
   logger.info("Seed complete.");
+}
+
+// Build the persisted rate fields for a library entry (everything except the
+// base wage, which has its own preserve-vs-default logic in syncLocals).
+function libRateFields(entry: LocalLibEntry) {
+  return {
+    name: entry.name,
+    agreement: entry.agreement,
+    region: regionFromName(entry.name),
+    hw: entry.hw,
+    neapType: entry.neapType,
+    neapAmount: entry.neap,
+    hra: entry.hra,
+    ltd: entry.ltd,
+    jatc: entry.jatc,
+    otherFlat: entry.otherFlat,
+    otherPct: entry.otherPct,
+    otConfig: OT_PRESETS[entry.otPreset] ?? DEFAULT_OT_CONFIG,
+    verified: entry.verified,
+    effectiveDate: entry.effectiveDate ? new Date(entry.effectiveDate) : null,
+    source: entry.verified
+      ? `Verified ${entry.verifiedDate ?? ""}`.trim()
+      : "Estimated — requires CBA verification",
+    notes: entry.note,
+  };
+}
+
+// Idempotently load the calculator's full union-local library. Runs on every
+// boot: a fresh DB gets the full set; an existing DB has each local's rate data
+// refreshed (upsert keyed by local number, no duplicates). An already-customized
+// base wage is preserved; otherwise the 2026 journeyman scale is applied.
+export async function syncLocals(): Promise<void> {
+  const existing = await db.select().from(localsTable);
+  const byNumber = new Map(existing.map((l) => [l.localNumber, l]));
+
+  let inserted = 0;
+  let updated = 0;
+  for (const entry of LOCAL_LIBRARY) {
+    const rateFields = libRateFields(entry);
+    const current = byNumber.get(entry.localNumber);
+    if (current) {
+      const hourlyWage =
+        current.hourlyWage > 0 ? current.hourlyWage : JOURNEYMAN_SCALE_2026;
+      await db
+        .update(localsTable)
+        .set({ ...rateFields, hourlyWage, updatedAt: new Date() })
+        .where(eq(localsTable.id, current.id));
+      updated++;
+    } else {
+      await db.insert(localsTable).values({
+        localNumber: entry.localNumber,
+        hourlyWage: JOURNEYMAN_SCALE_2026,
+        ...rateFields,
+      });
+      inserted++;
+    }
+  }
+  logger.info({ inserted, updated }, "Union local library synced.");
 }
