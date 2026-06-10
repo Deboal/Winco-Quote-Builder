@@ -25,10 +25,21 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
-import { QuoteUpdateStatus } from "@workspace/api-client-react";
-import type { Quote } from "@workspace/api-client-react";
+import { formatCurrency } from "@/lib/utils";
+import { QuoteUpdateStatus, QuoteLineItemSection } from "@workspace/api-client-react";
+import type { Quote, QuoteLineItem, LineItemInputSection } from "@workspace/api-client-react";
 import { useState } from "react";
 
 export default function QuoteWorkspace() {
@@ -181,60 +192,17 @@ export default function QuoteWorkspace() {
             </TabsContent>
 
             <TabsContent value="lines" className="space-y-6">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle>Line Items</CardTitle>
-                    <CardDescription>Manage estimate line items per year.</CardDescription>
-                  </div>
-                  <Button onClick={handleGenerateLines} disabled={generateLines.isPending}>
-                    {generateLines.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin"/> : <Plus className="w-4 h-4 mr-2"/>}
-                    Auto-Generate Lines
-                  </Button>
-                </CardHeader>
-                <CardContent>
-                  {lineItems.length === 0 ? (
-                    <div className="text-center py-8 text-muted-foreground border border-dashed rounded">
-                      No line items generated yet.
-                    </div>
-                  ) : (
-                    <div className="space-y-6">
-                      {Array.from({length: quote.numYears}).map((_, i) => {
-                        const year = quote.startYear + i;
-                        const yearItems = lineItems.filter(l => l.year === year);
-                        return (
-                          <div key={year} className="border rounded-md overflow-hidden">
-                            <div className="bg-gray-100 px-4 py-2 font-medium text-sm flex justify-between">
-                              <span>Year {year}</span>
-                              <span>{yearItems.length} items</span>
-                            </div>
-                            <table className="w-full text-sm">
-                              <thead className="bg-white border-b">
-                                <tr>
-                                  <th className="px-4 py-2 text-left">Label</th>
-                                  <th className="px-4 py-2 text-left">Units</th>
-                                  <th className="px-4 py-2 text-right">Rate</th>
-                                  <th className="px-4 py-2 text-right">Extension</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y bg-white">
-                                {yearItems.map(item => (
-                                  <tr key={item.id}>
-                                    <td className="px-4 py-2">{item.label}</td>
-                                    <td className="px-4 py-2">{item.units}</td>
-                                    <td className="px-4 py-2 text-right">${item.rate.toFixed(2)}</td>
-                                    <td className="px-4 py-2 text-right font-medium">${item.extension.toFixed(2)}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+              <LineItemsTab
+                quote={quote}
+                quoteId={quoteId}
+                lineItems={lineItems}
+                onGenerate={handleGenerateLines}
+                generating={generateLines.isPending}
+                onChanged={() => {
+                  queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
+                  queryClient.invalidateQueries({ queryKey: ["preview", quoteId] });
+                }}
+              />
             </TabsContent>
 
             <TabsContent value="crew" className="space-y-6">
@@ -272,7 +240,7 @@ export default function QuoteWorkspace() {
                             <div key={y.year} className="border rounded bg-white overflow-hidden shadow-sm">
                               <div className="bg-primary/10 px-4 py-3 border-b flex justify-between font-bold text-gray-900">
                                 <span>{y.year} Total</span>
-                                <span>${y.projectTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                                <span>{formatCurrency(y.projectTotal)}</span>
                               </div>
                               <div className="p-4 space-y-4">
                                 {y.sections.map(s => (
@@ -282,13 +250,13 @@ export default function QuoteWorkspace() {
                                       {s.items.map(item => (
                                         <div key={item.id} className="flex justify-between text-sm">
                                           <span>{item.label}</span>
-                                          <span>${item.extension.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                                          <span>{formatCurrency(item.extension)}</span>
                                         </div>
                                       ))}
                                     </div>
                                     <div className="flex justify-between text-sm font-medium mt-2 pt-2 border-t text-gray-700">
                                       <span>Subtotal</span>
-                                      <span>${s.subtotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                                      <span>{formatCurrency(s.subtotal)}</span>
                                     </div>
                                   </div>
                                 ))}
@@ -297,7 +265,7 @@ export default function QuoteWorkspace() {
                           ))}
                           <div className="bg-gray-900 text-white p-4 rounded-lg flex justify-between items-center shadow-md">
                             <span className="text-lg font-bold">Grand Total</span>
-                            <span className="text-2xl font-bold text-primary">${preview.grandTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                            <span className="text-2xl font-bold text-primary">{formatCurrency(preview.grandTotal)}</span>
                           </div>
                         </div>
                       ) : (
@@ -349,6 +317,377 @@ export default function QuoteWorkspace() {
         </div>
       </div>
     </div>
+  );
+}
+
+const SECTION_OPTIONS: { value: LineItemInputSection; label: string }[] = [
+  { value: QuoteLineItemSection.mobdemob, label: "Mob/Demob" },
+  { value: QuoteLineItemSection.weekly, label: "Weekly" },
+  { value: QuoteLineItemSection.lineman, label: "Lineman" },
+];
+
+function LineItemsTab({
+  quote,
+  quoteId,
+  lineItems,
+  onGenerate,
+  generating,
+  onChanged,
+}: {
+  quote: Quote;
+  quoteId: number;
+  lineItems: QuoteLineItem[];
+  onGenerate: () => void;
+  generating: boolean;
+  onChanged: () => void;
+}) {
+  const grandTotal = lineItems.reduce((sum, l) => sum + l.extension, 0);
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Line Items</CardTitle>
+          <CardDescription>
+            Edit, add, or remove estimate line items per year. Extensions and totals recalculate on save.
+          </CardDescription>
+        </div>
+        <Button onClick={onGenerate} disabled={generating}>
+          {generating ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
+          Auto-Generate Lines
+        </Button>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-6">
+          {Array.from({ length: quote.numYears }).map((_, i) => {
+            const year = quote.startYear + i;
+            const yearItems = lineItems.filter((l) => l.year === year);
+            const yearTotal = yearItems.reduce((sum, l) => sum + l.extension, 0);
+            return (
+              <YearLineItems
+                key={year}
+                year={year}
+                items={yearItems}
+                quoteId={quoteId}
+                yearTotal={yearTotal}
+                onChanged={onChanged}
+              />
+            );
+          })}
+          <div className="bg-gray-900 text-white p-4 rounded-lg flex justify-between items-center shadow-md">
+            <span className="text-lg font-bold">Grand Total</span>
+            <span className="text-2xl font-bold text-primary">{formatCurrency(grandTotal)}</span>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function YearLineItems({
+  year,
+  items,
+  quoteId,
+  yearTotal,
+  onChanged,
+}: {
+  year: number;
+  items: QuoteLineItem[];
+  quoteId: number;
+  yearTotal: number;
+  onChanged: () => void;
+}) {
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <div className="border rounded-md overflow-hidden">
+      <div className="bg-gray-100 px-4 py-2 font-medium text-sm flex justify-between items-center">
+        <span>Year {year}</span>
+        <div className="flex items-center gap-4">
+          <span className="text-muted-foreground">
+            {items.length} items · {formatCurrency(yearTotal)}
+          </span>
+          <Button size="sm" variant="outline" className="h-7" onClick={() => setAdding((v) => !v)}>
+            <Plus className="w-3 h-3 mr-1" /> Add Line Item
+          </Button>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-white border-b">
+            <tr>
+              <th className="px-4 py-2 text-left">Label</th>
+              <th className="px-2 py-2 text-right w-28">Time/Dist</th>
+              <th className="px-2 py-2 text-right w-24">Units</th>
+              <th className="px-2 py-2 text-right w-32">Rate</th>
+              <th className="px-4 py-2 text-right w-32">Extension</th>
+              <th className="px-2 py-2 text-right w-24">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y bg-white">
+            {items.map((item) => (
+              <LineItemRow key={item.id} item={item} onChanged={onChanged} />
+            ))}
+            {adding && (
+              <AddLineItemRow
+                quoteId={quoteId}
+                year={year}
+                onDone={() => setAdding(false)}
+                onChanged={onChanged}
+              />
+            )}
+            {items.length === 0 && !adding && (
+              <tr>
+                <td colSpan={6} className="px-4 py-4 text-center text-muted-foreground">
+                  No items for this year. Use "Add Line Item" or Auto-Generate Lines.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function LineItemRow({ item, onChanged }: { item: QuoteLineItem; onChanged: () => void }) {
+  const updateLineItem = useUpdateQuoteLineItem();
+  const deleteLineItem = useDeleteQuoteLineItem();
+  const [label, setLabel] = useState(item.label);
+  const [timeDistance, setTimeDistance] = useState(String(item.timeDistance ?? 1));
+  const [units, setUnits] = useState(String(item.units));
+  const [rate, setRate] = useState(String(item.rate));
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const td = parseFloat(timeDistance) || 0;
+  const u = parseFloat(units) || 0;
+  const r = parseFloat(rate) || 0;
+  const extension = td * u * r;
+
+  const dirty =
+    label !== item.label ||
+    td !== (item.timeDistance ?? 1) ||
+    u !== item.units ||
+    r !== item.rate;
+
+  const handleSave = async () => {
+    if (!label.trim()) {
+      toast({ title: "Label cannot be empty", variant: "destructive" });
+      return;
+    }
+    try {
+      await updateLineItem.mutateAsync({
+        id: item.id,
+        data: { label: label.trim(), timeDistance: td, units: u, rate: r },
+      });
+      toast({ title: "Line item updated" });
+      onChanged();
+    } catch {
+      toast({ title: "Failed to update line item", variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deleteLineItem.mutateAsync({ id: item.id });
+      toast({ title: "Line item deleted" });
+      onChanged();
+    } catch {
+      toast({ title: "Failed to delete line item", variant: "destructive" });
+    } finally {
+      setConfirmOpen(false);
+    }
+  };
+
+  return (
+    <tr>
+      <td className="px-2 py-1">
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} className="h-8" />
+      </td>
+      <td className="px-2 py-1">
+        <Input
+          type="number"
+          value={timeDistance}
+          onChange={(e) => setTimeDistance(e.target.value)}
+          className="h-8 text-right"
+        />
+      </td>
+      <td className="px-2 py-1">
+        <Input
+          type="number"
+          value={units}
+          onChange={(e) => setUnits(e.target.value)}
+          className="h-8 text-right"
+        />
+      </td>
+      <td className="px-2 py-1">
+        <Input
+          type="number"
+          value={rate}
+          onChange={(e) => setRate(e.target.value)}
+          className="h-8 text-right"
+        />
+      </td>
+      <td className="px-4 py-1 text-right font-medium tabular-nums">{formatCurrency(extension)}</td>
+      <td className="px-2 py-1">
+        <div className="flex justify-end gap-1">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8"
+            disabled={!dirty || updateLineItem.isPending}
+            onClick={handleSave}
+            title="Save changes"
+          >
+            {updateLineItem.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="h-4 w-4" />
+            )}
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 text-red-600 hover:text-red-700"
+            onClick={() => setConfirmOpen(true)}
+            title="Delete line item"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete line item?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently remove "{item.label}" from this quote. This action cannot be
+                undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleDelete();
+                }}
+                className="bg-red-600 hover:bg-red-700"
+              >
+                {deleteLineItem.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "Delete"
+                )}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </td>
+    </tr>
+  );
+}
+
+function AddLineItemRow({
+  quoteId,
+  year,
+  onDone,
+  onChanged,
+}: {
+  quoteId: number;
+  year: number;
+  onDone: () => void;
+  onChanged: () => void;
+}) {
+  const addLineItem = useAddQuoteLineItem();
+  const [label, setLabel] = useState("");
+  const [section, setSection] = useState<LineItemInputSection>(QuoteLineItemSection.weekly);
+  const [units, setUnits] = useState("1");
+  const [rate, setRate] = useState("0");
+
+  const handleAdd = async () => {
+    if (!label.trim()) {
+      toast({ title: "Enter a label", variant: "destructive" });
+      return;
+    }
+    try {
+      await addLineItem.mutateAsync({
+        id: quoteId,
+        data: {
+          year,
+          section,
+          label: label.trim(),
+          units: parseFloat(units) || 0,
+          rate: parseFloat(rate) || 0,
+        },
+      });
+      toast({ title: "Line item added" });
+      onChanged();
+      onDone();
+    } catch {
+      toast({ title: "Failed to add line item", variant: "destructive" });
+    }
+  };
+
+  return (
+    <tr className="bg-amber-50/60">
+      <td colSpan={6} className="px-4 py-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex-1 min-w-[160px] space-y-1">
+            <Label className="text-xs">Label</Label>
+            <Input
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              className="h-8"
+              placeholder="Custom line item"
+            />
+          </div>
+          <div className="w-36 space-y-1">
+            <Label className="text-xs">Section</Label>
+            <Select value={section} onValueChange={(v) => setSection(v as LineItemInputSection)}>
+              <SelectTrigger className="h-8">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SECTION_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="w-24 space-y-1">
+            <Label className="text-xs">Units</Label>
+            <Input
+              type="number"
+              value={units}
+              onChange={(e) => setUnits(e.target.value)}
+              className="h-8 text-right"
+            />
+          </div>
+          <div className="w-28 space-y-1">
+            <Label className="text-xs">Rate</Label>
+            <Input
+              type="number"
+              value={rate}
+              onChange={(e) => setRate(e.target.value)}
+              className="h-8 text-right"
+            />
+          </div>
+          <Button size="sm" className="h-8" onClick={handleAdd} disabled={addLineItem.isPending}>
+            {addLineItem.isPending ? (
+              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+            ) : (
+              <Plus className="h-4 w-4 mr-1" />
+            )}
+            Add
+          </Button>
+          <Button size="sm" variant="ghost" className="h-8" onClick={onDone}>
+            Cancel
+          </Button>
+        </div>
+      </td>
+    </tr>
   );
 }
 

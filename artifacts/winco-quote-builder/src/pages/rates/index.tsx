@@ -2,6 +2,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useListRateSchedules, useGetPricingConfig, useGetBurdenConfig } from "@workspace/api-client-react";
 import { Loader2 } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 
 export default function RatesPricing() {
   const { data: schedules, isLoading: isLoadingSchedules } = useListRateSchedules({ query: { queryKey: ["/api/rate-schedules"] } });
@@ -93,7 +94,7 @@ export default function RatesPricing() {
                 </div>
                 <div className="flex justify-between border-b pb-2">
                   <span className="text-gray-600">Per Diem Threshold</span>
-                  <span className="font-mono font-medium">${pricingConfig?.perDiemDirectbillThreshold}</span>
+                  <span className="font-mono font-medium">{formatCurrency(pricingConfig?.perDiemDirectbillThreshold)}</span>
                 </div>
               </CardContent>
             </Card>

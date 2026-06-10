@@ -2,6 +2,7 @@ import { useListLocals } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, Plus, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { formatCurrency } from "@/lib/utils";
 
 export default function Locals() {
   const { data: locals, isLoading } = useListLocals({ query: { queryKey: ["/api/locals"] } });
@@ -43,7 +44,7 @@ export default function Locals() {
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-gray-100">
                   <span className="text-gray-500">Base Wage</span>
-                  <span className="font-mono font-medium">${local.hourlyWage?.toFixed(2) || '0.00'}</span>
+                  <span className="font-mono font-medium">{formatCurrency(local.hourlyWage)}</span>
                 </div>
                 <div className="flex justify-between items-center py-1">
                   <span className="text-gray-500">Effective Date</span>

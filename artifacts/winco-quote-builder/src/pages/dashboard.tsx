@@ -5,20 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import { formatCurrency } from "@/lib/utils";
 
 export default function Dashboard() {
   const { data: user } = useGetCurrentUser({ query: { queryKey: ["/api/auth/me"] } });
   const { data: summary, isLoading } = useGetDashboardSummary({
     query: { queryKey: ["/api/dashboard"] }
   });
-
-  const formatCurrency = (value: number | undefined) => {
-    if (value === undefined) return "$0.00";
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(value);
-  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
