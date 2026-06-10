@@ -12,9 +12,65 @@ import {
   burdenConfigTable,
   classificationsTable,
 } from "@workspace/db";
+import { eq, inArray } from "drizzle-orm";
 import { hashPassword } from "./auth";
 import { DEFAULT_OT_CONFIG } from "./pricing";
 import { logger } from "./logger";
+
+// Legacy aircraft that Winco does not operate. They were seeded before the
+// fleet was restricted to MD500/530 and must be removed from existing
+// databases. MD530 is renamed (not deleted) to the combined "MD500/530".
+const LEGACY_AIRCRAFT_TO_REMOVE = [
+  "UH-60",
+  "Bell 407",
+  "CH-47",
+  "Bell 212",
+  "A-Star",
+];
+const COMBINED_AIRCRAFT_NAME = "MD500/530";
+
+// Idempotent migration for already-seeded databases (seedIfEmpty short-circuits
+// once any user exists, so it never re-runs). Renames the MD530 row to the
+// combined "MD500/530" name and removes the non-Winco aircraft plus their
+// large-project cost-basis rows. Historical quotes store the aircraft as a text
+// snapshot (quotes.aircraftRequested), so removing aircraft rows never prevents
+// old quotes from opening. Targets a fixed legacy name list so aircraft an admin
+// adds later are left untouched.
+export async function migrateFleetToMd500530(): Promise<void> {
+  const hasCombined = await db
+    .select()
+    .from(aircraftTable)
+    .where(eq(aircraftTable.name, COMBINED_AIRCRAFT_NAME))
+    .limit(1);
+
+  if (hasCombined.length === 0) {
+    const renamed = await db
+      .update(aircraftTable)
+      .set({ name: COMBINED_AIRCRAFT_NAME })
+      .where(eq(aircraftTable.name, "MD530"))
+      .returning();
+    if (renamed.length > 0) {
+      logger.info("Renamed MD530 aircraft to MD500/530");
+    }
+  }
+
+  const toRemove = await db
+    .select()
+    .from(aircraftTable)
+    .where(inArray(aircraftTable.name, LEGACY_AIRCRAFT_TO_REMOVE));
+
+  if (toRemove.length === 0) return;
+
+  const ids = toRemove.map((a) => a.id);
+  await db
+    .delete(largeProjectCostBasisTable)
+    .where(inArray(largeProjectCostBasisTable.aircraftId, ids));
+  await db.delete(aircraftTable).where(inArray(aircraftTable.id, ids));
+  logger.info(
+    { removed: toRemove.map((a) => a.name) },
+    "Removed non-Winco aircraft from fleet",
+  );
+}
 
 // Appendix A1 — columns in order
 const RATE_ITEMS: {
@@ -53,12 +109,7 @@ const RATE_ROWS: [number, ...number[]][] = [
 ];
 
 const AIRCRAFT_BASIS: { name: string; hourly: number; weekly: number }[] = [
-  { name: "UH-60", hourly: 3603.25, weekly: 70451.5 },
-  { name: "Bell 407", hourly: 1467.375, weekly: 37408.0 },
-  { name: "CH-47", hourly: 9625.0, weekly: 72100.0 },
-  { name: "MD530", hourly: 750.75, weekly: 35044.625 },
-  { name: "Bell 212", hourly: 2167.905, weekly: 44835.169 },
-  { name: "A-Star", hourly: 1467.375, weekly: 37408.0 },
+  { name: "MD500/530", hourly: 750.75, weekly: 35044.625 },
 ];
 
 const LOCALS_SEED = [
