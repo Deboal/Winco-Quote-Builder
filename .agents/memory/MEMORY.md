@@ -1,0 +1,1 @@
+- [Winco Quote Builder gotchas](winco-quote-builder.md) — session table under esbuild, OpenAPI verb drift → silent 404, quote-create envelope shape, wouter nest+Layout trap.

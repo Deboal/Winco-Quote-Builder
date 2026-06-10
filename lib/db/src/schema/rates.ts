@@ -1,0 +1,145 @@
+import {
+  pgTable,
+  serial,
+  text,
+  boolean,
+  integer,
+  doublePrecision,
+  timestamp,
+  jsonb,
+} from "drizzle-orm/pg-core";
+
+export interface OtConfig {
+  mode: "daily" | "weekly40";
+  dailyReg: number;
+  otMult: number;
+  dailyDT: number;
+  dtMult: number;
+  satMult: number;
+  sunMult: number;
+  holMult: number;
+}
+
+export const aircraftTable = pgTable("aircraft", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  active: boolean("active").notNull().default(true),
+});
+
+export const rateSchedulesTable = pgTable("rate_schedules", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  isDefault: boolean("is_default").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  createdBy: integer("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const rateScheduleItemsTable = pgTable("rate_schedule_items", {
+  id: serial("id").primaryKey(),
+  scheduleId: integer("schedule_id").notNull(),
+  itemKey: text("item_key").notNull(),
+  label: text("label").notNull(),
+  section: text("section").notNull(),
+  unit: text("unit").notNull(),
+  minNote: text("min_note"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  derivedRule: text("derived_rule"),
+});
+
+export const rateScheduleValuesTable = pgTable("rate_schedule_values", {
+  id: serial("id").primaryKey(),
+  scheduleItemId: integer("schedule_item_id").notNull(),
+  year: integer("year").notNull(),
+  rate: doublePrecision("rate").notNull(),
+});
+
+export const pricingConfigTable = pgTable("pricing_config", {
+  id: serial("id").primaryKey(),
+  annualInflation: doublePrecision("annual_inflation").notNull().default(0.05),
+  perDiemDirectbillThreshold: doublePrecision("per_diem_directbill_threshold")
+    .notNull()
+    .default(284),
+  effectiveDate: timestamp("effective_date").defaultNow(),
+  createdBy: integer("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const largeProjectCostBasisTable = pgTable("large_project_cost_basis", {
+  id: serial("id").primaryKey(),
+  aircraftId: integer("aircraft_id").notNull(),
+  baseYear: integer("base_year").notNull().default(2024),
+  hourlyCost: doublePrecision("hourly_cost").notNull(),
+  weeklyCost: doublePrecision("weekly_cost").notNull(),
+  source: text("source"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  updatedBy: integer("updated_by"),
+});
+
+export const marginTiersTable = pgTable("margin_tiers", {
+  id: serial("id").primaryKey(),
+  label: text("label").notNull(),
+  margin: doublePrecision("margin").notNull(),
+  isDefault: boolean("is_default").notNull().default(false),
+});
+
+export const localsTable = pgTable("locals", {
+  id: serial("id").primaryKey(),
+  localNumber: text("local_number").notNull(),
+  name: text("name").notNull(),
+  agreement: text("agreement"),
+  region: text("region"),
+  hourlyWage: doublePrecision("hourly_wage").notNull().default(0),
+  hw: doublePrecision("hw").notNull().default(0),
+  neapType: text("neap_type").notNull().default("pct"),
+  neapAmount: doublePrecision("neap_amount").notNull().default(0),
+  hra: doublePrecision("hra").notNull().default(0),
+  ltd: doublePrecision("ltd").notNull().default(0),
+  jatc: doublePrecision("jatc").notNull().default(0),
+  otherFlat: doublePrecision("other_flat").notNull().default(0),
+  otherPct: doublePrecision("other_pct").notNull().default(0),
+  otConfig: jsonb("ot_config").$type<OtConfig>().notNull(),
+  verified: boolean("verified").notNull().default(false),
+  effectiveDate: timestamp("effective_date"),
+  source: text("source"),
+  notes: text("notes"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  updatedBy: integer("updated_by"),
+});
+
+export const burdenConfigTable = pgTable("burden_config", {
+  id: serial("id").primaryKey(),
+  ficaSs: doublePrecision("fica_ss").notNull().default(0.062),
+  ficaSsWageBase: doublePrecision("fica_ss_wage_base").notNull().default(168600),
+  ficaMed: doublePrecision("fica_med").notNull().default(0.0145),
+  futaEffective: doublePrecision("futa_effective").notNull().default(0.006),
+  sutaEffective: doublePrecision("suta_effective").notNull().default(0.02),
+  wcRate: doublePrecision("wc_rate").notNull().default(0.08),
+  wcBasis: text("wc_basis").notNull().default("straight_time"),
+  glPct: doublePrecision("gl_pct").notNull().default(0),
+  otherPct: doublePrecision("other_pct").notNull().default(0),
+  effectiveDate: timestamp("effective_date").defaultNow(),
+  updatedBy: integer("updated_by"),
+});
+
+export const classificationsTable = pgTable("classifications", {
+  id: serial("id").primaryKey(),
+  label: text("label").notNull(),
+  wageFactor: doublePrecision("wage_factor").notNull().default(1),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+});
+
+export type AircraftRow = typeof aircraftTable.$inferSelect;
+export type RateScheduleRow = typeof rateSchedulesTable.$inferSelect;
+export type RateScheduleItemRow = typeof rateScheduleItemsTable.$inferSelect;
+export type RateScheduleValueRow = typeof rateScheduleValuesTable.$inferSelect;
+export type PricingConfigRow = typeof pricingConfigTable.$inferSelect;
+export type LargeProjectCostBasisRow =
+  typeof largeProjectCostBasisTable.$inferSelect;
+export type MarginTierRow = typeof marginTiersTable.$inferSelect;
+export type LocalRow = typeof localsTable.$inferSelect;
+export type BurdenConfigRow = typeof burdenConfigTable.$inferSelect;
+export type ClassificationRow = typeof classificationsTable.$inferSelect;

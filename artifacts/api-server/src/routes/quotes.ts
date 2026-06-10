@@ -1,0 +1,647 @@
+import { Router, type IRouter } from "express";
+import { eq, and, desc } from "drizzle-orm";
+import {
+  db,
+  quotesTable,
+  quoteLineItemsTable,
+  quoteLinemanDetailTable,
+  quoteDocumentsTable,
+  rateSchedulesTable,
+  aircraftTable,
+  marginTiersTable,
+  localsTable,
+  pricingConfigTable,
+} from "@workspace/db";
+import {
+  CreateQuoteBody,
+  GetQuoteParams,
+  UpdateQuoteBody,
+  UpdateQuoteParams,
+  DeleteQuoteParams,
+  GenerateQuoteLineItemsParams,
+  AddQuoteLineItemBody,
+  AddQuoteLineItemParams,
+  UpdateQuoteLineItemBody,
+  UpdateQuoteLineItemParams,
+  DeleteQuoteLineItemParams,
+  AddQuoteLinemanBody,
+  AddQuoteLinemanParams,
+  DeleteQuoteLinemanParams,
+  GetQuotePreviewParams,
+  ProduceQuoteDocumentsParams,
+  EmailQuoteBody,
+  EmailQuoteParams,
+} from "@workspace/api-zod";
+import { requireAuth, requireEditor } from "../lib/auth";
+import { parseBody } from "../lib/validate";
+import { writeAudit } from "../lib/audit";
+import { mapQuote, mapLineItem } from "../lib/serializers";
+import { buildQuoteEnvelope } from "../lib/quoteEnvelope";
+import { buildQuotePreview } from "../lib/quotePreview";
+import {
+  generateStandardLines,
+  generateLargeProjectLines,
+  computeLineman,
+} from "../lib/pricing";
+import { coerceOt } from "./lineman";
+import { round2 } from "../lib/money";
+import { generatePdf, generateExcel } from "../lib/documents";
+import { sendEmail, emailConfigured } from "../lib/email";
+
+const router: IRouter = Router();
+
+// ---- List / create ----
+router.get("/quotes", requireAuth, async (_req, res) => {
+  const rows = await db.select().from(quotesTable).orderBy(desc(quotesTable.updatedAt));
+  res.json(rows.map(mapQuote));
+});
+
+router.post("/quotes", requireEditor, async (req, res) => {
+  const body = parseBody(CreateQuoteBody, req.body, res);
+  if (!body) return;
+  const [inserted] = await db
+    .insert(quotesTable)
+    .values({
+      quoteNumber: "PENDING",
+      customer: body.customer,
+      contactName: body.contactName ?? null,
+      contactEmail: body.contactEmail ?? null,
+      contactPhone: body.contactPhone ?? null,
+      project: body.project,
+      owner: body.owner ?? null,
+      aircraftRequested: body.aircraftRequested ?? null,
+      dateRange: body.dateRange ?? null,
+      duration: body.duration ?? null,
+      workProcedure: body.workProcedure ?? null,
+      issuedBy: body.issuedBy ?? req.currentUser?.name ?? null,
+      wincoContactEmail: body.wincoContactEmail ?? null,
+      wincoContactPhone: body.wincoContactPhone ?? "503.678.6060",
+      dateIssued: body.dateIssued ?? null,
+      startYear: body.startYear,
+      numYears: body.numYears,
+      pricingPath: body.pricingPath,
+      rateScheduleId: body.rateScheduleId ?? null,
+      marginTierId: body.marginTierId ?? null,
+      weeksOnProject: body.weeksOnProject ?? null,
+      status: "draft",
+      createdBy: req.currentUser?.id ?? null,
+    })
+    .returning();
+  const quoteNumber = `WQ-${inserted.startYear}-${String(inserted.id).padStart(4, "0")}`;
+  const [row] = await db
+    .update(quotesTable)
+    .set({ quoteNumber })
+    .where(eq(quotesTable.id, inserted.id))
+    .returning();
+  await writeAudit(req, {
+    action: "INSERT",
+    tableName: "quotes",
+    recordId: row.id,
+    newValue: mapQuote(row),
+  });
+  const envelope = await buildQuoteEnvelope(row.id);
+  res.status(201).json(envelope);
+});
+
+// ---- Get / update / delete ----
+router.get("/quotes/:id", requireAuth, async (req, res) => {
+  const params = GetQuoteParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const envelope = await buildQuoteEnvelope(params.data.id);
+  if (!envelope) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+  res.json(envelope);
+});
+
+router.patch("/quotes/:id", requireEditor, async (req, res) => {
+  const params = UpdateQuoteParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(UpdateQuoteBody, req.body, res);
+  if (!body) return;
+  const [prev] = await db
+    .select()
+    .from(quotesTable)
+    .where(eq(quotesTable.id, params.data.id))
+    .limit(1);
+  if (!prev) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+  const update: Record<string, unknown> = { updatedAt: new Date() };
+  for (const k of [
+    "customer",
+    "contactName",
+    "contactEmail",
+    "contactPhone",
+    "project",
+    "owner",
+    "aircraftRequested",
+    "dateRange",
+    "duration",
+    "workProcedure",
+    "issuedBy",
+    "wincoContactEmail",
+    "wincoContactPhone",
+    "dateIssued",
+    "startYear",
+    "numYears",
+    "pricingPath",
+    "rateScheduleId",
+    "marginTierId",
+    "weeksOnProject",
+    "status",
+    "rateVersionNote",
+    "estimateDetails",
+    "termsThreshold",
+  ] as const) {
+    if (body[k] !== undefined) update[k] = body[k];
+  }
+  await db.update(quotesTable).set(update).where(eq(quotesTable.id, params.data.id));
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "quotes",
+    recordId: params.data.id,
+    previousValue: mapQuote(prev),
+  });
+  const envelope = await buildQuoteEnvelope(params.data.id);
+  res.json(envelope);
+});
+
+router.delete("/quotes/:id", requireEditor, async (req, res) => {
+  const params = DeleteQuoteParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  await db
+    .delete(quoteLineItemsTable)
+    .where(eq(quoteLineItemsTable.quoteId, params.data.id));
+  await db
+    .delete(quoteLinemanDetailTable)
+    .where(eq(quoteLinemanDetailTable.quoteId, params.data.id));
+  await db
+    .delete(quoteDocumentsTable)
+    .where(eq(quoteDocumentsTable.quoteId, params.data.id));
+  await db.delete(quotesTable).where(eq(quotesTable.id, params.data.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "quotes",
+    recordId: params.data.id,
+  });
+  res.json({ ok: true });
+});
+
+// ---- Generate line items ----
+router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) => {
+  const params = GenerateQuoteLineItemsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [quote] = await db
+    .select()
+    .from(quotesTable)
+    .where(eq(quotesTable.id, params.data.id))
+    .limit(1);
+  if (!quote) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+
+  // Remove previously auto-generated mob/weekly lines (keep custom + lineman).
+  const existing = await db
+    .select()
+    .from(quoteLineItemsTable)
+    .where(eq(quoteLineItemsTable.quoteId, quote.id));
+  for (const li of existing) {
+    if (!li.isCustom && (li.section === "mobdemob" || li.section === "weekly")) {
+      await db.delete(quoteLineItemsTable).where(eq(quoteLineItemsTable.id, li.id));
+    }
+  }
+
+  let lines = [] as Awaited<ReturnType<typeof generateStandardLines>>;
+  if (quote.pricingPath === "standard") {
+    let scheduleId = quote.rateScheduleId;
+    if (!scheduleId) {
+      const [def] = await db
+        .select()
+        .from(rateSchedulesTable)
+        .where(eq(rateSchedulesTable.isDefault, true))
+        .limit(1);
+      scheduleId = def?.id ?? null;
+    }
+    if (!scheduleId) {
+      res.status(400).json({ error: "No rate schedule available" });
+      return;
+    }
+    lines = await generateStandardLines(scheduleId, quote.startYear, quote.numYears);
+  } else {
+    // large_project: match aircraft by requested name
+    let aircraftId: number | null = null;
+    let aircraftName = quote.aircraftRequested ?? null;
+    if (quote.aircraftRequested) {
+      const aircraft = await db.select().from(aircraftTable);
+      const match = aircraft.find(
+        (a) =>
+          a.name.toLowerCase() === quote.aircraftRequested!.toLowerCase() ||
+          quote.aircraftRequested!.toLowerCase().includes(a.name.toLowerCase()),
+      );
+      if (match) {
+        aircraftId = match.id;
+        aircraftName = match.name;
+      }
+    }
+    let marginTierId = quote.marginTierId;
+    if (marginTierId == null) {
+      const [def] = await db
+        .select()
+        .from(marginTiersTable)
+        .where(eq(marginTiersTable.isDefault, true))
+        .limit(1);
+      marginTierId = def?.id ?? null;
+    }
+    lines = await generateLargeProjectLines(
+      aircraftName,
+      aircraftId,
+      marginTierId,
+      quote.startYear,
+      quote.numYears,
+    );
+  }
+
+  if (lines.length) {
+    await db.insert(quoteLineItemsTable).values(
+      lines.map((l) => ({
+        quoteId: quote.id,
+        year: l.year,
+        section: l.section,
+        label: l.label,
+        timeDistance: l.timeDistance,
+        units: l.units,
+        rate: l.rate,
+        extension: l.extension,
+        sourceNote: l.sourceNote,
+        sortOrder: l.sortOrder,
+        isCustom: false,
+      })),
+    );
+  }
+  await db
+    .update(quotesTable)
+    .set({ updatedAt: new Date() })
+    .where(eq(quotesTable.id, quote.id));
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "quote_line_items",
+    recordId: quote.id,
+    newValue: { generated: lines.length, path: quote.pricingPath },
+  });
+  const envelope = await buildQuoteEnvelope(quote.id);
+  res.json(envelope);
+});
+
+// ---- Custom line items ----
+router.post("/quotes/:id/line-items", requireEditor, async (req, res) => {
+  const params = AddQuoteLineItemParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(AddQuoteLineItemBody, req.body, res);
+  if (!body) return;
+  const td = body.timeDistance ?? 1;
+  const extension = round2(td * body.units * body.rate);
+  const [maxRow] = await db
+    .select({ sortOrder: quoteLineItemsTable.sortOrder })
+    .from(quoteLineItemsTable)
+    .where(
+      and(
+        eq(quoteLineItemsTable.quoteId, params.data.id),
+        eq(quoteLineItemsTable.year, body.year),
+        eq(quoteLineItemsTable.section, body.section),
+      ),
+    )
+    .orderBy(desc(quoteLineItemsTable.sortOrder))
+    .limit(1);
+  const [row] = await db
+    .insert(quoteLineItemsTable)
+    .values({
+      quoteId: params.data.id,
+      year: body.year,
+      section: body.section,
+      label: body.label,
+      timeDistance: td,
+      units: body.units,
+      rate: body.rate,
+      extension,
+      sourceNote: body.sourceNote ?? "Custom line item",
+      sortOrder: (maxRow?.sortOrder ?? 0) + 1,
+      isCustom: true,
+    })
+    .returning();
+  await writeAudit(req, {
+    action: "INSERT",
+    tableName: "quote_line_items",
+    recordId: row.id,
+    newValue: mapLineItem(row),
+  });
+  res.status(201).json(mapLineItem(row));
+});
+
+router.patch("/quote-line-items/:id", requireEditor, async (req, res) => {
+  const params = UpdateQuoteLineItemParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(UpdateQuoteLineItemBody, req.body, res);
+  if (!body) return;
+  const [prev] = await db
+    .select()
+    .from(quoteLineItemsTable)
+    .where(eq(quoteLineItemsTable.id, params.data.id))
+    .limit(1);
+  if (!prev) {
+    res.status(404).json({ error: "Line item not found" });
+    return;
+  }
+  const td = body.timeDistance ?? prev.timeDistance;
+  const units = body.units ?? prev.units;
+  const rate = body.rate ?? prev.rate;
+  const update: Record<string, unknown> = {
+    timeDistance: td,
+    units,
+    rate,
+    extension: round2(td * units * rate),
+  };
+  if (body.label !== undefined) update.label = body.label;
+  if (body.sourceNote !== undefined) update.sourceNote = body.sourceNote;
+  const [row] = await db
+    .update(quoteLineItemsTable)
+    .set(update)
+    .where(eq(quoteLineItemsTable.id, params.data.id))
+    .returning();
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "quote_line_items",
+    recordId: row.id,
+    newValue: mapLineItem(row),
+  });
+  res.json(mapLineItem(row));
+});
+
+router.delete("/quote-line-items/:id", requireEditor, async (req, res) => {
+  const params = DeleteQuoteLineItemParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  await db.delete(quoteLineItemsTable).where(eq(quoteLineItemsTable.id, params.data.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "quote_line_items",
+    recordId: params.data.id,
+  });
+  res.json({ ok: true });
+});
+
+// ---- Lineman ----
+router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
+  const params = AddQuoteLinemanParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(AddQuoteLinemanBody, req.body, res);
+  if (!body) return;
+  if (!body.crew || body.crew.length === 0) {
+    res.status(400).json({ error: "At least one crew line is required" });
+    return;
+  }
+  const computed = await computeLineman(
+    body.localId,
+    body.crew,
+    body.targetMargin ?? 0.25,
+    body.toolingPerHour ?? 0,
+    coerceOt(body.otConfigOverride),
+  );
+  const [local] = await db
+    .select()
+    .from(localsTable)
+    .where(eq(localsTable.id, body.localId))
+    .limit(1);
+  const localName = local?.name ?? `Local ${body.localId}`;
+
+  for (const line of computed.lines) {
+    const [detail] = await db
+      .insert(quoteLinemanDetailTable)
+      .values({
+        quoteId: params.data.id,
+        localId: body.localId,
+        classificationId: line.classificationId,
+        qty: line.qty,
+        otConfigSnapshot: coerceOt(body.otConfigOverride) ?? local?.otConfig ?? null,
+        costPerHr: line.costPerHr,
+        sellPerHr: line.sellPerHr,
+        weeklyCost: line.weeklyCost,
+        weeklySell: line.weeklySell,
+        realizedMargin: line.realizedMargin,
+      })
+      .returning();
+    await db.insert(quoteLineItemsTable).values({
+      quoteId: params.data.id,
+      year: body.year,
+      section: "lineman",
+      label: `${line.label} x${line.qty} (${localName})`,
+      timeDistance: 1,
+      units: line.qty,
+      rate: line.qty > 0 ? round2(line.weeklySell / line.qty) : line.weeklySell,
+      extension: line.weeklySell,
+      sourceNote: `lineman-detail:${detail.id}`,
+      sortOrder: line.classificationId,
+      isCustom: true,
+    });
+  }
+  await db
+    .update(quotesTable)
+    .set({ updatedAt: new Date() })
+    .where(eq(quotesTable.id, params.data.id));
+  await writeAudit(req, {
+    action: "INSERT",
+    tableName: "quote_lineman_detail",
+    recordId: params.data.id,
+    newValue: { local: localName, crewWeeklySell: computed.crewWeeklySell },
+  });
+  const envelope = await buildQuoteEnvelope(params.data.id);
+  res.status(201).json(envelope);
+});
+
+router.delete("/quote-lineman-detail/:id", requireEditor, async (req, res) => {
+  const params = DeleteQuoteLinemanParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [detail] = await db
+    .select()
+    .from(quoteLinemanDetailTable)
+    .where(eq(quoteLinemanDetailTable.id, params.data.id))
+    .limit(1);
+  if (detail) {
+    await db
+      .delete(quoteLineItemsTable)
+      .where(
+        and(
+          eq(quoteLineItemsTable.quoteId, detail.quoteId),
+          eq(quoteLineItemsTable.sourceNote, `lineman-detail:${detail.id}`),
+        ),
+      );
+  }
+  await db
+    .delete(quoteLinemanDetailTable)
+    .where(eq(quoteLinemanDetailTable.id, params.data.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "quote_lineman_detail",
+    recordId: params.data.id,
+  });
+  res.json({ ok: true });
+});
+
+// ---- Preview ----
+router.get("/quotes/:id/preview", requireAuth, async (req, res) => {
+  const params = GetQuotePreviewParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const preview = await buildQuotePreview(params.data.id);
+  if (!preview) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+  res.json(preview);
+});
+
+// ---- Produce documents ----
+router.post("/quotes/:id/produce", requireEditor, async (req, res) => {
+  const params = ProduceQuoteDocumentsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [quote] = await db
+    .select()
+    .from(quotesTable)
+    .where(eq(quotesTable.id, params.data.id))
+    .limit(1);
+  if (!quote) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+  const preview = await buildQuotePreview(quote.id);
+  if (!preview) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+  const [config] = await db.select().from(pricingConfigTable).limit(1);
+  const threshold =
+    quote.termsThreshold ?? config?.perDiemDirectbillThreshold ?? 284;
+  const details = quote.estimateDetails ?? [];
+
+  const pdfPath = await generatePdf(quote, preview, details, threshold);
+  const xlsxPath = await generateExcel(quote, preview, details);
+
+  // Replace existing documents for this quote.
+  await db
+    .delete(quoteDocumentsTable)
+    .where(eq(quoteDocumentsTable.quoteId, quote.id));
+  await db.insert(quoteDocumentsTable).values([
+    {
+      quoteId: quote.id,
+      type: "pdf",
+      filePath: pdfPath,
+      generatedBy: req.currentUser?.id ?? null,
+    },
+    {
+      quoteId: quote.id,
+      type: "xlsx",
+      filePath: xlsxPath,
+      generatedBy: req.currentUser?.id ?? null,
+    },
+  ]);
+  await db
+    .update(quotesTable)
+    .set({ status: "produced", updatedAt: new Date() })
+    .where(eq(quotesTable.id, quote.id));
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "quotes",
+    recordId: quote.id,
+    fieldName: "produce",
+    newValue: { pdf: pdfPath, xlsx: xlsxPath },
+  });
+  const envelope = await buildQuoteEnvelope(quote.id);
+  res.json(envelope);
+});
+
+// ---- Email ----
+router.post("/quotes/:id/email", requireEditor, async (req, res) => {
+  const params = EmailQuoteParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(EmailQuoteBody, req.body, res);
+  if (!body) return;
+  if (!emailConfigured()) {
+    res
+      .status(400)
+      .json({ error: "Email is not configured. Set RESEND_API_KEY to enable sending." });
+    return;
+  }
+  const [quote] = await db
+    .select()
+    .from(quotesTable)
+    .where(eq(quotesTable.id, params.data.id))
+    .limit(1);
+  if (!quote) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+  const docs = await db
+    .select()
+    .from(quoteDocumentsTable)
+    .where(eq(quoteDocumentsTable.quoteId, quote.id));
+  const subject = body.subject ?? `Winco Powerline Services — Estimate ${quote.quoteNumber}`;
+  const message =
+    body.message ??
+    `Please find attached the project estimate for ${quote.project}.`;
+  await sendEmail({
+    to: body.to,
+    subject,
+    html: `<p>${message}</p><p>Winco Powerline Services</p>`,
+    attachments: docs.map((d) => ({
+      filename: `${quote.quoteNumber}.${d.type}`,
+      path: d.filePath,
+    })),
+  });
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "quotes",
+    recordId: quote.id,
+    fieldName: "email",
+    newValue: { to: body.to },
+  });
+  res.json({ ok: true });
+});
+
+export default router;

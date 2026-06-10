@@ -1,0 +1,88 @@
+import {
+  pgTable,
+  serial,
+  text,
+  integer,
+  doublePrecision,
+  timestamp,
+  boolean,
+  jsonb,
+} from "drizzle-orm/pg-core";
+
+export const quotesTable = pgTable("quotes", {
+  id: serial("id").primaryKey(),
+  quoteNumber: text("quote_number").notNull(),
+  customer: text("customer").notNull(),
+  contactName: text("contact_name"),
+  contactEmail: text("contact_email"),
+  contactPhone: text("contact_phone"),
+  customerLogoPath: text("customer_logo_path"),
+  project: text("project").notNull(),
+  owner: text("owner"),
+  aircraftRequested: text("aircraft_requested"),
+  dateRange: text("date_range"),
+  duration: text("duration"),
+  workProcedure: text("work_procedure"),
+  issuedBy: text("issued_by"),
+  wincoContactEmail: text("winco_contact_email"),
+  wincoContactPhone: text("winco_contact_phone"),
+  dateIssued: text("date_issued"),
+  startYear: integer("start_year").notNull(),
+  numYears: integer("num_years").notNull().default(1),
+  pricingPath: text("pricing_path").notNull().default("standard"),
+  rateScheduleId: integer("rate_schedule_id"),
+  marginTierId: integer("margin_tier_id"),
+  weeksOnProject: doublePrecision("weeks_on_project"),
+  status: text("status").notNull().default("draft"),
+  rateVersionNote: text("rate_version_note"),
+  estimateDetails: jsonb("estimate_details").$type<string[]>(),
+  termsThreshold: doublePrecision("terms_threshold"),
+  createdBy: integer("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const quoteLineItemsTable = pgTable("quote_line_items", {
+  id: serial("id").primaryKey(),
+  quoteId: integer("quote_id").notNull(),
+  year: integer("year").notNull(),
+  section: text("section").notNull(),
+  label: text("label").notNull(),
+  timeDistance: doublePrecision("time_distance").notNull().default(1),
+  units: doublePrecision("units").notNull().default(1),
+  rate: doublePrecision("rate").notNull().default(0),
+  extension: doublePrecision("extension").notNull().default(0),
+  sourceNote: text("source_note"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isCustom: boolean("is_custom").notNull().default(false),
+});
+
+export const quoteLinemanDetailTable = pgTable("quote_lineman_detail", {
+  id: serial("id").primaryKey(),
+  quoteId: integer("quote_id").notNull(),
+  localId: integer("local_id").notNull(),
+  classificationId: integer("classification_id").notNull(),
+  qty: integer("qty").notNull().default(1),
+  hoursByDaytype: jsonb("hours_by_daytype"),
+  otConfigSnapshot: jsonb("ot_config_snapshot"),
+  fringeSnapshot: jsonb("fringe_snapshot"),
+  costPerHr: doublePrecision("cost_per_hr").notNull().default(0),
+  sellPerHr: doublePrecision("sell_per_hr").notNull().default(0),
+  weeklyCost: doublePrecision("weekly_cost").notNull().default(0),
+  weeklySell: doublePrecision("weekly_sell").notNull().default(0),
+  realizedMargin: doublePrecision("realized_margin").notNull().default(0),
+});
+
+export const quoteDocumentsTable = pgTable("quote_documents", {
+  id: serial("id").primaryKey(),
+  quoteId: integer("quote_id").notNull(),
+  type: text("type").notNull(),
+  filePath: text("file_path").notNull(),
+  generatedAt: timestamp("generated_at").notNull().defaultNow(),
+  generatedBy: integer("generated_by"),
+});
+
+export type QuoteRow = typeof quotesTable.$inferSelect;
+export type QuoteLineItemRow = typeof quoteLineItemsTable.$inferSelect;
+export type QuoteLinemanDetailRow = typeof quoteLinemanDetailTable.$inferSelect;
+export type QuoteDocumentRow = typeof quoteDocumentsTable.$inferSelect;

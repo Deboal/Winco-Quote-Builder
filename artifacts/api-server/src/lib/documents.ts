@@ -1,0 +1,440 @@
+import { execSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import ExcelJS from "exceljs";
+import puppeteer from "puppeteer";
+import type { QuoteRow } from "@workspace/db";
+import { DOCS_DIR } from "./storage";
+
+const CHARCOAL = "FF212934";
+const GOLD = "FFFCB033";
+const GRAY = "FF7F7F7F";
+
+const CHARCOAL_HEX = "#212934";
+const GOLD_HEX = "#FCB033";
+
+interface PreviewSectionItem {
+  label: string;
+  timeDistance: number;
+  units: number;
+  rate: number;
+  extension: number;
+}
+interface PreviewSection {
+  section: string;
+  label: string;
+  subtotal: number;
+  items: PreviewSectionItem[];
+}
+interface PreviewYear {
+  year: number;
+  mobTotal: number;
+  weeklyTotal: number;
+  linemanTotal: number;
+  projectTotal: number;
+  sections: PreviewSection[];
+}
+interface PreviewData {
+  years: PreviewYear[];
+  grandTotal: number;
+}
+
+const DEFAULT_DETAILS = [
+  "Estimate is based on the scope, aircraft, and schedule described above.",
+  "Rates assume six 10-hour days per week unless otherwise noted.",
+  "Mobilization and demobilization are billed once per project unless re-mobilization is required.",
+];
+
+const TERMS = (threshold: number): string[] => [
+  "FAA permits are not guaranteed and are subject to state and federal approval.",
+  "Aircraft performance subject to change based on temperature and elevation.",
+  "Winco reserves the right to bill ground run time of aircraft at the discretion of the PIC or when requested by crew foreman.",
+  "Support vehicles subject to daily mileage versus mileage based on project needs.",
+  "Your project may be subject to 6.25% or 7.5% federal excise taxes based on load types. Contact the office for more information.",
+  "Winco will not be liable for delays/constraints to owner/contractor as a result of scheduled/unscheduled aircraft maintenance.",
+  "Aircraft may require a 2-hour daily minimum on project. Winco is negotiable on weekly or monthly minimums as well.",
+  "Estimate does not confirm aircraft availability for the date(s) listed. Contact the office to discuss availability.",
+  `Winco reserves the right to direct bill customers overnight/per diem charges in excess of $${threshold.toFixed(2)} per person, per night. Such charges will be notated with the overnight location/hotel which exceed our usually billed expense.`,
+  "Quotes are aligned with Quanta target margins.",
+  "Winco reserves the right to take an aircraft maintenance day on jobs requiring 7 day/week availability in order to be in compliance with FAA regulations and company duty time limitations per IS-BAO.",
+  "Any days impacted by weather conditions shall be deemed inclusive of, and shall count toward, all applicable weekly minimum requirements.",
+  "In the event the aircraft and crew preposition early to avoid weather or other delays, additional costs may be incurred but will be communicated at the time of incursion; if significant, a small contingency may be added to the estimate total.",
+  "Estimate valid for 30 days from issuance; rates issued are confidential to the receiver.",
+];
+
+function money(n: number): string {
+  return n.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function resolveChromium(): string | undefined {
+  if (process.env.PUPPETEER_EXECUTABLE_PATH)
+    return process.env.PUPPETEER_EXECUTABLE_PATH;
+  for (const cmd of ["chromium", "chromium-browser", "google-chrome"]) {
+    try {
+      const p = execSync(`which ${cmd}`, { stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+      if (p) return p;
+    } catch {
+      /* keep trying */
+    }
+  }
+  return undefined;
+}
+
+function logoDataUri(): string {
+  const logoPath = path.resolve(
+    process.cwd(),
+    "../../attached_assets/brand/winco-logo.png",
+  );
+  try {
+    if (existsSync(logoPath)) {
+      const b64 = readFileSync(logoPath).toString("base64");
+      return `data:image/png;base64,${b64}`;
+    }
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
+function customerLogoDataUri(logoPath: string | null | undefined): string {
+  if (!logoPath) return "";
+  try {
+    if (existsSync(logoPath)) {
+      const ext = path.extname(logoPath).slice(1) || "png";
+      const b64 = readFileSync(logoPath).toString("base64");
+      return `data:image/${ext};base64,${b64}`;
+    }
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
+function metaRow(label: string, value: string): string {
+  return `<tr><td class="meta-k">${escapeHtml(label)}</td><td class="meta-v">${escapeHtml(value)}</td></tr>`;
+}
+
+function escapeHtml(s: string): string {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function buildHtml(
+  quote: QuoteRow,
+  preview: PreviewData,
+  details: string[],
+  threshold: number,
+): string {
+  const winLogo = logoDataUri();
+  const custLogo = customerLogoDataUri(quote.customerLogoPath);
+
+  const yearBlocks = preview.years
+    .map((yr) => {
+      const sectionTables = yr.sections
+        .map((sec) => {
+          const footerLabel =
+            sec.section === "weekly"
+              ? "Estimated Weekly Total Assumes 6-10's"
+              : sec.section === "mobdemob"
+                ? "Estimated Total"
+                : "Lineman Crew Total";
+          const rows = sec.items
+            .map(
+              (it) => `
+            <tr>
+              <td>${escapeHtml(it.label)}</td>
+              <td class="num">${money(it.timeDistance)} &times; ${money(it.units)}</td>
+              <td class="num">$${money(it.rate)}</td>
+              <td class="num">$${money(it.extension)}</td>
+            </tr>`,
+            )
+            .join("");
+          return `
+          <table class="rate-table">
+            <thead>
+              <tr class="section-head"><th colspan="4">${escapeHtml(sec.label)}</th></tr>
+              <tr class="col-head">
+                <th>Item</th><th class="num">Estimated Time / Distance</th>
+                <th class="num">Rate</th><th class="num">Total</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+            <tfoot>
+              <tr class="subtotal"><td colspan="3">${footerLabel}</td><td class="num">$${money(sec.subtotal)}</td></tr>
+            </tfoot>
+          </table>`;
+        })
+        .join("");
+      return `
+        <div class="year-banner">${yr.year} PROJECT ESTIMATE</div>
+        ${sectionTables}
+        <table class="rate-table"><tfoot>
+          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year})</td><td class="num">$${money(yr.projectTotal)}</td></tr>
+        </tfoot></table>`;
+    })
+    .join("");
+
+  const detailsList = (details.length ? details : DEFAULT_DETAILS)
+    .map((d) => `<li>${escapeHtml(d)}</li>`)
+    .join("");
+
+  const termsList = TERMS(threshold)
+    .map((t) => `<li>${escapeHtml(t)}</li>`)
+    .join("");
+
+  return `<!doctype html><html><head><meta charset="utf-8"/>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Open Sans', Arial, sans-serif; color: #212934; margin: 0; font-size: 11px; }
+    .band { background: ${CHARCOAL_HEX}; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+    .band img { height: 46px; }
+    .addr { text-align: right; font-size: 9px; line-height: 1.4; color: #e9edf0; }
+    .subband { background: ${GOLD_HEX}; color: ${CHARCOAL_HEX}; font-weight: 700; letter-spacing: 2px; font-size: 9px; padding: 4px 24px; text-transform: uppercase; }
+    .content { padding: 20px 24px; }
+    .title { font-size: 20px; font-weight: 800; color: ${CHARCOAL_HEX}; margin: 8px 0 16px; }
+    .top { display: flex; justify-content: space-between; gap: 16px; }
+    .meta-table { border-collapse: collapse; font-size: 10px; }
+    .meta-table td { padding: 3px 8px; border: 1px solid #d4d9dd; }
+    .meta-k { background: #f1f3f5; font-weight: 700; white-space: nowrap; }
+    .prepared-box { border: 2px solid ${GOLD_HEX}; padding: 10px; min-width: 200px; text-align: center; }
+    .prepared-box .lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; color: ${GRAYHEX()}; margin-bottom: 6px; }
+    .prepared-box img { max-width: 180px; max-height: 90px; }
+    .section-title { font-weight: 700; margin: 16px 0 6px; font-size: 12px; }
+    ul.details { margin: 4px 0 12px 18px; padding: 0; }
+    ul.details li { margin-bottom: 3px; }
+    .year-banner { background: ${GOLD_HEX}; color: ${CHARCOAL_HEX}; font-weight: 800; padding: 8px 12px; margin: 18px 0 8px; font-size: 13px; letter-spacing: 1px; }
+    table.rate-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+    table.rate-table th, table.rate-table td { border: 1px solid #cfd4d8; padding: 5px 8px; }
+    .section-head th { background: ${CHARCOAL_HEX}; color: #fff; text-align: left; font-size: 11px; }
+    .col-head th { background: #6c757d; color: #fff; font-size: 10px; }
+    .num { text-align: right; }
+    tr.subtotal td { background: #f1f3f5; font-weight: 700; }
+    tr.project-total td { background: ${CHARCOAL_HEX}; color: #fff; font-weight: 800; }
+    .terms { font-size: 9.5px; }
+    .terms li { margin-bottom: 5px; }
+    .page-break { page-break-before: always; }
+    .sig { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; }
+    .sig .line { border-top: 1px solid #212934; padding-top: 4px; width: 45%; font-size: 10px; }
+    .footer-band { background: ${CHARCOAL_HEX}; color: #fff; text-align: center; padding: 8px; font-size: 9px; letter-spacing: 2px; text-transform: uppercase; margin-top: 20px; }
+  </style></head><body>
+    <div class="band">
+      ${winLogo ? `<img src="${winLogo}"/>` : `<div style="font-weight:800;font-size:18px;">WINCO POWERLINE SERVICES</div>`}
+      <div class="addr">WINCO POWERLINE SERVICES<br/>22300 YELLOW GATE LANE NE<br/>AURORA, OR 97002<br/>503.678.6060<br/>WWW.WINCOSERVICES.COM</div>
+    </div>
+    <div class="subband">A Quanta Services Company &mdash; Industry Leading Precision</div>
+    <div class="content">
+      <div class="title">${quote.startYear} PROJECT ESTIMATE</div>
+      <div class="top">
+        <table class="meta-table">
+          ${metaRow("Prepared For", quote.customer)}
+          ${metaRow("Contact Email", quote.contactEmail ?? "")}
+          ${metaRow("Contact Phone", quote.contactPhone ?? "")}
+          ${metaRow("Issued By", quote.issuedBy ?? "")}
+          ${metaRow("Winco Contact Email", quote.wincoContactEmail ?? "")}
+          ${metaRow("Winco Contact Phone", quote.wincoContactPhone ?? "")}
+          ${metaRow("Date Issued", quote.dateIssued ?? "")}
+        </table>
+        <div class="prepared-box">
+          <div class="lbl">Prepared For</div>
+          ${custLogo ? `<img src="${custLogo}"/>` : `<div style="font-weight:700;font-size:14px;">${escapeHtml(quote.customer)}</div>`}
+        </div>
+      </div>
+
+      <div class="section-title">Project</div>
+      <table class="meta-table" style="width:100%;">
+        ${metaRow("Project", quote.project)}
+        ${metaRow("Owner", quote.owner ?? "")}
+        ${metaRow("Aircraft Requested", quote.aircraftRequested ?? "")}
+        ${metaRow("Date Range", quote.dateRange ?? "")}
+        ${metaRow("Duration", quote.duration ?? "")}
+        ${metaRow("Work Procedure", quote.workProcedure ?? "")}
+      </table>
+
+      <div class="section-title">Estimate Details</div>
+      <ul class="details">${detailsList}</ul>
+
+      ${yearBlocks}
+
+      <div class="page-break"></div>
+      <div class="title">Terms &amp; Conditions</div>
+      <ul class="terms">${termsList}</ul>
+      <div class="sig">
+        <div class="line">Issued By: ${escapeHtml(quote.issuedBy ?? "")}</div>
+        <div class="line">Winco / QASG President</div>
+      </div>
+    </div>
+    <div class="footer-band">Winco Powerline Services &mdash; A Quanta Services Company</div>
+  </body></html>`;
+}
+
+function GRAYHEX(): string {
+  return "#7f7f7f";
+}
+
+export async function generatePdf(
+  quote: QuoteRow,
+  preview: PreviewData,
+  details: string[],
+  threshold: number,
+): Promise<string> {
+  const html = buildHtml(quote, preview, details, threshold);
+  const browser = await puppeteer.launch({
+    headless: true,
+    executablePath: resolveChromium(),
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
+  });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: "load" });
+    const fileName = `quote-${quote.id}-${Date.now()}.pdf`;
+    const filePath = path.join(DOCS_DIR, fileName);
+    await page.pdf({
+      path: filePath,
+      format: "Letter",
+      printBackground: true,
+      margin: { top: "0", bottom: "0", left: "0", right: "0" },
+    });
+    return filePath;
+  } finally {
+    await browser.close();
+  }
+}
+
+export async function generateExcel(
+  quote: QuoteRow,
+  preview: PreviewData,
+  details: string[],
+): Promise<string> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Winco Quote Builder";
+  const ws = wb.addWorksheet("Estimate", {
+    properties: { defaultColWidth: 18 },
+  });
+  ws.columns = [
+    { width: 46 },
+    { width: 22 },
+    { width: 16 },
+    { width: 16 },
+  ];
+
+  const fill = (color: string): ExcelJS.Fill => ({
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: color },
+  });
+
+  let r = 1;
+  const titleCell = ws.getCell(`A${r}`);
+  titleCell.value = `${quote.startYear} PROJECT ESTIMATE`;
+  titleCell.font = { bold: true, size: 16, color: { argb: CHARCOAL } };
+  ws.mergeCells(`A${r}:D${r}`);
+  r += 2;
+
+  const meta: [string, string][] = [
+    ["Prepared For", quote.customer],
+    ["Contact Email", quote.contactEmail ?? ""],
+    ["Contact Phone", quote.contactPhone ?? ""],
+    ["Issued By", quote.issuedBy ?? ""],
+    ["Winco Contact Email", quote.wincoContactEmail ?? ""],
+    ["Winco Contact Phone", quote.wincoContactPhone ?? ""],
+    ["Date Issued", quote.dateIssued ?? ""],
+    ["Project", quote.project],
+    ["Owner", quote.owner ?? ""],
+    ["Aircraft Requested", quote.aircraftRequested ?? ""],
+    ["Date Range", quote.dateRange ?? ""],
+    ["Duration", quote.duration ?? ""],
+    ["Work Procedure", quote.workProcedure ?? ""],
+  ];
+  for (const [k, v] of meta) {
+    ws.getCell(`A${r}`).value = k;
+    ws.getCell(`A${r}`).font = { bold: true };
+    ws.getCell(`A${r}`).fill = fill("FFF1F3F5");
+    ws.getCell(`B${r}`).value = v;
+    ws.mergeCells(`B${r}:D${r}`);
+    r += 1;
+  }
+  r += 1;
+
+  ws.getCell(`A${r}`).value = "Estimate Details";
+  ws.getCell(`A${r}`).font = { bold: true, size: 12 };
+  r += 1;
+  for (const d of details.length ? details : DEFAULT_DETAILS) {
+    ws.getCell(`A${r}`).value = `• ${d}`;
+    ws.mergeCells(`A${r}:D${r}`);
+    r += 1;
+  }
+  r += 1;
+
+  const currency = '$#,##0.00';
+  for (const yr of preview.years) {
+    const banner = ws.getCell(`A${r}`);
+    banner.value = `${yr.year} PROJECT ESTIMATE`;
+    banner.font = { bold: true, size: 13, color: { argb: CHARCOAL } };
+    banner.fill = fill(GOLD);
+    ws.mergeCells(`A${r}:D${r}`);
+    r += 1;
+
+    for (const sec of yr.sections) {
+      const sh = ws.getCell(`A${r}`);
+      sh.value = sec.label;
+      sh.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      sh.fill = fill(CHARCOAL);
+      ws.mergeCells(`A${r}:D${r}`);
+      r += 1;
+
+      const headers = ["Item", "Estimated Time / Distance", "Rate", "Total"];
+      headers.forEach((h, i) => {
+        const cell = ws.getCell(r, i + 1);
+        cell.value = h;
+        cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+        cell.fill = fill(GRAY);
+      });
+      r += 1;
+
+      for (const it of sec.items) {
+        ws.getCell(r, 1).value = it.label;
+        ws.getCell(r, 2).value = `${it.timeDistance} × ${it.units}`;
+        ws.getCell(r, 3).value = it.rate;
+        ws.getCell(r, 3).numFmt = currency;
+        ws.getCell(r, 4).value = it.extension;
+        ws.getCell(r, 4).numFmt = currency;
+        r += 1;
+      }
+      const footLabel =
+        sec.section === "weekly"
+          ? "Estimated Weekly Total Assumes 6-10's"
+          : sec.section === "mobdemob"
+            ? "Estimated Total"
+            : "Lineman Crew Total";
+      ws.getCell(r, 1).value = footLabel;
+      ws.getCell(r, 1).font = { bold: true };
+      ws.mergeCells(r, 1, r, 3);
+      ws.getCell(r, 4).value = sec.subtotal;
+      ws.getCell(r, 4).numFmt = currency;
+      ws.getCell(r, 4).font = { bold: true };
+      r += 1;
+    }
+    const pt = ws.getCell(r, 1);
+    pt.value = `Estimated Project Total (${yr.year})`;
+    pt.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    pt.fill = fill(CHARCOAL);
+    ws.mergeCells(r, 1, r, 3);
+    ws.getCell(r, 4).value = yr.projectTotal;
+    ws.getCell(r, 4).numFmt = currency;
+    ws.getCell(r, 4).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    ws.getCell(r, 4).fill = fill(CHARCOAL);
+    r += 2;
+  }
+
+  const fileName = `quote-${quote.id}-${Date.now()}.xlsx`;
+  const filePath = path.join(DOCS_DIR, fileName);
+  await wb.xlsx.writeFile(filePath);
+  return filePath;
+}

@@ -3,20 +3,33 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Winco Quote Builder API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: auth
+  - name: users
+  - name: aircraft
+  - name: rateSchedules
+  - name: pricingConfig
+  - name: largeProject
+  - name: marginTiers
+  - name: locals
+  - name: burdenConfig
+  - name: classifications
+  - name: lineman
+  - name: quotes
+  - name: dashboard
+  - name: audit
+  - name: adminDb
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,7 +37,851 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [users]
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+    post:
+      operationId: createUser
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+  /users/{id}:
+    patch:
+      operationId: updateUser
+      tags: [users]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /aircraft:
+    get:
+      operationId: listAircraft
+      tags: [aircraft]
+      responses:
+        "200":
+          description: Aircraft
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Aircraft"
+    post:
+      operationId: createAircraft
+      tags: [aircraft]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AircraftInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Aircraft"
+  /aircraft/{id}:
+    patch:
+      operationId: updateAircraft
+      tags: [aircraft]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AircraftUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Aircraft"
+
+  /rate-schedules:
+    get:
+      operationId: listRateSchedules
+      tags: [rateSchedules]
+      responses:
+        "200":
+          description: Schedules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RateSchedule"
+    post:
+      operationId: createRateSchedule
+      tags: [rateSchedules]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateScheduleInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
+  /rate-schedules/{id}:
+    get:
+      operationId: getRateSchedule
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Schedule detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
+    patch:
+      operationId: updateRateSchedule
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateScheduleUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
+  /rate-schedules/{id}/clone:
+    post:
+      operationId: cloneRateSchedule
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateScheduleCloneInput"
+      responses:
+        "201":
+          description: Cloned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
+  /rate-schedules/{id}/extend-year:
+    post:
+      operationId: extendRateScheduleYear
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Extended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
+  /rate-schedule-values/{id}:
+    patch:
+      operationId: updateRateScheduleValue
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateValueUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleValue"
+
+  /pricing-config:
+    get:
+      operationId: getPricingConfig
+      tags: [pricingConfig]
+      responses:
+        "200":
+          description: Config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PricingConfig"
+    patch:
+      operationId: updatePricingConfig
+      tags: [pricingConfig]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PricingConfigUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PricingConfig"
+
+  /large-project/cost-basis:
+    get:
+      operationId: listLargeProjectCostBasis
+      tags: [largeProject]
+      responses:
+        "200":
+          description: Cost basis
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LargeProjectCostBasis"
+  /large-project/cost-basis/{id}:
+    patch:
+      operationId: updateLargeProjectCostBasis
+      tags: [largeProject]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LargeProjectCostBasisUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LargeProjectCostBasis"
+  /large-project/preview:
+    post:
+      operationId: previewLargeProjectRate
+      tags: [largeProject]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LargeProjectPreviewInput"
+      responses:
+        "200":
+          description: Computed rate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LargeProjectPreviewResult"
+
+  /margin-tiers:
+    get:
+      operationId: listMarginTiers
+      tags: [marginTiers]
+      responses:
+        "200":
+          description: Tiers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MarginTier"
+    post:
+      operationId: createMarginTier
+      tags: [marginTiers]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarginTierInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarginTier"
+  /margin-tiers/{id}:
+    patch:
+      operationId: updateMarginTier
+      tags: [marginTiers]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarginTierInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarginTier"
+
+  /locals:
+    get:
+      operationId: listLocals
+      tags: [locals]
+      responses:
+        "200":
+          description: Locals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Local"
+    post:
+      operationId: createLocal
+      tags: [locals]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocalInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Local"
+  /locals/{id}:
+    get:
+      operationId: getLocal
+      tags: [locals]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Local
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Local"
+    patch:
+      operationId: updateLocal
+      tags: [locals]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocalUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Local"
+
+  /burden-config:
+    get:
+      operationId: getBurdenConfig
+      tags: [burdenConfig]
+      responses:
+        "200":
+          description: Burden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BurdenConfig"
+    patch:
+      operationId: updateBurdenConfig
+      tags: [burdenConfig]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BurdenConfigUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BurdenConfig"
+
+  /classifications:
+    get:
+      operationId: listClassifications
+      tags: [classifications]
+      responses:
+        "200":
+          description: Classifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Classification"
+    post:
+      operationId: createClassification
+      tags: [classifications]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClassificationInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Classification"
+  /classifications/{id}:
+    patch:
+      operationId: updateClassification
+      tags: [classifications]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClassificationInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Classification"
+
+  /lineman/compute:
+    post:
+      operationId: computeLinemanRate
+      tags: [lineman]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinemanComputeInput"
+      responses:
+        "200":
+          description: Computed crew
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinemanComputeResult"
+
+  /quotes:
+    get:
+      operationId: listQuotes
+      tags: [quotes]
+      responses:
+        "200":
+          description: Quotes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Quote"
+    post:
+      operationId: createQuote
+      tags: [quotes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
+  /quotes/{id}:
+    get:
+      operationId: getQuote
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Quote detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
+    patch:
+      operationId: updateQuote
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
+    delete:
+      operationId: deleteQuote
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+  /quotes/{id}/generate-line-items:
+    post:
+      operationId: generateQuoteLineItems
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
+  /quotes/{id}/line-items:
+    post:
+      operationId: addQuoteLineItem
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineItemInput"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteLineItem"
+  /quote-line-items/{id}:
+    patch:
+      operationId: updateQuoteLineItem
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineItemUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteLineItem"
+    delete:
+      operationId: deleteQuoteLineItem
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+  /quotes/{id}/lineman:
+    post:
+      operationId: addQuoteLineman
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinemanDetailInput"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteLinemanDetail"
+  /quote-lineman-detail/{id}:
+    delete:
+      operationId: deleteQuoteLineman
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+  /quotes/{id}/preview:
+    get:
+      operationId: getQuotePreview
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Calc preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuotePreview"
+  /quotes/{id}/produce:
+    post:
+      operationId: produceQuoteDocuments
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Produced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
+  /quotes/{id}/email:
+    post:
+      operationId: emailQuote
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailQuoteInput"
+      responses:
+        "200":
+          description: Sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /audit-logs:
+    get:
+      operationId: listAuditLogs
+      tags: [audit]
+      parameters:
+        - name: tableName
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+
+  /admin/db/tables:
+    get:
+      operationId: listDbTables
+      tags: [adminDb]
+      responses:
+        "200":
+          description: Tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DbTableInfo"
+  /admin/db/rows:
+    get:
+      operationId: getDbTableRows
+      tags: [adminDb]
+      parameters:
+        - name: table
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DbTableRows"
+
 components:
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
   schemas:
     HealthStatus:
       type: object
@@ -33,4 +890,651 @@ components:
           type: string
       required:
         - status
+    Ok:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required: [ok]
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
 
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+
+    User:
+      type: object
+      required: [id, name, email, role, active]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string, enum: [Administrator, Estimator, Viewer] }
+        active: { type: boolean }
+        createdAt: { type: ["string", "null"] }
+    UserInput:
+      type: object
+      required: [name, email, password, role]
+      properties:
+        name: { type: string }
+        email: { type: string }
+        password: { type: string }
+        role: { type: string, enum: [Administrator, Estimator, Viewer] }
+    UserUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string }
+        password: { type: string }
+        role: { type: string, enum: [Administrator, Estimator, Viewer] }
+        active: { type: boolean }
+
+    Aircraft:
+      type: object
+      required: [id, name, active]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        active: { type: boolean }
+    AircraftInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+    AircraftUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        active: { type: boolean }
+
+    RateSchedule:
+      type: object
+      required: [id, name, isDefault, active]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        isDefault: { type: boolean }
+        active: { type: boolean }
+        createdAt: { type: ["string", "null"] }
+    RateScheduleItem:
+      type: object
+      required: [id, scheduleId, itemKey, label, section, unit, sortOrder]
+      properties:
+        id: { type: integer }
+        scheduleId: { type: integer }
+        itemKey: { type: string }
+        label: { type: string }
+        section: { type: string, enum: [mobdemob, weekly] }
+        unit: { type: string }
+        minNote: { type: ["string", "null"] }
+        sortOrder: { type: integer }
+        derivedRule: { type: ["string", "null"] }
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateScheduleValue"
+    RateScheduleValue:
+      type: object
+      required: [id, scheduleItemId, year, rate]
+      properties:
+        id: { type: integer }
+        scheduleItemId: { type: integer }
+        year: { type: integer }
+        rate: { type: number }
+    RateScheduleDetail:
+      type: object
+      required: [id, name, isDefault, active, items, years]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        isDefault: { type: boolean }
+        active: { type: boolean }
+        years:
+          type: array
+          items: { type: integer }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateScheduleItem"
+    RateScheduleInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+    RateScheduleUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        isDefault: { type: boolean }
+        active: { type: boolean }
+    RateScheduleCloneInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+    RateValueUpdate:
+      type: object
+      required: [rate]
+      properties:
+        rate: { type: number }
+
+    PricingConfig:
+      type: object
+      required: [id, annualInflation, perDiemDirectbillThreshold]
+      properties:
+        id: { type: integer }
+        annualInflation: { type: number }
+        perDiemDirectbillThreshold: { type: number }
+        effectiveDate: { type: ["string", "null"] }
+    PricingConfigUpdate:
+      type: object
+      properties:
+        annualInflation: { type: number }
+        perDiemDirectbillThreshold: { type: number }
+        effectiveDate: { type: string }
+
+    LargeProjectCostBasis:
+      type: object
+      required: [id, aircraftId, aircraftName, baseYear, hourlyCost, weeklyCost]
+      properties:
+        id: { type: integer }
+        aircraftId: { type: integer }
+        aircraftName: { type: string }
+        baseYear: { type: integer }
+        hourlyCost: { type: number }
+        weeklyCost: { type: number }
+        source: { type: ["string", "null"] }
+    LargeProjectCostBasisUpdate:
+      type: object
+      properties:
+        hourlyCost: { type: number }
+        weeklyCost: { type: number }
+        baseYear: { type: integer }
+        source: { type: string }
+    LargeProjectPreviewInput:
+      type: object
+      required: [aircraftId, year, marginTierId]
+      properties:
+        aircraftId: { type: integer }
+        year: { type: integer }
+        marginTierId: { type: integer }
+    LargeProjectPreviewResult:
+      type: object
+      required: [year, margin, hourlyCost, weeklyCost, hourlySell, weeklySell]
+      properties:
+        year: { type: integer }
+        margin: { type: number }
+        hourlyCost: { type: number }
+        weeklyCost: { type: number }
+        hourlySell: { type: number }
+        weeklySell: { type: number }
+
+    MarginTier:
+      type: object
+      required: [id, label, margin, isDefault]
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        margin: { type: number }
+        isDefault: { type: boolean }
+    MarginTierInput:
+      type: object
+      required: [label, margin]
+      properties:
+        label: { type: string }
+        margin: { type: number }
+        isDefault: { type: boolean }
+
+    OtConfig:
+      type: object
+      properties:
+        mode: { type: string, enum: [daily, weekly40] }
+        dailyReg: { type: number }
+        otMult: { type: number }
+        dailyDT: { type: number }
+        dtMult: { type: number }
+        satMult: { type: number }
+        sunMult: { type: number }
+        holMult: { type: number }
+    Local:
+      type: object
+      required: [id, localNumber, name]
+      properties:
+        id: { type: integer }
+        localNumber: { type: string }
+        name: { type: string }
+        agreement: { type: ["string", "null"] }
+        region: { type: ["string", "null"] }
+        hourlyWage: { type: number }
+        hw: { type: number }
+        neapType: { type: string, enum: [flat, pct] }
+        neapAmount: { type: number }
+        hra: { type: number }
+        ltd: { type: number }
+        jatc: { type: number }
+        otherFlat: { type: number }
+        otherPct: { type: number }
+        otConfig: { $ref: "#/components/schemas/OtConfig" }
+        verified: { type: boolean }
+        effectiveDate: { type: ["string", "null"] }
+        source: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+    LocalInput:
+      type: object
+      required: [localNumber, name]
+      properties:
+        localNumber: { type: string }
+        name: { type: string }
+        agreement: { type: string }
+        region: { type: string }
+        hourlyWage: { type: number }
+        hw: { type: number }
+        neapType: { type: string, enum: [flat, pct] }
+        neapAmount: { type: number }
+        hra: { type: number }
+        ltd: { type: number }
+        jatc: { type: number }
+        otherFlat: { type: number }
+        otherPct: { type: number }
+        otConfig: { $ref: "#/components/schemas/OtConfig" }
+        verified: { type: boolean }
+        effectiveDate: { type: string }
+        source: { type: string }
+        notes: { type: string }
+    LocalUpdate:
+      type: object
+      properties:
+        localNumber: { type: string }
+        name: { type: string }
+        agreement: { type: string }
+        region: { type: string }
+        hourlyWage: { type: number }
+        hw: { type: number }
+        neapType: { type: string, enum: [flat, pct] }
+        neapAmount: { type: number }
+        hra: { type: number }
+        ltd: { type: number }
+        jatc: { type: number }
+        otherFlat: { type: number }
+        otherPct: { type: number }
+        otConfig: { $ref: "#/components/schemas/OtConfig" }
+        verified: { type: boolean }
+        effectiveDate: { type: string }
+        source: { type: string }
+        notes: { type: string }
+
+    BurdenConfig:
+      type: object
+      required: [id, ficaSs, ficaSsWageBase, ficaMed, futaEffective, sutaEffective, wcRate, wcBasis, glPct, otherPct]
+      properties:
+        id: { type: integer }
+        ficaSs: { type: number }
+        ficaSsWageBase: { type: number }
+        ficaMed: { type: number }
+        futaEffective: { type: number }
+        sutaEffective: { type: number }
+        wcRate: { type: number }
+        wcBasis: { type: string, enum: [straight_time, gross] }
+        glPct: { type: number }
+        otherPct: { type: number }
+        effectiveDate: { type: ["string", "null"] }
+    BurdenConfigUpdate:
+      type: object
+      properties:
+        ficaSs: { type: number }
+        ficaSsWageBase: { type: number }
+        ficaMed: { type: number }
+        futaEffective: { type: number }
+        sutaEffective: { type: number }
+        wcRate: { type: number }
+        wcBasis: { type: string, enum: [straight_time, gross] }
+        glPct: { type: number }
+        otherPct: { type: number }
+
+    Classification:
+      type: object
+      required: [id, label, wageFactor, sortOrder, active]
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        wageFactor: { type: number }
+        sortOrder: { type: integer }
+        active: { type: boolean }
+    ClassificationInput:
+      type: object
+      required: [label, wageFactor]
+      properties:
+        label: { type: string }
+        wageFactor: { type: number }
+        sortOrder: { type: integer }
+        active: { type: boolean }
+
+    LinemanCrewLine:
+      type: object
+      required: [classificationId, qty]
+      properties:
+        classificationId: { type: integer }
+        qty: { type: integer }
+        hoursReg: { type: number }
+        hoursOt: { type: number }
+        hoursDt: { type: number }
+    LinemanComputeInput:
+      type: object
+      required: [localId, crew]
+      properties:
+        localId: { type: integer }
+        targetMargin: { type: number }
+        toolingPerHour: { type: number }
+        otConfigOverride: { $ref: "#/components/schemas/OtConfig" }
+        crew:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinemanCrewLine"
+    LinemanClassResult:
+      type: object
+      required: [classificationId, label, qty, costPerHr, sellPerHr, weeklyCost, weeklySell, realizedMargin]
+      properties:
+        classificationId: { type: integer }
+        label: { type: string }
+        qty: { type: integer }
+        costPerHr: { type: number }
+        sellPerHr: { type: number }
+        weeklyHours: { type: number }
+        weeklyCost: { type: number }
+        weeklySell: { type: number }
+        realizedMargin: { type: number }
+    LinemanComputeResult:
+      type: object
+      required: [lines, crewWeeklyCost, crewWeeklySell]
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinemanClassResult"
+        crewWeeklyCost: { type: number }
+        crewWeeklySell: { type: number }
+
+    Quote:
+      type: object
+      required: [id, quoteNumber, customer, project, pricingPath, status, startYear, numYears]
+      properties:
+        id: { type: integer }
+        quoteNumber: { type: string }
+        customer: { type: string }
+        contactName: { type: ["string", "null"] }
+        contactEmail: { type: ["string", "null"] }
+        contactPhone: { type: ["string", "null"] }
+        customerLogoPath: { type: ["string", "null"] }
+        project: { type: string }
+        owner: { type: ["string", "null"] }
+        aircraftRequested: { type: ["string", "null"] }
+        dateRange: { type: ["string", "null"] }
+        duration: { type: ["string", "null"] }
+        workProcedure: { type: ["string", "null"] }
+        issuedBy: { type: ["string", "null"] }
+        wincoContactEmail: { type: ["string", "null"] }
+        wincoContactPhone: { type: ["string", "null"] }
+        dateIssued: { type: ["string", "null"] }
+        startYear: { type: integer }
+        numYears: { type: integer }
+        pricingPath: { type: string, enum: [standard, large_project] }
+        rateScheduleId: { type: ["integer", "null"] }
+        marginTierId: { type: ["integer", "null"] }
+        weeksOnProject: { type: ["number", "null"] }
+        status: { type: string, enum: [draft, confirmed, produced] }
+        rateVersionNote: { type: ["string", "null"] }
+        updatedAt: { type: ["string", "null"] }
+    QuoteInput:
+      type: object
+      required: [customer, project, startYear, numYears, pricingPath]
+      properties:
+        customer: { type: string }
+        contactName: { type: string }
+        contactEmail: { type: string }
+        contactPhone: { type: string }
+        project: { type: string }
+        owner: { type: string }
+        aircraftRequested: { type: string }
+        dateRange: { type: string }
+        duration: { type: string }
+        workProcedure: { type: string }
+        issuedBy: { type: string }
+        wincoContactEmail: { type: string }
+        wincoContactPhone: { type: string }
+        dateIssued: { type: string }
+        startYear: { type: integer }
+        numYears: { type: integer }
+        pricingPath: { type: string, enum: [standard, large_project] }
+        rateScheduleId: { type: integer }
+        marginTierId: { type: integer }
+        weeksOnProject: { type: number }
+    QuoteUpdate:
+      type: object
+      properties:
+        customer: { type: string }
+        contactName: { type: string }
+        contactEmail: { type: string }
+        contactPhone: { type: string }
+        project: { type: string }
+        owner: { type: string }
+        aircraftRequested: { type: string }
+        dateRange: { type: string }
+        duration: { type: string }
+        workProcedure: { type: string }
+        issuedBy: { type: string }
+        wincoContactEmail: { type: string }
+        wincoContactPhone: { type: string }
+        dateIssued: { type: string }
+        startYear: { type: integer }
+        numYears: { type: integer }
+        pricingPath: { type: string, enum: [standard, large_project] }
+        rateScheduleId: { type: integer }
+        marginTierId: { type: integer }
+        weeksOnProject: { type: number }
+        status: { type: string, enum: [draft, confirmed, produced] }
+        rateVersionNote: { type: string }
+        estimateDetails:
+          type: array
+          items: { type: string }
+        termsThreshold: { type: number }
+    QuoteLineItem:
+      type: object
+      required: [id, quoteId, year, section, label, units, rate, extension, sortOrder, isCustom]
+      properties:
+        id: { type: integer }
+        quoteId: { type: integer }
+        year: { type: integer }
+        section: { type: string, enum: [mobdemob, weekly, lineman] }
+        label: { type: string }
+        timeDistance: { type: number }
+        units: { type: number }
+        rate: { type: number }
+        extension: { type: number }
+        sourceNote: { type: ["string", "null"] }
+        sortOrder: { type: integer }
+        isCustom: { type: boolean }
+    LineItemInput:
+      type: object
+      required: [year, section, label, units, rate]
+      properties:
+        year: { type: integer }
+        section: { type: string, enum: [mobdemob, weekly, lineman] }
+        label: { type: string }
+        timeDistance: { type: number }
+        units: { type: number }
+        rate: { type: number }
+        sourceNote: { type: string }
+    LineItemUpdate:
+      type: object
+      properties:
+        label: { type: string }
+        timeDistance: { type: number }
+        units: { type: number }
+        rate: { type: number }
+        sourceNote: { type: string }
+    QuoteLinemanDetail:
+      type: object
+      required: [id, quoteId, localId, classificationId, qty]
+      properties:
+        id: { type: integer }
+        quoteId: { type: integer }
+        localId: { type: integer }
+        localName: { type: ["string", "null"] }
+        classificationId: { type: integer }
+        classificationLabel: { type: ["string", "null"] }
+        qty: { type: integer }
+        costPerHr: { type: number }
+        sellPerHr: { type: number }
+        weeklyCost: { type: number }
+        weeklySell: { type: number }
+        realizedMargin: { type: number }
+    LinemanDetailInput:
+      type: object
+      required: [localId, year]
+      properties:
+        localId: { type: integer }
+        year: { type: integer }
+        targetMargin: { type: number }
+        toolingPerHour: { type: number }
+        otConfigOverride: { $ref: "#/components/schemas/OtConfig" }
+        crew:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinemanCrewLine"
+    QuoteDetail:
+      type: object
+      required: [quote, lineItems, lineman, documents]
+      properties:
+        quote: { $ref: "#/components/schemas/Quote" }
+        estimateDetails:
+          type: array
+          items: { type: string }
+        termsThreshold: { type: ["number", "null"] }
+        lineItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteLineItem"
+        lineman:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteLinemanDetail"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteDocument"
+    QuoteDocument:
+      type: object
+      required: [id, quoteId, type, generatedAt]
+      properties:
+        id: { type: integer }
+        quoteId: { type: integer }
+        type: { type: string, enum: [pdf, xlsx] }
+        filePath: { type: string }
+        downloadUrl: { type: string }
+        generatedAt: { type: ["string", "null"] }
+    QuoteYearSection:
+      type: object
+      required: [section, label, items, subtotal]
+      properties:
+        section: { type: string }
+        label: { type: string }
+        subtotal: { type: number }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteLineItem"
+    QuoteYearPreview:
+      type: object
+      required: [year, sections, mobTotal, weeklyTotal, projectTotal]
+      properties:
+        year: { type: integer }
+        mobTotal: { type: number }
+        weeklyTotal: { type: number }
+        linemanTotal: { type: number }
+        projectTotal: { type: number }
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteYearSection"
+    QuotePreview:
+      type: object
+      required: [quoteId, years, grandTotal]
+      properties:
+        quoteId: { type: integer }
+        grandTotal: { type: number }
+        years:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteYearPreview"
+
+    EmailQuoteInput:
+      type: object
+      required: [to]
+      properties:
+        to: { type: string }
+        subject: { type: string }
+        message: { type: string }
+
+    DashboardSummary:
+      type: object
+      required: [totalQuotes, draftCount, confirmedCount, producedCount, recentQuotes]
+      properties:
+        totalQuotes: { type: integer }
+        draftCount: { type: integer }
+        confirmedCount: { type: integer }
+        producedCount: { type: integer }
+        totalQuotedValue: { type: number }
+        recentQuotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Quote"
+
+    AuditLog:
+      type: object
+      required: [id, action, tableName]
+      properties:
+        id: { type: integer }
+        timestamp: { type: ["string", "null"] }
+        userId: { type: ["integer", "null"] }
+        userName: { type: ["string", "null"] }
+        action: { type: string }
+        tableName: { type: string }
+        recordId: { type: ["string", "null"] }
+        fieldName: { type: ["string", "null"] }
+        previousValue: { type: ["string", "null"] }
+        newValue: { type: ["string", "null"] }
+
+    DbTableInfo:
+      type: object
+      required: [name, rowCount]
+      properties:
+        name: { type: string }
+        rowCount: { type: integer }
+    DbTableRows:
+      type: object
+      required: [columns, rows, total, page, pageSize]
+      properties:
+        columns:
+          type: array
+          items: { type: string }
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
