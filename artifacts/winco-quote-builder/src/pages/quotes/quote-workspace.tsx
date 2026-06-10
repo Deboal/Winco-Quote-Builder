@@ -13,6 +13,7 @@ import {
   useEmailQuote, 
   useListRateSchedules, 
   useListMarginTiers, 
+  useListAircraft,
   useListLocals, 
   useListClassifications,
   getGetQuoteQueryKey
@@ -27,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { QuoteUpdateStatus } from "@workspace/api-client-react";
+import type { Quote } from "@workspace/api-client-react";
 import { useState } from "react";
 
 export default function QuoteWorkspace() {
@@ -168,35 +170,14 @@ export default function QuoteWorkspace() {
             </TabsContent>
 
             <TabsContent value="pricing" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Pricing Configuration</CardTitle>
-                  <CardDescription>Configure how this quote is priced.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Pricing Path</Label>
-                      <Select defaultValue={quote.pricingPath}>
-                        <SelectTrigger><SelectValue/></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="standard">Standard</SelectItem>
-                          <SelectItem value="large_project">Large Project</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Start Year</Label>
-                      <Input type="number" defaultValue={quote.startYear} />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Duration (Years)</Label>
-                      <Input type="number" defaultValue={quote.numYears} />
-                    </div>
-                  </div>
-                  <Button><Save className="w-4 h-4 mr-2"/> Save Pricing</Button>
-                </CardContent>
-              </Card>
+              <PricingConfigTab
+                key={quote.id}
+                quote={quote}
+                quoteId={quoteId}
+                onSaved={() =>
+                  queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) })
+                }
+              />
             </TabsContent>
 
             <TabsContent value="lines" className="space-y-6">
@@ -368,5 +349,157 @@ export default function QuoteWorkspace() {
         </div>
       </div>
     </div>
+  );
+}
+
+function PricingConfigTab({
+  quote,
+  quoteId,
+  onSaved,
+}: {
+  quote: Quote;
+  quoteId: number;
+  onSaved: () => void;
+}) {
+  const updateQuote = useUpdateQuote();
+  const { data: aircraft = [] } = useListAircraft({
+    query: { queryKey: ["/api/aircraft"] },
+  });
+  const { data: marginTiers = [] } = useListMarginTiers({
+    query: { queryKey: ["/api/margin-tiers"] },
+  });
+
+  const defaultTier = marginTiers.find((t) => t.isDefault);
+
+  const [pricingPath, setPricingPath] = useState(quote.pricingPath);
+  const [startYear, setStartYear] = useState(quote.startYear);
+  const [numYears, setNumYears] = useState(quote.numYears);
+  const [aircraftRequested, setAircraftRequested] = useState(quote.aircraftRequested ?? "");
+  const [marginTierId, setMarginTierId] = useState<number | null>(quote.marginTierId ?? null);
+
+  const isLargeProject = pricingPath === "large_project";
+  const effectiveTierId = marginTierId ?? defaultTier?.id ?? null;
+
+  const handleSave = async () => {
+    if (isLargeProject && !aircraftRequested) {
+      toast({ title: "Select an aircraft for large project pricing", variant: "destructive" });
+      return;
+    }
+    try {
+      await updateQuote.mutateAsync({
+        id: quoteId,
+        data: {
+          pricingPath,
+          startYear,
+          numYears,
+          ...(isLargeProject
+            ? {
+                aircraftRequested,
+                ...(effectiveTierId != null ? { marginTierId: effectiveTierId } : {}),
+              }
+            : {}),
+        },
+      });
+      onSaved();
+      toast({ title: "Pricing configuration saved" });
+    } catch {
+      toast({ title: "Failed to save pricing", variant: "destructive" });
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Pricing Configuration</CardTitle>
+        <CardDescription>Configure how this quote is priced.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label>Pricing Path</Label>
+            <Select
+              value={pricingPath}
+              onValueChange={(v) => setPricingPath(v as Quote["pricingPath"])}
+            >
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="standard">Standard</SelectItem>
+                <SelectItem value="large_project">Large Project</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Start Year</Label>
+            <Input
+              type="number"
+              value={startYear}
+              onChange={(e) => setStartYear(parseInt(e.target.value, 10) || 0)}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>Duration (Years)</Label>
+            <Input
+              type="number"
+              value={numYears}
+              onChange={(e) => setNumYears(parseInt(e.target.value, 10) || 1)}
+            />
+          </div>
+        </div>
+
+        {isLargeProject && (
+          <div className="grid grid-cols-2 gap-4 rounded-md border bg-gray-50 p-4">
+            <div className="space-y-2">
+              <Label>Aircraft</Label>
+              <Select
+                value={aircraftRequested || undefined}
+                onValueChange={setAircraftRequested}
+              >
+                <SelectTrigger><SelectValue placeholder="Select aircraft" /></SelectTrigger>
+                <SelectContent>
+                  {aircraft
+                    .filter((a) => a.active)
+                    .map((a) => (
+                      <SelectItem key={a.id} value={a.name}>
+                        {a.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Target Margin</Label>
+              <Select
+                value={effectiveTierId != null ? String(effectiveTierId) : undefined}
+                onValueChange={(v) => setMarginTierId(parseInt(v, 10))}
+              >
+                <SelectTrigger><SelectValue placeholder="Select margin" /></SelectTrigger>
+                <SelectContent>
+                  {marginTiers.map((t) => (
+                    <SelectItem key={t.id} value={String(t.id)}>
+                      {t.label}
+                      {t.isDefault ? " (default)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="col-span-2 text-xs text-muted-foreground">
+              Large project rates escalate the {startYear ? `2024 base cost to ${startYear}` : "base cost"}{" "}
+              at the configured annual inflation (default 5%), then apply the selected target
+              margin (sell = cost ÷ (1 − margin)). Save, then use Auto-Generate Lines.
+            </p>
+          </div>
+        )}
+
+        <Button onClick={handleSave} disabled={updateQuote.isPending}>
+          {updateQuote.isPending ? (
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          ) : (
+            <Save className="w-4 h-4 mr-2" />
+          )}
+          Save Pricing
+        </Button>
+      </CardContent>
+    </Card>
   );
 }

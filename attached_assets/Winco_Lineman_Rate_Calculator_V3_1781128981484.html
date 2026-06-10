@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WinCo Linemen Rate Calculator v3</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f2f5; color: #1a1a2e; font-size: 14px; }
+
+  header { background: linear-gradient(135deg, #0d1b2a 0%, #1b3a5c 100%); color: #fff; padding: 18px 28px; display: flex; align-items: center; gap: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+  header .bolt { font-size: 28px; }
+  header h1 { font-size: 20px; font-weight: 700; letter-spacing: 0.3px; }
+  header p  { font-size: 12px; color: #90b8d8; margin-top: 2px; }
+
+  .container { padding: 16px 20px; max-width: 1600px; margin: 0 auto; }
+  .row { display: grid; grid-template-columns: 1fr 1.8fr; gap: 14px; margin-bottom: 14px; }
+  .row.even { grid-template-columns: 1fr 1fr; }
+
+  .panel { background: #fff; border-radius: 8px; padding: 16px 18px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .panel h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #1b3a5c; border-bottom: 2px solid #e5ecf5; padding-bottom: 8px; margin-bottom: 12px; }
+  .panel h2 .sub { font-weight: 400; text-transform: none; letter-spacing: 0; color: #9aa7b5; font-size: 11px; margin-left: 6px; }
+
+  .field-row { display: flex; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .field-row label { min-width: 150px; font-size: 13px; color: #444; flex-shrink: 0; }
+  input[type="number"] { width: 90px; padding: 5px 8px; border: 1px solid #c8d8e8; border-radius: 5px; font-size: 13px; text-align: right; background: #f8fafc; color: #1a1a2e; transition: border-color .15s; }
+  input[type="number"]:focus { outline: none; border-color: #1b6ca8; background: #fff; }
+  .unit { font-size: 12px; color: #666; }
+
+  select { padding: 5px 8px; border: 1px solid #c8d8e8; border-radius: 5px; font-size: 13px; background: #f8fafc; color: #1a1a2e; cursor: pointer; }
+
+  .btn { padding: 6px 14px; border: none; border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background .15s, transform .1s; }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: #1b6ca8; color: #fff; }
+  .btn-primary:hover { background: #155d91; }
+  .btn-ghost { background: #e8f0f8; color: #1b3a5c; }
+  .btn-ghost:hover { background: #d0e2f5; }
+
+  .lookup-bar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .lookup-bar input[type="text"] { width: 80px; padding: 6px 10px; border: 1px solid #c8d8e8; border-radius: 5px; font-size: 14px; font-weight: 600; text-align: center; background: #f8fafc; }
+  .lookup-bar input[type="text"]:focus { outline: none; border-color: #1b6ca8; background: #fff; }
+  #localName { font-size: 13px; font-weight: 600; color: #1b3a5c; flex: 1; min-width: 200px; }
+
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; margin-left: 4px; }
+  .badge-verified  { background: #d4edda; color: #155724; }
+  .badge-estimated { background: #fff3cd; color: #856404; }
+  .badge-saved { background: #d0ecff; color: #0a5080; }
+
+  .fringe-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .fringe-row { display: flex; align-items: center; gap: 6px; margin-bottom: 7px; }
+  .fringe-row label { font-size: 12px; color: #555; min-width: 130px; flex-shrink: 0; }
+  .fringe-row input[type="number"] { width: 78px; }
+  .neap-toggle { display: flex; }
+  .neap-toggle button { padding: 3px 9px; border: 1px solid #c8d8e8; background: #f8fafc; font-size: 11px; font-weight: 600; cursor: pointer; transition: background .12s; color: #555; }
+  .neap-toggle button:first-child { border-radius: 4px 0 0 4px; border-right: none; }
+  .neap-toggle button:last-child  { border-radius: 0 4px 4px 0; }
+  .neap-toggle button.active { background: #1b6ca8; color: #fff; border-color: #1b6ca8; }
+
+  #localNote { font-size: 11px; color: #555; background: #f8f9fa; border-left: 3px solid #c8d8e8; padding: 7px 10px; margin-top: 10px; border-radius: 0 4px 4px 0; line-height: 1.55; }
+  #localNote.note-warning { border-left-color: #ffc107; background: #fffdf0; color: #5a4200; }
+  #localNote.note-ok      { border-left-color: #28a745; background: #f0fff4; color: #1a4a26; }
+
+  .hrs-breakdown { background: #f0f7ff; border-radius: 6px; padding: 10px 14px; margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px 16px; }
+  .hrs-line { font-size: 12px; color: #444; }
+  .hrs-line span { font-weight: 700; color: #1b3a5c; }
+  .hrs-total { font-size: 13px; font-weight: 700; color: #1b3a5c; margin-top: 4px; grid-column: 1/-1; }
+
+  .info-note { font-size: 11px; color: #555; background: #f8f9fa; border-left: 3px solid #c8d8e8; padding: 7px 10px; margin-top: 10px; border-radius: 0 4px 4px 0; line-height: 1.55; }
+
+  .burden-fixed { font-size: 12px; color: #888; font-style: italic; margin-bottom: 5px; padding-left: 4px; }
+  .burden-total-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e5ecf5; }
+  .burden-total-row .lbl { font-size: 13px; font-weight: 700; color: #1b3a5c; }
+  .burden-total-row .val { font-size: 18px; font-weight: 800; color: #1b6ca8; }
+
+  .toggle-line { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; color: #555; }
+  .toggle-line input[type="checkbox"] { width: 16px; height: 16px; cursor: pointer; }
+
+  /* Pricing panel */
+  .mode-toggle { display: flex; margin-bottom: 12px; }
+  .mode-toggle button { padding: 6px 14px; border: 1px solid #c8d8e8; background: #f8fafc; font-size: 12px; font-weight: 700; cursor: pointer; color: #555; }
+  .mode-toggle button:first-child { border-radius: 5px 0 0 5px; border-right: none; }
+  .mode-toggle button:last-child  { border-radius: 0 5px 5px 0; }
+  .mode-toggle button.active { background: #1b6ca8; color: #fff; border-color: #1b6ca8; }
+
+  /* Results Table */
+  .results-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { background: #1b3a5c; color: #fff; padding: 9px 10px; text-align: center; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; white-space: nowrap; border-right: 1px solid rgba(255,255,255,0.1); }
+  thead th:last-child { border-right: none; }
+  thead th.first-col { text-align: left; }
+  thead th.group-wk  { background: #14304d; }
+  tbody tr { border-bottom: 1px solid #e8f0f8; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: #f5f9ff; }
+  tbody td { padding: 11px 10px; text-align: center; white-space: nowrap; border-right: 1px solid #f0f4f8; }
+  tbody td:last-child { border-right: none; }
+  tbody td:first-child { text-align: left; font-weight: 600; color: #1b3a5c; padding-left: 14px; }
+
+  .cell-cost      { color: #c0392b; font-weight: 600; }
+  .cell-sell      { color: #1b6ca8; font-weight: 700; font-size: 14px; }
+  .cell-margin    { color: #27ae60; font-weight: 700; }
+  .cell-marginpct { color: #27ae60; font-weight: 800; font-size: 14px; }
+  .cell-revenue   { color: #2980b9; font-weight: 600; }
+  .cell-wcost     { color: #c0392b; }
+  .col-divider { border-left: 2px solid #1b3a5c !important; }
+
+  .summary-footer { background: #f0f4f9; border-top: 2px solid #1b3a5c; padding: 10px 18px; font-size: 12px; color: #444; display: flex; gap: 20px; flex-wrap: wrap; align-items: center; border-radius: 0 0 8px 8px; }
+  .summary-footer strong { color: #1b3a5c; }
+  .no-hrs { text-align:center; padding:24px; color:#aaa; font-style:italic; }
+  .divider { height: 1px; background: #e5ecf5; margin: 10px 0; }
+  .small-label { font-size: 11px; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+
+  .quote-info-bar { background: #162d47; padding: 10px 24px; display: flex; align-items: center; gap: 28px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .quote-info-bar .qi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #90b8d8; }
+  .quote-info-bar .qi-field { display: flex; align-items: center; gap: 8px; }
+  .quote-info-bar label { font-size: 12px; color: #c5daf0; }
+  .quote-info-bar input[type="text"], .quote-info-bar input[type="number"] { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; color: #fff; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+  .quote-info-bar input[type="text"] { width: 160px; }
+  .quote-info-bar input[type="number"] { width: 76px; text-align: center; }
+  .quote-info-bar input[type="date"] { width: 150px; color-scheme: dark; }
+  .quote-info-bar input::placeholder { color: rgba(255,255,255,0.35); font-weight: 400; }
+  .quote-info-bar input:focus { outline: none; border-color: #5aaee8; background: rgba(255,255,255,0.15); }
+
+  .saved-locals-wrap { margin-top: 10px; border-top: 1px solid #e5ecf5; padding-top: 10px; }
+  .saved-toggle { background: none; border: none; font-size: 12px; font-weight: 600; color: #1b6ca8; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 5px; }
+  .saved-toggle:hover { color: #155d91; }
+  .saved-list { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .saved-chip { display: inline-flex; align-items: center; gap: 6px; background: #eef4fb; border: 1px solid #c8d8e8; border-radius: 20px; padding: 3px 10px 3px 12px; font-size: 12px; color: #1b3a5c; }
+  .saved-chip button.load-btn { background: none; border: none; font-size: 12px; font-weight: 700; color: #1b6ca8; cursor: pointer; padding: 0; }
+  .saved-chip button.load-btn:hover { color: #155d91; text-decoration: underline; }
+  .saved-chip button.del-btn { background: none; border: none; font-size: 14px; color: #aaa; cursor: pointer; padding: 0; line-height: 1; }
+  .saved-chip button.del-btn:hover { color: #c0392b; }
+
+  @media (max-width: 900px) { .row, .row.even { grid-template-columns: 1fr; } .fringe-grid { grid-template-columns: 1fr; } }
+
+  .ot-config-line { background:#eff3f7; border:1px solid #d4dde6; border-radius:6px; padding:7px 11px; font-size:12px; color:#1b3a5c; font-weight:600; margin-bottom:8px; }
+  .tmpl-help { font-size:12px; color:#555; line-height:1.5; background:#f7faff; border:1px solid #e1e9f5; border-radius:6px; padding:7px 11px; margin:8px 0 6px; }
+  .ot-override-line { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; }
+  .ot-override-line label { cursor:pointer; color:#444; }
+  .ot-reset-btn { margin-left:auto; background:#fff; border:1px solid #1b6ca8; color:#1b6ca8; border-radius:5px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer; }
+  .ot-reset-btn:hover { background:#1b6ca8; color:#fff; }
+  #otFields.ot-locked { opacity:0.62; }
+  #otFields.ot-locked input, #otFields.ot-locked select { background:#f3f5f7; cursor:not-allowed; }
+  .btn-export.excel { background: linear-gradient(135deg, #1d6f42, #2f9c5e); }
+  .export-bar { background: #fff; border-top: 3px solid #1b3a5c; padding: 14px 24px; display: flex; align-items: center; gap: 16px; margin-top: 14px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  .export-bar .exp-label { font-size: 13px; font-weight: 700; color: #1b3a5c; flex: 1; }
+  .export-bar .exp-label span { font-weight: 400; color: #888; font-size: 12px; margin-left: 8px; }
+  .btn-export { background: linear-gradient(135deg, #1b3a5c, #1b6ca8); color: #fff; border: none; border-radius: 6px; padding: 10px 24px; font-size: 14px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; letter-spacing: 0.3px; transition: opacity .15s; }
+  .btn-export:hover { opacity: 0.9; }
+
+  @page { margin: 0.5in; }
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    .quote-info-bar, .row, .row.even, .export-bar, .saved-locals-wrap, button, .neap-toggle, .mode-toggle, #localNote, .info-note, #summaryFooter { display: none !important; }
+    body { background: #fff !important; margin: 0; padding: 0; }
+    header { background: linear-gradient(135deg, #0d1b2a, #1b3a5c) !important; padding: 10px 20px; display: flex !important; }
+    header h1 { font-size: 15px; } header p { font-size: 10px; color: #90b8d8 !important; }
+    .container { padding: 10px 0 0 0; max-width: 100%; }
+    .print-header { display: flex !important; margin-bottom: 10px; }
+    .panel { box-shadow: none !important; border: none !important; border-radius: 0 !important; padding: 0 !important; }
+    .panel h2 { font-size: 11px; margin-bottom: 6px; padding-bottom: 4px; }
+    .col-hide-print { display: none !important; }
+    .results-wrap { overflow: visible !important; }
+    table { width: 100% !important; font-size: 8.5pt; border-collapse: collapse; }
+    thead th { font-size: 7.5pt; padding: 5px 5px; white-space: normal; line-height: 1.2; background: #1b3a5c !important; color: #fff !important; }
+    thead th.group-wk { background: #14304d !important; }
+    tbody td { padding: 6px 6px; font-size: 8.5pt; border-bottom: 1px solid #e8f0f8; }
+    tbody tr:hover { background: none !important; }
+    #projectTotal { page-break-inside: avoid; margin-top: 10px; border-radius: 4px !important; }
+    table, #projectTotal { page-break-inside: avoid; }
+  }
+  .print-header { display: none; background: #f0f4f9; border: 1px solid #c8d8e8; border-radius: 6px; padding: 10px 16px; margin-bottom: 12px; font-size: 12px; gap: 20px; flex-wrap: wrap; align-items: center; }
+  .print-header .ph-item { display: flex; flex-direction: column; gap: 2px; }
+  .print-header .ph-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #888; }
+  .print-header .ph-val   { font-size: 13px; font-weight: 700; color: #1b3a5c; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="bolt">&#9889;</span>
+  <div>
+    <h1>WINCO LINEMEN RATE CALCULATOR <span style="font-size:13px;font-weight:600;opacity:.7;">v3</span></h1>
+    <p>IBEW Fringe Lookup &nbsp;&middot;&nbsp; Union OT Rules &nbsp;&middot;&nbsp; Burden &nbsp;&middot;&nbsp; Weekly Quote &amp; Margin &nbsp;&middot;&nbsp; <span style="color:#5aaee8;">v2.0</span></p>
+  </div>
+</header>
+
+<div class="quote-info-bar">
+  <span class="qi-label">Quote Info</span>
+  <div class="qi-field"><label>Customer</label><input type="text" id="qi_customer" placeholder="Customer name"></div>
+  <div class="qi-field"><label>Estimator</label><input type="text" id="qi_name" placeholder="Your name"></div>
+  <div class="qi-field"><label>Quote Date</label><input type="date" id="qi_date"></div>
+  <div class="qi-field"><label>Year</label><input type="number" id="qi_year" value="2026" min="2024" max="2040" step="1" onchange="yearChanged()"></div>
+</div>
+
+<div class="container">
+
+  <!-- ROW 1: Wages + Fringe Lookup -->
+  <div class="row">
+    <!-- Wages / Crew -->
+    <div class="panel">
+      <h2>Crew &amp; Wages <span class="sub">base scale $/hr</span></h2>
+      <div id="crewRows"></div>
+      <div class="divider" style="margin-top:12px;"></div>
+      <div class="small-label" id="wageHint" style="margin-top:4px;">Foreman / JL default to Local 125 scale. Apprentice &amp; Groundman editable, qty 0 by default.</div>
+    </div>
+
+    <!-- IBEW Fringe Lookup -->
+    <div class="panel">
+      <h2>IBEW Local Rate Templates <span class="sub">pick, edit, save per local</span></h2>
+      <div class="lookup-bar">
+        <select id="localPicker" onchange="onPickLocal()" style="flex:1;min-width:220px;"></select>
+        <input type="text" id="localInput" placeholder="or type #" maxlength="6" style="max-width:90px;" onkeydown="if(event.key==='Enter') lookupLocal()">
+        <button class="btn btn-primary" onclick="lookupLocal()">Look Up</button>
+        <button class="btn btn-ghost" onclick="saveLocal()" title="Save current fringe + OT rates as this local's template">&#128190; Save Rates</button>
+      </div>
+      <div class="tmpl-help">Pick a local to load its template, edit the fringe and overtime fields below, then click <b>Save Rates</b> to update that local's saved template. Choose <b>&#65291; Add a new local&hellip;</b> in the list to create one (for example, 170).</div>
+      <div id="localName" style="color:#888;font-size:12px;font-weight:400;margin:2px 0 4px;">Select a local to begin</div>
+      <div id="saveMsg" style="display:none;font-size:12px;margin:4px 0;padding:5px 10px;border-radius:4px;"></div>
+      <div class="fringe-grid">
+        <div>
+          <div class="fringe-row"><label>LineCo H&amp;W</label><span style="color:#aaa;font-size:12px;">$</span><input type="number" id="f_hw" value="19.84" step="0.01" min="0" onchange="calc()"><span class="unit">/hr</span></div>
+          <div class="fringe-row"><label>NEAP</label><input type="number" id="f_neap" value="13.50" step="0.01" min="0" onchange="calc()">
+            <div class="neap-toggle"><button id="btn_flat" class="active" onclick="setNeapType('flat')">$/hr</button><button id="btn_pct" onclick="setNeapType('pct')">% wages</button></div>
+          </div>
+          <div class="fringe-row"><label>NEBF <span style="font-weight:400;color:#aaa;">(auto)</span></label><span style="font-size:12px;color:#888;font-style:italic;">3.00% of gross wages</span></div>
+          <div class="fringe-row"><label>HRA</label><span style="color:#aaa;font-size:12px;">$</span><input type="number" id="f_hra" value="1.50" step="0.01" min="0" onchange="calc()"><span class="unit">/hr</span></div>
+        </div>
+        <div>
+          <div class="fringe-row"><label>STD / LTD</label><span style="color:#aaa;font-size:12px;">$</span><input type="number" id="f_ltd" value="0.75" step="0.01" min="0" onchange="calc()"><span class="unit">/hr</span></div>
+          <div class="fringe-row"><label>JATC / Training</label><span style="color:#aaa;font-size:12px;">$</span><input type="number" id="f_jatc" value="0.55" step="0.01" min="0" onchange="calc()"><span class="unit">/hr</span></div>
+          <div class="fringe-row"><label>Other (flat $/hr)</label><span style="color:#aaa;font-size:12px;">$</span><input type="number" id="f_otherFlat" value="0.00" step="0.01" min="0" onchange="calc()"><span class="unit">/hr</span></div>
+          <div class="fringe-row"><label style="line-height:1.3;">Other % wages<br><span style="font-size:10px;color:#aaa;">ALBAT / AMF / etc.</span></label><input type="number" id="f_otherPct" value="0.00" step="0.1" min="0" onchange="calc()"><span class="unit">%</span></div>
+        </div>
+      </div>
+      <div id="localNote" class="note-warning">&#9888;&#65039; ESTIMATED. Verify with current CBA fringe sheet. All fields editable.</div>
+
+      <div class="saved-locals-wrap">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button class="saved-toggle" onclick="toggleSavedList()"><span id="savedToggleIcon">&#9656;</span> Saved Locals <span id="savedCount" style="color:#888;font-weight:400;"></span></button>
+          <button class="saved-toggle" style="color:#27ae60;" onclick="exportSavedRates()" title="Download saved rates to share">&#11015; Export Rates</button>
+          <label class="saved-toggle" style="color:#e67e22;cursor:pointer;" title="Load a teammate's exported file">&#11014; Import Rates<input type="file" id="importFileInput" accept=".json" style="display:none;" onchange="importSavedRates(event)"></label>
+        </div>
+        <div id="savedList" style="display:none;">
+          <div class="saved-list" id="savedChips"></div>
+          <div id="savedEmpty" style="font-size:12px;color:#aaa;margin-top:6px;display:none;">No rates saved yet.</div>
+        </div>
+        <div id="importMsg" style="display:none;font-size:12px;margin-top:6px;padding:5px 10px;border-radius:4px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2: Hours + OT Rules -->
+  <div class="row even">
+    <!-- Hours -->
+    <div class="panel">
+      <h2>Schedule <span class="sub">hours per week, by day type</span></h2>
+      <div class="field-row"><label>Weekday hrs/day</label><input type="number" id="wdHrs" value="10" step="1" min="0" max="24" onchange="calc()"><span class="unit">hrs</span>
+        <label style="min-width:auto;margin-left:8px;">&times; days</label><input type="number" id="wdDays" value="5" step="1" min="0" max="7" style="width:58px;" onchange="calc()"></div>
+      <div class="field-row"><label>Saturday hrs</label><input type="number" id="satHrs" value="0" step="1" min="0" max="24" onchange="calc()"><span class="unit">hrs</span></div>
+      <div class="field-row"><label>Sunday hrs</label><input type="number" id="sunHrs" value="0" step="1" min="0" max="24" onchange="calc()"><span class="unit">hrs</span></div>
+      <div class="field-row"><label>Holiday hrs</label><input type="number" id="holHrs" value="0" step="1" min="0" max="24" onchange="calc()"><span class="unit">hrs</span></div>
+      <div class="field-row" style="margin-top:10px;"><label>Job Duration</label><input type="number" id="weeks" value="1" step="1" min="1" max="520" style="width:70px;" onchange="calc()"><span class="unit">weeks</span></div>
+      <div class="hrs-breakdown" id="hrsBreakdown"></div>
+    </div>
+
+    <!-- OT Rules -->
+    <div class="panel">
+      <h2>Overtime Rules <span class="sub">per-local configuration</span></h2>
+      <div id="otConfigLine" class="ot-config-line">Configured schedule: &ndash;&ndash;</div>
+      <div class="ot-override-line">
+        <input type="checkbox" id="otOverride" onchange="toggleOtOverride()"><label for="otOverride">Override OT for this calculation only</label>
+        <button type="button" id="otResetBtn" class="ot-reset-btn" onclick="resetOtToConfigured()" style="display:none;">&#8634; Reset to configured</button>
+      </div>
+      <div id="otFields" class="ot-locked">
+      <div class="field-row"><label>Preset</label>
+        <select id="otPreset" onchange="applyOtPreset()" style="flex:1;min-width:200px;"></select>
+      </div>
+      <div class="fringe-grid" style="margin-top:6px;">
+        <div>
+          <div class="fringe-row"><label>Daily straight thru</label><input type="number" id="ot_dailyReg" value="8" step="1" min="0" max="24" onchange="otFieldEdited()"><span class="unit">hrs</span></div>
+          <div class="fringe-row"><label>OT multiplier</label><input type="number" id="ot_otMult" value="1.5" step="0.1" min="1" max="3" onchange="otFieldEdited()"><span class="unit">&times;</span></div>
+          <div class="fringe-row"><label>Daily DT after</label><input type="number" id="ot_dailyDT" value="12" step="1" min="0" max="24" onchange="otFieldEdited()"><span class="unit">hrs</span></div>
+          <div class="fringe-row"><label>DT multiplier</label><input type="number" id="ot_dtMult" value="2.0" step="0.1" min="1" max="3" onchange="otFieldEdited()"><span class="unit">&times;</span></div>
+        </div>
+        <div>
+          <div class="fringe-row"><label>Saturday</label><input type="number" id="ot_satMult" value="1.5" step="0.1" min="1" max="3" onchange="otFieldEdited()"><span class="unit">&times;</span></div>
+          <div class="fringe-row"><label>Sunday</label><input type="number" id="ot_sunMult" value="2.0" step="0.1" min="1" max="3" onchange="otFieldEdited()"><span class="unit">&times;</span></div>
+          <div class="fringe-row"><label>Holiday</label><input type="number" id="ot_holMult" value="2.0" step="0.1" min="1" max="3" onchange="otFieldEdited()"><span class="unit">&times;</span></div>
+          <div class="fringe-row"><label>Engine mode</label>
+            <select id="ot_mode" onchange="otFieldEdited()"><option value="daily">Daily + day-type</option><option value="weekly">Weekly 40 (FLSA)</option></select>
+          </div>
+        </div>
+      </div>
+      </div>
+      <div class="info-note">Each local carries its own <b>configured OT schedule</b> (locked by default). Tick <b>Override</b> to change it for this quote only; the configured schedule is untouched. To make an override the local's new default, click <b>Save Rates</b>. In <b>daily</b> mode weekday hours over the straight threshold get OT, hours over the DT threshold get DT, and Sat/Sun/Holiday are flat premium days. <b>Weekly 40</b> is the FLSA model. Seeded schedules are starting points: verify against the governing CBA.</div>
+    </div>
+  </div>
+
+  <!-- ROW 3: Burden + Pricing -->
+  <div class="row even">
+    <!-- Burden -->
+    <div class="panel">
+      <h2>Payroll Tax &amp; Insurance Burden</h2>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 24px;">
+        <div>
+          <div class="burden-fixed">FICA SS &nbsp; 6.20% &nbsp;(on gross)</div>
+          <div class="burden-fixed">FICA Med &nbsp; 1.45% &nbsp;(on gross)</div>
+          <div class="field-row" style="margin-top:10px;"><label style="min-width:120px;">FUTA</label><input type="number" id="b_futa" value="0.10" step="0.05" min="0" max="10" onchange="calc()"><span class="unit">%</span></div>
+          <div class="field-row"><label style="min-width:120px;">SUTA (eff.)</label><input type="number" id="b_suta" value="1.00" step="0.1" min="0" max="20" onchange="calc()"><span class="unit">%</span></div>
+        </div>
+        <div>
+          <div class="field-row" style="margin-top:0;"><label style="min-width:120px;">Workers Comp</label><input type="number" id="b_wc" value="15.00" step="0.5" min="0" max="80" onchange="calc()"><span class="unit">%</span></div>
+          <div class="field-row"><label style="min-width:120px;">Gen Liability</label><input type="number" id="b_gl" value="0.00" step="0.25" min="0" max="20" onchange="calc()"><span class="unit">%</span></div>
+          <div class="field-row"><label style="min-width:120px;">Other burden</label><input type="number" id="b_other" value="0.00" step="0.25" min="0" max="20" onchange="calc()"><span class="unit">%</span></div>
+        </div>
+      </div>
+      <div class="toggle-line"><input type="checkbox" id="wcStraight" checked onchange="calc()"><label for="wcStraight" style="cursor:pointer;">Workers Comp on straight-time basis (exclude OT/DT premium) &mdash; standard in most states</label></div>
+      <div class="burden-total-row"><span class="lbl">Burden on gross wages:</span><span class="val" id="totalBurden">--</span><span style="font-size:11px;color:#aaa;">SS+Med+FUTA+SUTA+GL+Other (WC shown separately)</span></div>
+      <div class="info-note">FUTA caps at the first $7,000/employee (max ~$42/yr) and SUTA caps at the state wage base, so on $69/hr linemen the <b>effective</b> rate is far below the statutory headline. Defaults here are blended effective rates, not statutory. FICA SS stops at the annual wage cap; this tool applies 6.2% flat (conservative for single-job hour volumes). Set rates to match your payroll provider's actuals.</div>
+    </div>
+
+    <!-- Pricing -->
+    <div class="panel">
+      <h2>Pricing</h2>
+      <div class="mode-toggle">
+        <button id="btn_margin" class="active" onclick="setPriceMode('margin')">Target Margin %</button>
+        <button id="btn_markup" onclick="setPriceMode('markup')">Markup on Cost %</button>
+      </div>
+      <div class="field-row"><label id="priceModeLabel">Default target margin</label><input type="number" id="priceDefault" value="25" step="1" min="0" max="900" onchange="applyDefaultPrice()"><span class="unit" id="priceUnit">% margin</span>
+        <button class="btn btn-ghost" style="margin-left:8px;" onclick="resetHouse()" title="Reset all classes to 25% target margin">Reset to 25% house</button>
+      </div>
+      <div id="priceRows" style="margin-top:8px;"></div>
+      <div class="info-note" id="priceNote">25% <b>margin</b> means sell = cost / (1 &minus; 0.25), a 33.3% markup. They are not the same number. Per-class values override the default above.</div>
+    </div>
+  </div>
+
+  <!-- Optional Subsistence -->
+  <div class="row even">
+    <div class="panel">
+      <h2>Per Diem / Subsistence <span class="sub">optional, traveling crews</span></h2>
+      <div class="field-row"><label>Subsistence $/day</label><span style="color:#aaa;font-size:12px;">$</span><input type="number" id="perDiem" value="0.00" step="5" min="0" onchange="calc()"><span class="unit">/worker/day</span></div>
+      <div class="field-row"><label>Days/week</label><input type="number" id="perDiemDays" value="5" step="1" min="0" max="7" style="width:58px;" onchange="calc()"><span class="unit">days</span></div>
+      <div class="toggle-line"><input type="checkbox" id="perDiemMarkup" onchange="calc()"><label for="perDiemMarkup" style="cursor:pointer;">Apply margin/markup to per diem (default off: passed through at cost)</label></div>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;justify-content:center;">
+      <div class="small-label">Heads up</div>
+      <div style="font-size:12px;color:#555;line-height:1.6;">Saved Locals and quotes live in this browser's local storage (per device). Use <b>Export Rates</b> to share a rate file with the team. For shared, role-controlled, audited persistence across estimators, this should graduate to a hosted app with a central rate library. See the chat note for the upgrade path.</div>
+    </div>
+  </div>
+
+  <!-- Results Panel -->
+  <div class="panel" style="padding-bottom:0;">
+    <h2>Quote Results</h2>
+    <div class="print-header" id="printHeader">
+      <div class="ph-item"><span class="ph-label">Customer</span><span class="ph-val" id="ph_customer">--</span></div>
+      <div class="ph-item"><span class="ph-label">Estimator</span><span class="ph-val" id="ph_name">--</span></div>
+      <div class="ph-item"><span class="ph-label">Quote Date</span><span class="ph-val" id="ph_date">--</span></div>
+      <div class="ph-item"><span class="ph-label">Year</span><span class="ph-val" id="ph_year">2026</span></div>
+      <div class="ph-item"><span class="ph-label">IBEW Local</span><span class="ph-val" id="ph_local">--</span></div>
+      <div class="ph-item"><span class="ph-label">Schedule</span><span class="ph-val" id="ph_sched">--</span></div>
+      <div class="ph-item"><span class="ph-label">OT Rule</span><span class="ph-val" id="ph_ot">--</span></div>
+      <div class="ph-item"><span class="ph-label">Pricing</span><span class="ph-val" id="ph_price">--</span></div>
+      <div class="ph-item"><span class="ph-label">Duration</span><span class="ph-val" id="ph_weeks">--</span></div>
+    </div>
+    <div class="results-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="first-col" rowspan="2" style="vertical-align:middle;">Classification</th>
+            <th rowspan="2" style="vertical-align:middle;">Base<br>Wage</th>
+            <th rowspan="2" class="col-hide-print" style="vertical-align:middle;">Blended<br>Wage/hr</th>
+            <th rowspan="2" class="col-hide-print" style="vertical-align:middle;">Fringes/hr</th>
+            <th rowspan="2" class="col-hide-print" style="vertical-align:middle;">Burden/hr</th>
+            <th rowspan="2" style="vertical-align:middle;">Total<br>Cost/hr</th>
+            <th rowspan="2" style="vertical-align:middle;">Price<br>Basis</th>
+            <th rowspan="2" style="vertical-align:middle;">Sell<br>Rate/hr</th>
+            <th colspan="7" class="group-wk" style="border-bottom:1px solid rgba(255,255,255,0.15);">Weekly Totals (Crew)</th>
+          </tr>
+          <tr>
+            <th class="group-wk col-divider"># Workers</th>
+            <th class="group-wk">Hrs/Person</th>
+            <th class="group-wk">Total Hrs</th>
+            <th class="group-wk">Crew Cost</th>
+            <th class="group-wk">Crew Revenue</th>
+            <th class="group-wk">Margin $</th>
+            <th class="group-wk">Margin %</th>
+          </tr>
+        </thead>
+        <tbody id="resultsTbody">
+          <tr><td colspan="15" class="no-hrs">Enter schedule hours above to calculate rates.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="summary-footer" id="summaryFooter" style="display:none;">
+      <span>Weekly Crew: &nbsp;<strong id="s_totalCost"></strong> cost &nbsp;&middot;&nbsp; <strong id="s_totalRev"></strong> revenue &nbsp;&middot;&nbsp; <strong id="s_totalMargin" style="color:#27ae60;"></strong> margin</span>
+      <span style="margin-left:auto;font-size:11px;color:#aaa;">Fringes per hour worked &middot; NEBF auto 3% &middot; WC straight-time per toggle</span>
+    </div>
+    <div id="projectTotal" style="display:none;background:linear-gradient(135deg,#0d1b2a,#1b3a5c);border-radius:0 0 8px 8px;padding:14px 20px;align-items:center;flex-wrap:wrap;gap:16px;">
+      <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#90b8d8;min-width:110px;">Project Total</span>
+      <span style="color:#aaa;font-size:12px;" id="pt_label"></span>
+      <span style="flex:1;"></span>
+      <div style="display:flex;gap:28px;flex-wrap:wrap;">
+        <div style="text-align:center;"><div style="font-size:11px;color:#90b8d8;text-transform:uppercase;letter-spacing:0.5px;">Total Cost</div><div style="font-size:18px;font-weight:800;color:#e88;"><strong id="pt_cost"></strong></div></div>
+        <div style="text-align:center;"><div style="font-size:11px;color:#90b8d8;text-transform:uppercase;letter-spacing:0.5px;">Total Revenue</div><div style="font-size:18px;font-weight:800;color:#7bc;"><strong id="pt_rev"></strong></div></div>
+        <div style="text-align:center;"><div style="font-size:11px;color:#90b8d8;text-transform:uppercase;letter-spacing:0.5px;">Total Margin</div><div style="font-size:18px;font-weight:800;color:#5d5;"><strong id="pt_margin"></strong></div></div>
+        <div style="text-align:center;"><div style="font-size:11px;color:#90b8d8;text-transform:uppercase;letter-spacing:0.5px;">Margin %</div><div style="font-size:22px;font-weight:900;color:#5d5;"><strong id="pt_marginpct"></strong></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container" style="padding-top:0;">
+  <div class="export-bar">
+    <span class="exp-label">Ready to quote? <span>Review the results above, then export.</span></span>
+    <button class="btn-export excel" onclick="exportExcel()">&#11015; Export to Excel</button>
+    <button class="btn-export" onclick="exportPDF()">&#11015; Save / Export to PDF</button>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   IBEW LOCAL FRINGE DATABASE
+   VERIFIED = from actual CBA / fringe summary; ESTIMATED = approximated, verify.
+   otPreset = suggested OT ruleset key (see OT_PRESETS); verify against CBA.
+═══════════════════════════════════════════════════════════ */
+const LOCAL_DB = {
+  '125': { name:'Local 125 – Portland, OR', region:'NW Line JATC', verified:false, otPreset:'d8_15_16_2', hw:19.84, neapType:'flat', neap:13.50, hra:1.50, ltd:0.75, jatc:0.55, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. NW Line JATC rates are login-gated. Oregon jurisdiction. Verify fringe + OT schedule with current Four Local Agreement.' },
+  '77':  { name:'Local 77 – Seattle / Spokane / Kennewick, WA', region:'NW Line JATC', verified:false, otPreset:'d8_15_16_2', hw:20.50, neapType:'flat', neap:14.00, hra:1.50, ltd:0.75, jatc:0.55, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. NW Line JATC. WA jurisdiction. Verify fringe + OT with Four Local Agreement.' },
+  '483': { name:'Local 483 – Pendleton / Eastern OR & WA', region:'NW Line JATC', verified:false, otPreset:'d8_15_16_2', hw:18.75, neapType:'flat', neap:12.75, hra:1.50, ltd:0.75, jatc:0.55, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. NW Line JATC. Eastern OR/WA. Verify fringe + OT with Four Local Agreement.' },
+  '659': { name:'Local 659 – Salem / Medford, OR', region:'NW Line JATC', verified:false, otPreset:'d8_15_16_2', hw:18.75, neapType:'flat', neap:13.00, hra:1.50, ltd:0.75, jatc:0.55, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. NW Line JATC. Southern Oregon. Verify fringe + OT with Four Local Agreement.' },
+  '76':  { name:'Local 76 – Tacoma, WA', region:'NW Line JATC', verified:false, otPreset:'d8_15_16_2', hw:20.00, neapType:'flat', neap:13.75, hra:1.50, ltd:0.75, jatc:0.55, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. NW Line JATC. WA. Verify fringe + OT with Four Local Agreement.' },
+  '191': { name:'Local 191 – Everett, WA', region:'NW Line JATC', verified:false, otPreset:'d8_15_16_2', hw:20.00, neapType:'flat', neap:13.75, hra:1.50, ltd:0.75, jatc:0.55, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. NW Line JATC. WA. Verify fringe + OT with Four Local Agreement.' },
+
+  '702':  { name:'Local 702 – Southern IL / MO / IN', region:'ALB – American Line Builders', verified:true, verifiedDate:'Jan 2026', otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.00, ltd:0.00, jatc:0.00, otherFlat:1.36, otherPct:1.1, note:'VERIFIED Jan 2026. LineCo $7.50/hr. NEAP = 25% of gross wages. Other flat = $1.35/hr Retiree Welfare + $0.01/hr NLMCC. Other% = ALBAT 1% + ALBAMF 0.1%. Verify OT schedule.' },
+  '1393': { name:'Local 1393 – Northern Indiana (Calumet)', region:'ALB – American Line Builders', verified:true, verifiedDate:'Jan 2026', otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.30, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'VERIFIED Jan 2026 (Agmt 6-1393-A). LineCo $7.50/hr. HRA $0.30/hr. NEAP = 25% gross. NLMCC $0.01/hr. ALBAT 1% + ALBAMF 0.1%. $0.45/hr FR clothing paid to employee, add separately if applicable. Verify OT schedule.' },
+  '369':  { name:'Local 369 – Kentucky', region:'ALB – American Line Builders', verified:true, verifiedDate:'Sep 2024 (eff. 1/6/25)', otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:22, hra:0.15, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'VERIFIED Sep 2024 (eff. 1/6/25). LineCo $7.50/hr. HRA $0.15/hr. NEAP = 22% gross. NLMCC $0.01/hr. ALBAT 1% + ALBAMF 0.1%. Verify OT schedule.' },
+  '159':  { name:'Local 159 – Tennessee / Alabama', region:'ALB – American Line Builders', verified:false, otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.00, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'ESTIMATED standard ALB structure. Verify fringe + OT for Local 159.' },
+  '71':   { name:'Local 71 – North Carolina', region:'ALB – American Line Builders', verified:false, otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.00, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'ESTIMATED standard ALB structure. Verify fringe + OT for Local 71.' },
+  '265':  { name:'Local 265 – ND / SD / MN', region:'ALB – American Line Builders', verified:false, otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.00, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'ESTIMATED standard ALB structure. Verify fringe + OT for Local 265.' },
+  '245':  { name:'Local 245 – Kansas / Missouri', region:'ALB – American Line Builders', verified:false, otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.00, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'ESTIMATED standard ALB structure. Verify fringe + OT for Local 245.' },
+  '388':  { name:'Local 388 – Michigan', region:'ALB – American Line Builders', verified:false, otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.00, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'ESTIMATED standard ALB structure. Verify fringe + OT for Local 388.' },
+  '1520': { name:'Local 1520 – Ohio', region:'ALB – American Line Builders', verified:false, otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.00, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'ESTIMATED standard ALB structure. Verify fringe + OT for Local 1520.' },
+  '66':   { name:'Local 66 – Texas / Oklahoma', region:'ALB – American Line Builders', verified:false, otPreset:'d8_15_16_2', hw:7.50, neapType:'pct', neap:25, hra:0.00, ltd:0.00, jatc:0.00, otherFlat:0.01, otherPct:1.1, note:'ESTIMATED standard ALB structure. Verify fringe + OT for Local 66.' },
+
+  '47':   { name:'Local 47 – Southern California', region:'Western Line Constructors NECA', verified:true, verifiedDate:'Jun 2026 (CBA 2022–2027)', otPreset:'d8_15_16_2', hw:7.00, neapType:'flat', neap:14.33, hra:1.40, ltd:0.00, jatc:0.00, otherFlat:0.00, otherPct:1.25, note:'VERIFIED CBA 2022–2027, eff. 6/1/2026. LineCo $7.00/hr. NEAP $14.33/hr. HRA $1.40/hr. Other% = JATC 0.75% + AMF 0.50%. Verify OT schedule.' },
+  '1245': { name:'Local 1245 – Northern CA / Nevada', region:'Western Line Constructors NECA', verified:true, verifiedDate:'Jun 2026 (CBA 2022–2027)', otPreset:'d8_15_16_2', hw:7.00, neapType:'flat', neap:14.33, hra:1.40, ltd:0.00, jatc:0.00, otherFlat:0.00, otherPct:1.25, note:'VERIFIED CBA 2022–2027, eff. 6/1/2026. Same agreement as Local 47. Verify OT schedule.' },
+  '396':  { name:'Local 396 – Nevada (Southern / Western)', region:'Western Line Constructors NECA', verified:false, otPreset:'d8_15_16_2', hw:7.00, neapType:'flat', neap:13.50, hra:1.20, ltd:0.00, jatc:0.00, otherFlat:0.00, otherPct:1.25, note:'ESTIMATED Western Line structure. Verify fringe + OT.' },
+
+  '769':  { name:'Local 769 – Arizona / New Mexico', region:'Southwestern Line Constructors NECA', verified:false, otPreset:'d8_15_16_2', hw:7.25, neapType:'flat', neap:0.00, hra:1.60, ltd:0.00, jatc:0.75, otherFlat:0.04, otherPct:0.0, note:'ESTIMATED 2023–2026 CBA. LineCo ~$7.25/hr. HRA $1.60/hr. NEAP not confirmed, enter manually. Verify fringe + OT.' },
+  '57':   { name:'Local 57 – Salt Lake City, UT', region:'Mountain West', verified:false, otPreset:'d8_15_16_2', hw:7.50, neapType:'flat', neap:11.00, hra:0.50, ltd:0.00, jatc:0.50, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. Verify fringe + OT.' },
+  '111':  { name:'Local 111 – Colorado (Statewide)', region:'Mountain States NECA', verified:false, otPreset:'d8_15_16_2', hw:8.00, neapType:'flat', neap:10.50, hra:0.50, ltd:0.00, jatc:0.50, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED 2020 CO agreement (outdated). Verify 2026 fringe + OT.' },
+  '113':  { name:'Local 113 – Denver / Front Range, CO', region:'Mountain States NECA', verified:false, otPreset:'d8_15_16_2', hw:8.00, neapType:'flat', neap:10.50, hra:0.50, ltd:0.00, jatc:0.50, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. Verify 2026 fringe + OT.' },
+
+  '1049': { name:'Local 1049 – New York (Long Island)', region:'Northeast', verified:false, otPreset:'d8_15_16_2', hw:12.00, neapType:'flat', neap:15.00, hra:2.00, ltd:0.00, jatc:0.75, otherFlat:0.00, otherPct:0.0, note:'ESTIMATED. NY fringes tend to run higher. Verify fringe + OT.' }
+};
+
+/* ═══ OT PRESETS ═══ */
+const OT_PRESETS = {
+  'd8_15_16_2':  { label:'1.5x after 8 / 2x after 16 · Sat 1.5x · Sun/Hol 2x  (Winco default)', mode:'daily', dailyReg:8, otMult:1.5, dailyDT:16, dtMult:2.0, satMult:1.5, sunMult:2.0, holMult:2.0 },
+  'd8_15_12_2':  { label:'1.5x after 8 / 2x after 12 · Sat 1.5x · Sun/Hol 2x', mode:'daily', dailyReg:8, otMult:1.5, dailyDT:12, dtMult:2.0, satMult:1.5, sunMult:2.0, holMult:2.0 },
+  'outside_dt8': { label:'Outside Line — 2x after 8 · Sat/Sun/Hol 2x',          mode:'daily', dailyReg:8, otMult:2.0, dailyDT:8,  dtMult:2.0, satMult:2.0, sunMult:2.0, holMult:2.0 },
+  'd8_15_sat2':  { label:'1.5x after 8 · Sat/Sun/Hol 2x',                       mode:'daily', dailyReg:8, otMult:1.5, dailyDT:99, dtMult:2.0, satMult:2.0, sunMult:2.0, holMult:2.0 },
+  'weekly40':    { label:'Weekly 40 (FLSA / non-union) · 1.5x >40 · Sun/Hol 2x', mode:'weekly', dailyReg:8, otMult:1.5, dailyDT:12, dtMult:2.0, satMult:1.0, sunMult:2.0, holMult:2.0 },
+  'custom':      { label:'Custom (fields edited manually)',                     mode:'daily', dailyReg:8, otMult:1.5, dailyDT:16, dtMult:2.0, satMult:1.5, sunMult:2.0, holMult:2.0 }
+};
+
+/* ═══ Classifications ═══ */
+const CLASSES = [
+  { id:'fo', label:'Line Foreman (LF)',            wage:76.35, qty:1 },
+  { id:'jw', label:'Journeyman Lineman (JL)',      wage:69.41, qty:1 },
+  { id:'ap', label:'Apprentice Lineman',           wage:48.59, qty:0 },
+  { id:'gm', label:'Groundman / Equip Operator',   wage:38.00, qty:0 }
+];
+
+/* ═══ Year-Indexed Wages (JL scale, ~2.5%/yr) ═══ */
+const WAGES_BY_YEAR = {
+  2024:{ jw:66.01 }, 2025:{ jw:67.67 }, 2026:{ jw:69.41 }, 2027:{ jw:71.14 }, 2028:{ jw:72.92 }
+};
+
+/* ═══ Year-Indexed Fringe Overrides ═══ */
+const FRINGE_YEAR_OVERRIDES = {
+  '47':   { 2024:{neap:13.33,hra:1.20,verifiedDate:'Jun 2024 (CBA 2022–2027)'}, 2025:{neap:13.83,hra:1.30,verifiedDate:'Jun 2025 (CBA 2022–2027)'}, 2026:{neap:14.33,hra:1.40,verifiedDate:'Jun 2026 (CBA 2022–2027)'}, 2027:{neap:14.83,hra:1.50,verifiedDate:'Jun 2027 (CBA 2022–2027)'} },
+  '1245': { 2024:{neap:13.33,hra:1.20,verifiedDate:'Jun 2024 (CBA 2022–2027)'}, 2025:{neap:13.83,hra:1.30,verifiedDate:'Jun 2025 (CBA 2022–2027)'}, 2026:{neap:14.33,hra:1.40,verifiedDate:'Jun 2026 (CBA 2022–2027)'}, 2027:{neap:14.83,hra:1.50,verifiedDate:'Jun 2027 (CBA 2022–2027)'} },
+  '1393': { 2025:{hw:7.50,hra:0.30,verifiedDate:'Est. 2025'}, 2026:{hw:7.50,hra:0.30,verifiedDate:'Jan 2026 (Verified)'} },
+  '369':  { 2024:{hw:7.25,verifiedDate:'Pre-Jan 2025'}, 2025:{hw:7.50,verifiedDate:'Jan 2025 (Verified)'}, 2026:{hw:7.50,verifiedDate:'Jan 2025 (Verified)'} }
+};
+
+/* ═══ State ═══ */
+let neapType  = 'flat';
+let priceMode = 'margin';
+let currentConfiguredOt = null;   // the governing OT schedule for the loaded local
+let LAST_RESULT = null;           // stash of last calc() output for Excel export
+
+/* ═══ Per-local OT config helpers ═══ */
+const OT_DEFAULT = 'd8_15_16_2';
+function resolveLocalOt(entry){
+  if (entry && entry.ot) return Object.assign({}, entry.ot);
+  if (entry && entry.otPreset && OT_PRESETS[entry.otPreset]) { const p=OT_PRESETS[entry.otPreset]; return { dailyReg:p.dailyReg, otMult:p.otMult, dailyDT:p.dailyDT, dtMult:p.dtMult, satMult:p.satMult, sunMult:p.sunMult, holMult:p.holMult, mode:p.mode }; }
+  const p = OT_PRESETS[OT_DEFAULT]; return { dailyReg:p.dailyReg, otMult:p.otMult, dailyDT:p.dailyDT, dtMult:p.dtMult, satMult:p.satMult, sunMult:p.sunMult, holMult:p.holMult, mode:p.mode };
+}
+function readOtFields(){
+  return { dailyReg:$id('ot_dailyReg').value, otMult:$id('ot_otMult').value, dailyDT:$id('ot_dailyDT').value, dtMult:$id('ot_dtMult').value, satMult:$id('ot_satMult').value, sunMult:$id('ot_sunMult').value, holMult:$id('ot_holMult').value, mode:$id('ot_mode').value };
+}
+function writeOtFields(ot){
+  $id('ot_dailyReg').value=ot.dailyReg; $id('ot_otMult').value=ot.otMult;
+  $id('ot_dailyDT').value=ot.dailyDT;   $id('ot_dtMult').value=ot.dtMult;
+  $id('ot_satMult').value=ot.satMult;   $id('ot_sunMult').value=ot.sunMult;
+  $id('ot_holMult').value=ot.holMult;   $id('ot_mode').value=ot.mode;
+  matchPresetToFields();
+}
+function matchPresetToFields(){
+  const cur = readOtFields();
+  let match = 'custom';
+  for (const [k,p] of Object.entries(OT_PRESETS)){
+    if (k==='custom') continue;
+    if (+p.dailyReg===+cur.dailyReg && +p.otMult===+cur.otMult && +p.dailyDT===+cur.dailyDT && +p.dtMult===+cur.dtMult && +p.satMult===+cur.satMult && +p.sunMult===+cur.sunMult && +p.holMult===+cur.holMult && p.mode===cur.mode){ match=k; break; }
+  }
+  $id('otPreset').value = match;
+}
+function otSummaryText(ot){
+  if (ot.mode==='weekly') return `Weekly 40 (FLSA) · ${(+ot.otMult)}\u00d7 over 40 · Sun ${(+ot.sunMult)}\u00d7 · Hol ${(+ot.holMult)}\u00d7`;
+  const dt = (+ot.dailyDT>=24||+ot.dailyDT>=99||+ot.dailyDT<=+ot.dailyReg) ? '' : ` / ${(+ot.dtMult)}\u00d7 after ${(+ot.dailyDT)}h`;
+  return `${(+ot.otMult)}\u00d7 after ${(+ot.dailyReg)}h${dt} · Sat ${(+ot.satMult)}\u00d7 · Sun ${(+ot.sunMult)}\u00d7 · Hol ${(+ot.holMult)}\u00d7 (daily)`;
+}
+function setOtLocked(locked){
+  const wrap=$id('otFields'); wrap.classList.toggle('ot-locked', locked);
+  ['otPreset','ot_dailyReg','ot_otMult','ot_dailyDT','ot_dtMult','ot_satMult','ot_sunMult','ot_holMult','ot_mode'].forEach(id=>{ $id(id).disabled = locked; });
+  $id('otResetBtn').style.display = locked ? 'none' : 'inline-block';
+}
+/* Load a local's configured OT into the fields, lock it, reset override */
+function applyConfiguredOt(ot, localNum){
+  currentConfiguredOt = Object.assign({}, ot);
+  writeOtFields(currentConfiguredOt);
+  $id('otOverride').checked = false;
+  setOtLocked(true);
+  const who = localNum ? `Local ${localNum}` : 'this local';
+  $id('otConfigLine').innerHTML = `Configured for ${who}: <b>${otSummaryText(currentConfiguredOt)}</b>`;
+}
+function toggleOtOverride(){
+  const on = $id('otOverride').checked;
+  setOtLocked(!on);
+  if (on){
+    $id('otConfigLine').innerHTML = `<span style="color:#b9770e;">Overriding for this quote only.</span> Configured baseline: <b>${currentConfiguredOt?otSummaryText(currentConfiguredOt):'\u2013\u2013'}</b>`;
+  } else {
+    if (currentConfiguredOt) applyConfiguredOt(currentConfiguredOt, ($id('localInput').value||'').trim());
+  }
+  calc();
+}
+function resetOtToConfigured(){
+  if (currentConfiguredOt) applyConfiguredOt(currentConfiguredOt, ($id('localInput').value||'').trim());
+  calc();
+}
+
+/* ═══ Helpers ═══ */
+const $id  = (id) => document.getElementById(id);
+const fmtD = (n)  => '$' + n.toFixed(2);
+const fmtK = (n)  => { const a=Math.abs(n); const s=a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); return (n<0?'-':'')+'$'+s; };
+
+/* ═══ Build dynamic rows ═══ */
+function buildCrewRows() {
+  const c = $id('crewRows'); c.innerHTML = '';
+  CLASSES.forEach(cl => {
+    const row = document.createElement('div');
+    row.className = 'field-row';
+    row.innerHTML =
+      `<label>${cl.label}</label>` +
+      `<span style="color:#aaa;font-size:12px;">$</span>` +
+      `<input type="number" id="w_${cl.id}" value="${cl.wage.toFixed(2)}" step="0.01" min="0" onchange="calc()">` +
+      `<span class="unit">/hr</span>` +
+      `<span style="color:#aaa;font-size:12px;margin-left:10px;">#</span>` +
+      `<input type="number" id="qty_${cl.id}" value="${cl.qty}" step="1" min="0" max="99" style="width:54px;" onchange="calc()">` +
+      `<span class="unit">wkrs</span>`;
+    c.appendChild(row);
+  });
+}
+function buildPriceRows() {
+  const p = $id('priceRows'); p.innerHTML = '';
+  CLASSES.forEach(cl => {
+    const row = document.createElement('div');
+    row.className = 'field-row';
+    row.innerHTML =
+      `<label style="min-width:170px;">${cl.label}</label>` +
+      `<input type="number" id="price_${cl.id}" value="25" step="1" min="0" max="900" onchange="calc()">` +
+      `<span class="unit" id="priceunit_${cl.id}">% margin</span>`;
+    p.appendChild(row);
+  });
+}
+
+/* ═══ OT preset handling ═══ */
+function buildOtPresetOptions() {
+  const sel = $id('otPreset'); sel.innerHTML = '';
+  Object.entries(OT_PRESETS).forEach(([k,v]) => {
+    const o = document.createElement('option'); o.value = k; o.textContent = v.label; sel.appendChild(o);
+  });
+  sel.value = 'd8_15_16_2';
+}
+function applyOtPreset() {
+  const p = OT_PRESETS[$id('otPreset').value]; if (!p) return;
+  $id('ot_dailyReg').value = p.dailyReg;
+  $id('ot_otMult').value   = p.otMult;
+  $id('ot_dailyDT').value  = p.dailyDT;
+  $id('ot_dtMult').value   = p.dtMult;
+  $id('ot_satMult').value  = p.satMult;
+  $id('ot_sunMult').value  = p.sunMult;
+  $id('ot_holMult').value  = p.holMult;
+  $id('ot_mode').value     = p.mode;
+  calc();
+}
+function otFieldEdited() { $id('otPreset').value = 'custom'; calc(); }
+
+/* ═══ Pricing mode ═══ */
+function setPriceMode(mode) {
+  priceMode = mode;
+  $id('btn_margin').classList.toggle('active', mode === 'margin');
+  $id('btn_markup').classList.toggle('active', mode === 'markup');
+  $id('priceModeLabel').textContent = mode === 'margin' ? 'Default target margin' : 'Default markup';
+  $id('priceUnit').textContent      = mode === 'margin' ? '% margin' : '% markup';
+  CLASSES.forEach(cl => { const u = $id('priceunit_'+cl.id); if (u) u.textContent = mode === 'margin' ? '% margin' : '% markup'; });
+  $id('priceNote').innerHTML = mode === 'margin'
+    ? '25% <b>margin</b> means sell = cost / (1 &minus; 0.25), a 33.3% markup. They are not the same number. Per-class values override the default above.'
+    : 'Markup is applied on cost: sell = cost &times; (1 + markup%). 100% markup = 50% margin. Per-class values override the default above.';
+  calc();
+}
+function applyDefaultPrice() {
+  const v = parseFloat($id('priceDefault').value) || 0;
+  CLASSES.forEach(cl => { const el = $id('price_'+cl.id); if (el) el.value = v; });
+  calc();
+}
+function resetHouse() {
+  setPriceMode('margin');
+  $id('priceDefault').value = 25;
+  applyDefaultPrice();
+}
+
+/* ═══ NEAP Toggle ═══ */
+function setNeapType(type) {
+  neapType = type;
+  $id('btn_flat').classList.toggle('active', type === 'flat');
+  $id('btn_pct').classList.toggle('active',  type === 'pct');
+  calc();
+}
+
+/* ═══ Hour buckets by multiplier ═══ */
+function computeBuckets() {
+  const wdHrs  = parseFloat($id('wdHrs').value)  || 0;
+  const wdDays = parseFloat($id('wdDays').value) || 0;
+  const satHrs = parseFloat($id('satHrs').value) || 0;
+  const sunHrs = parseFloat($id('sunHrs').value) || 0;
+  const holHrs = parseFloat($id('holHrs').value) || 0;
+
+  const dailyReg = parseFloat($id('ot_dailyReg').value) || 0;
+  const otMult   = parseFloat($id('ot_otMult').value)   || 1;
+  const dailyDT  = parseFloat($id('ot_dailyDT').value)  || 99;
+  const dtMult   = parseFloat($id('ot_dtMult').value)   || 1;
+  const satMult  = parseFloat($id('ot_satMult').value)  || 1;
+  const sunMult  = parseFloat($id('ot_sunMult').value)  || 1;
+  const holMult  = parseFloat($id('ot_holMult').value)  || 1;
+  const mode     = $id('ot_mode').value;
+
+  const b = {};
+  const add = (m, h) => { if (h > 0) b[m] = (b[m] || 0) + h; };
+
+  if (mode === 'weekly') {
+    const pool = wdHrs * wdDays + satHrs;
+    add(1.0, Math.min(pool, 40));
+    add(otMult, Math.max(0, pool - 40));
+    add(sunMult, sunHrs);
+    add(holMult, holHrs);
+  } else {
+    const reg = Math.min(wdHrs, dailyReg);
+    const ot  = Math.max(0, Math.min(wdHrs, dailyDT) - dailyReg);
+    const dt  = Math.max(0, wdHrs - dailyDT);
+    add(1.0, reg * wdDays);
+    add(otMult, ot * wdDays);
+    add(dtMult, dt * wdDays);
+    add(satMult, satHrs);
+    add(sunMult, sunHrs);
+    add(holMult, holHrs);
+  }
+  return b;
+}
+
+function multLabel(m) {
+  if (m === 1)   return 'Straight (1.0x)';
+  if (m === 1.5) return 'Overtime (1.5x)';
+  if (m === 2)   return 'Double (2.0x)';
+  return 'Premium (' + m + 'x)';
+}
+
+/* ═══ Main Calculation ═══ */
+function calc() {
+  const buckets   = computeBuckets();
+  const totalHrs  = Object.values(buckets).reduce((s,h)=>s+h, 0);
+
+  /* Hours breakdown display */
+  const bd = $id('hrsBreakdown'); bd.innerHTML = '';
+  Object.keys(buckets).map(Number).sort((a,b)=>a-b).forEach(m => {
+    const d = document.createElement('div'); d.className = 'hrs-line';
+    d.innerHTML = `${multLabel(m)}: <span>${buckets[m].toFixed(1)}</span> hrs`;
+    bd.appendChild(d);
+  });
+  const tot = document.createElement('div'); tot.className = 'hrs-total';
+  tot.innerHTML = `Total: <span>${totalHrs.toFixed(1)}</span> hrs / week / worker`;
+  bd.appendChild(tot);
+
+  /* Fringes */
+  const hw=parseFloat($id('f_hw').value)||0, neapVal=parseFloat($id('f_neap').value)||0,
+        hra=parseFloat($id('f_hra').value)||0, ltd=parseFloat($id('f_ltd').value)||0,
+        jatc=parseFloat($id('f_jatc').value)||0, oFlat=parseFloat($id('f_otherFlat').value)||0,
+        oPct=parseFloat($id('f_otherPct').value)||0;
+
+  /* Burden percentages */
+  const grossPct = 6.20 + 1.45
+    + (parseFloat($id('b_futa').value)||0) + (parseFloat($id('b_suta').value)||0)
+    + (parseFloat($id('b_gl').value)||0)   + (parseFloat($id('b_other').value)||0);
+  const wcPct       = parseFloat($id('b_wc').value)||0;
+  const wcStraight  = $id('wcStraight').checked;
+  $id('totalBurden').textContent = grossPct.toFixed(2) + '%';
+
+  /* Per diem */
+  const pd      = parseFloat($id('perDiem').value)||0;
+  const pdDays  = parseFloat($id('perDiemDays').value)||0;
+  const pdMark  = $id('perDiemMarkup').checked;
+  const weeklyPerDiem = pd * pdDays;
+
+  const tbody = $id('resultsTbody');
+  if (totalHrs <= 0) {
+    LAST_RESULT = null;
+    tbody.innerHTML = '<tr><td colspan="15" class="no-hrs">Enter schedule hours above to see rates.</td></tr>';
+    $id('summaryFooter').style.display = 'none';
+    $id('projectTotal').style.display  = 'none';
+    return;
+  }
+
+  let sumCost=0, sumRev=0, sumMargin=0;
+  const rowsOut=[];
+  tbody.innerHTML = '';
+
+  CLASSES.forEach(cls => {
+    const baseWage = parseFloat($id('w_'+cls.id).value)||0;
+    const qty      = parseFloat($id('qty_'+cls.id).value)||0;
+    if (qty <= 0) return;
+    const priceVal = parseFloat($id('price_'+cls.id).value)||0;
+
+    /* Wages: sum hours x mult */
+    let totalW = 0;
+    Object.keys(buckets).map(Number).forEach(m => { totalW += buckets[m] * baseWage * m; });
+    const straightW = baseWage * totalHrs;          // straight-time basis
+    const blended   = totalW / totalHrs;
+
+    /* Fringes: flat per hour worked; percent funds on gross wages */
+    const flatTotal = (hw + hra + ltd + jatc + oFlat) * totalHrs;
+    const neapTotal = neapType === 'flat' ? neapVal * totalHrs : totalW * (neapVal/100);
+    const nebfTotal = totalW * 0.03;
+    const oPctTotal = totalW * (oPct/100);
+    const totalF    = flatTotal + neapTotal + nebfTotal + oPctTotal;
+
+    /* Burden: gross-basis taxes + WC on chosen basis */
+    const wcBase  = wcStraight ? straightW : totalW;
+    const totalB  = totalW * (grossPct/100) + wcBase * (wcPct/100);
+
+    /* Per diem (per worker, weekly) */
+    const pdWeekly = weeklyPerDiem;
+
+    /* Cost */
+    const laborCost = totalW + totalF + totalB;       // markup-able cost
+    const totalCost = laborCost + pdWeekly;           // total cost incl per diem
+    const costPerHr = totalCost / totalHrs;
+
+    /* Sell */
+    let sellLabor;
+    if (priceMode === 'margin') {
+      const mfrac = Math.min(priceVal, 99.9) / 100;
+      sellLabor = laborCost / (1 - mfrac);
+    } else {
+      sellLabor = laborCost * (1 + priceVal/100);
+    }
+    const sellPD  = pdMark ? (priceMode==='margin' ? pdWeekly/(1-Math.min(priceVal,99.9)/100) : pdWeekly*(1+priceVal/100)) : pdWeekly;
+    const wRev1   = sellLabor + sellPD;               // revenue per worker/week
+    const sellPerHr = wRev1 / totalHrs;
+
+    /* Weekly crew */
+    const wCost = totalCost * qty;
+    const wRev  = wRev1 * qty;
+    const wMargin = wRev - wCost;
+    const wMarginPct = wRev > 0 ? (wMargin/wRev)*100 : 0;
+    const crewHrs = totalHrs * qty;
+
+    sumCost += wCost; sumRev += wRev; sumMargin += wMargin;
+
+    const basisTag = priceMode === 'margin' ? priceVal.toFixed(1)+'% mgn' : priceVal.toFixed(1)+'% mkup';
+    const fPerHr = totalF/totalHrs, bPerHr = totalB/totalHrs;
+
+    rowsOut.push({ label:cls.label, baseWage, blended, fPerHr, bPerHr, costPerHr, basisTag, sellPerHr, qty, totalHrs, crewHrs, wCost, wRev, wMargin, wMarginPct });
+
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td>${cls.label}</td>` +
+      `<td>${fmtD(baseWage)}</td>` +
+      `<td class="col-hide-print">${fmtD(blended)}</td>` +
+      `<td class="col-hide-print">${fmtD(fPerHr)}</td>` +
+      `<td class="col-hide-print">${fmtD(bPerHr)}</td>` +
+      `<td class="cell-cost">${fmtD(costPerHr)}</td>` +
+      `<td>${basisTag}</td>` +
+      `<td class="cell-sell">${fmtD(sellPerHr)}</td>` +
+      `<td class="col-divider" style="font-weight:700;color:#1b3a5c;">${qty}</td>` +
+      `<td>${totalHrs.toFixed(1)}</td>` +
+      `<td>${crewHrs.toFixed(1)}</td>` +
+      `<td class="cell-wcost">${fmtK(wCost)}</td>` +
+      `<td class="cell-revenue">${fmtK(wRev)}</td>` +
+      `<td class="cell-margin">${fmtK(wMargin)}</td>` +
+      `<td class="cell-marginpct">${wMarginPct.toFixed(1)}%</td>`;
+    tbody.appendChild(tr);
+  });
+
+  if (!tbody.children.length) {
+    LAST_RESULT = null;
+    tbody.innerHTML = '<tr><td colspan="15" class="no-hrs">Set a worker count above 0 for at least one classification.</td></tr>';
+    $id('summaryFooter').style.display = 'none';
+    $id('projectTotal').style.display  = 'none';
+    return;
+  }
+
+  const sumMarginPct = sumRev > 0 ? (sumMargin/sumRev)*100 : 0;
+  $id('s_totalCost').textContent   = fmtK(sumCost);
+  $id('s_totalRev').textContent    = fmtK(sumRev);
+  $id('s_totalMargin').textContent = fmtK(sumMargin) + ' (' + sumMarginPct.toFixed(1) + '%)';
+  $id('summaryFooter').style.display = 'flex';
+
+  const weeks = parseFloat($id('weeks').value)||1;
+  $id('pt_label').textContent     = weeks + ' week' + (weeks!==1?'s':'') + ' x crew';
+  $id('pt_cost').textContent      = fmtK(sumCost*weeks);
+  $id('pt_rev').textContent       = fmtK(sumRev*weeks);
+  $id('pt_margin').textContent    = fmtK(sumMargin*weeks);
+  $id('pt_marginpct').textContent = (sumRev>0 ? (sumMargin/sumRev)*100 : 0).toFixed(1) + '%';
+  $id('projectTotal').style.display = 'flex';
+
+  LAST_RESULT = {
+    rows: rowsOut,
+    totals: { sumCost, sumRev, sumMargin, sumMarginPct, qty: rowsOut.reduce((s,r)=>s+r.qty,0), crewHrs: rowsOut.reduce((s,r)=>s+r.crewHrs,0) },
+    weeks,
+    project: { cost:sumCost*weeks, rev:sumRev*weeks, margin:sumMargin*weeks, marginPct:(sumRev>0?(sumMargin/sumRev)*100:0) },
+    priceMode,
+    meta: {
+      customer: $id('qi_customer').value||'',
+      estimator: $id('qi_name').value||'',
+      date: $id('qi_date').value||'',
+      year: $id('qi_year').value||'',
+      local: $id('localInput').value||'',
+      localName: ($id('localName').textContent||'').replace(/Verified|Estimated|Saved/g,'').trim(),
+      schedule: `${$id('wdHrs').value}x${$id('wdDays').value} wd · Sat ${$id('satHrs').value} · Sun ${$id('sunHrs').value} · Hol ${$id('holHrs').value}`,
+      ot: otSummaryText(readOtFields()) + ($id('otOverride').checked ? ' (override)' : ''),
+      overridden: $id('otOverride').checked
+    }
+  };
+}
+
+/* ═══ Year change ═══ */
+function yearChanged() {
+  const year = parseInt($id('qi_year').value)||2026;
+  const wd = WAGES_BY_YEAR[year];
+  if (wd) {
+    if ($id('w_jw')) $id('w_jw').value = wd.jw.toFixed(2);
+    if ($id('w_fo')) $id('w_fo').value = (wd.jw*1.10).toFixed(2);
+    if ($id('w_ap')) $id('w_ap').value = (wd.jw*0.70).toFixed(2);
+  }
+  const localNum = ($id('localInput').value||'').trim();
+  if (localNum) lookupLocal();
+  renderSavedLocals();
+  calc();
+}
+
+/* ═══ Local lookup ═══ */
+function lookupLocal() {
+  const num = ($id('localInput').value||'').trim();
+  const nameEl = $id('localName');
+
+  const saved = getSavedLocal(num);
+  if (saved) { loadSavedLocal(num); return; }
+
+  const baseEntry = LOCAL_DB[num];
+  if (!baseEntry) {
+    nameEl.innerHTML = `<span style="color:#c0392b;font-weight:600;">Local ${num||'?'} not found. Enter rates manually and click Save Rates to remember them.</span>`;
+    return;
+  }
+  const year = parseInt($id('qi_year').value)||2026;
+  const yo = (FRINGE_YEAR_OVERRIDES[num]||{})[year] || {};
+  const entry = Object.assign({}, baseEntry, yo);
+  const verifiedDate = yo.verifiedDate || entry.verifiedDate || '';
+  const badge = entry.verified
+    ? `<span class="badge badge-verified">Verified ${verifiedDate}</span>`
+    : `<span class="badge badge-estimated">Estimated ${year}</span>`;
+  nameEl.innerHTML = `${entry.name}&nbsp;${badge}&nbsp;<span style="color:#888;font-size:11px;font-weight:400;">${entry.region}</span>`;
+
+  $id('f_hw').value=entry.hw; $id('f_neap').value=entry.neap; $id('f_hra').value=entry.hra;
+  $id('f_ltd').value=entry.ltd; $id('f_jatc').value=entry.jatc;
+  $id('f_otherFlat').value=entry.otherFlat; $id('f_otherPct').value=entry.otherPct;
+  setNeapType(entry.neapType||'flat');
+
+  applyConfiguredOt(resolveLocalOt(entry), num);
+
+  const noteEl = $id('localNote');
+  noteEl.textContent = entry.note||'';
+  noteEl.className = entry.verified ? 'note-ok' : 'note-warning';
+  syncPicker(num);
+  calc();
+}
+
+/* ═══ localStorage ═══ */
+const LS_PREFIX = 'winco_fringe_';
+function lsKey(num){ const y=($id('qi_year')||{}).value||'2026'; return LS_PREFIX+y+'_'+num; }
+function getSavedLocal(num){ try { return JSON.parse(localStorage.getItem(lsKey(num))); } catch(e){ return null; } }
+
+function buildLocalPicker(selectNum){
+  const sel=$id('localPicker'); if(!sel) return;
+  const y=($id('qi_year')||{}).value||'2026';
+  const yearPrefix=LS_PREFIX+y+'_';
+  const savedNums=Object.keys(localStorage).filter(k=>k.startsWith(yearPrefix)).map(k=>k.replace(yearPrefix,''));
+  const nums=Array.from(new Set([...Object.keys(LOCAL_DB), ...savedNums])).sort((a,b)=>(parseInt(a)||0)-(parseInt(b)||0));
+  const cur = selectNum!=null ? String(selectNum) : sel.value;
+  sel.innerHTML='';
+  const ph=document.createElement('option'); ph.value=''; ph.textContent='Select a local…'; sel.appendChild(ph);
+  nums.forEach(num=>{
+    const o=document.createElement('option'); o.value=num;
+    const e=LOCAL_DB[num]; const isSaved=savedNums.includes(num);
+    const nm = e ? e.name : ((getSavedLocal(num)||{}).name ? 'Local '+num+' – '+(getSavedLocal(num).name) : 'Local '+num);
+    const tag = isSaved ? ' (Saved)' : (e ? (e.verified?' (Verified)':' (Estimated)') : '');
+    o.textContent = nm + tag; sel.appendChild(o);
+  });
+  const add=document.createElement('option'); add.value='__add__'; add.textContent='＋ Add a new local…'; sel.appendChild(add);
+  if(cur) sel.value=cur;
+}
+function onPickLocal(){
+  const v=$id('localPicker').value;
+  if(v==='__add__'){ addNewLocal(); return; }
+  if(!v) return;
+  $id('localInput').value=v; lookupLocal();
+}
+function syncPicker(num){ const sel=$id('localPicker'); if(sel && [...sel.options].some(o=>o.value===String(num))) sel.value=String(num); }
+function addNewLocal(){
+  const num=(prompt('New local number (e.g., 170):')||'').trim();
+  if(!num){ buildLocalPicker(); return; }
+  const name=(prompt('Local name / jurisdiction (e.g., Portland, OR):')||'').trim();
+  $id('localInput').value=num;
+  ['f_hw','f_neap','f_hra','f_ltd','f_jatc','f_otherFlat','f_otherPct'].forEach(id=>$id(id).value='0.00');
+  setNeapType('flat');
+  applyConfiguredOt(resolveLocalOt({}), num);
+  $id('localName').innerHTML=`<strong>Local ${num}</strong>${name?(' – '+name):''} <span class="badge badge-estimated">New</span>`;
+  const noteEl=$id('localNote'); noteEl.textContent='New local. Enter the fringe rates and OT schedule from the CBA, then click Save Rates to add it to the list.'; noteEl.className='note-warning';
+  buildLocalPicker(num); syncPicker(num); calc(); $id('f_hw').focus();
+}
+
+function saveLocal() {
+  const num = ($id('localInput').value||'').trim();
+  if (!num) { alert('Enter a local number first, then click Save Rates.'); return; }
+  const data = {
+    num,
+    name: $id('localName').textContent.replace(/Verified|Estimated|Saved|New/g,'').replace(new RegExp('^\\s*Local\\s*'+num+'\\s*[\\u2013-]\\s*'),'').trim().split(/\s{2,}/)[0].trim(),
+    hw:parseFloat($id('f_hw').value)||0, neapType, neap:parseFloat($id('f_neap').value)||0,
+    hra:parseFloat($id('f_hra').value)||0, ltd:parseFloat($id('f_ltd').value)||0,
+    jatc:parseFloat($id('f_jatc').value)||0, otherFlat:parseFloat($id('f_otherFlat').value)||0,
+    otherPct:parseFloat($id('f_otherPct').value)||0,
+    otPreset:$id('otPreset').value,
+    ot:{ dailyReg:$id('ot_dailyReg').value, otMult:$id('ot_otMult').value, dailyDT:$id('ot_dailyDT').value, dtMult:$id('ot_dtMult').value, satMult:$id('ot_satMult').value, sunMult:$id('ot_sunMult').value, holMult:$id('ot_holMult').value, mode:$id('ot_mode').value },
+    savedDate: new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})
+  };
+  localStorage.setItem(lsKey(num), JSON.stringify(data));
+  renderSavedLocals();
+  buildLocalPicker(num); syncPicker(num);
+  const nameEl = $id('localName');
+  if (!nameEl.querySelector('.badge-saved')) nameEl.innerHTML += `&nbsp;<span class="badge badge-saved">Saved ${data.savedDate}</span>`;
+  applyConfiguredOt(readOtFields(), num);   // overridden schedule (if any) becomes this local's configured default
+  const sm=$id('saveMsg');
+  if(sm){ sm.textContent=`\u2713 Saved Local ${num} template (${data.savedDate}). It will load with these rates next time.`;
+    sm.style.cssText='display:block;font-size:12px;margin:4px 0;padding:5px 10px;border-radius:4px;background:#f0fff4;color:#155724;border:1px solid #c3e6cb;';
+    setTimeout(()=>{ sm.style.display='none'; },5000); }
+}
+function deleteSavedLocal(num){ localStorage.removeItem(lsKey(num)); renderSavedLocals(); buildLocalPicker(); }
+
+function loadSavedLocal(num) {
+  const d = getSavedLocal(num); if (!d) return;
+  $id('localInput').value=num;
+  $id('f_hw').value=d.hw; $id('f_neap').value=d.neap; $id('f_hra').value=d.hra;
+  $id('f_ltd').value=d.ltd; $id('f_jatc').value=d.jatc;
+  $id('f_otherFlat').value=d.otherFlat; $id('f_otherPct').value=d.otherPct;
+  setNeapType(d.neapType||'flat');
+  const savedOt = d.ot ? { dailyReg:d.ot.dailyReg, otMult:d.ot.otMult, dailyDT:d.ot.dailyDT, dtMult:d.ot.dtMult, satMult:d.ot.satMult, sunMult:d.ot.sunMult, holMult:d.ot.holMult, mode:d.ot.mode } : resolveLocalOt({otPreset:d.otPreset});
+  applyConfiguredOt(savedOt, num);
+  const nameEl=$id('localName');
+  nameEl.innerHTML = `<strong>Local ${num}</strong> – ${d.name}&nbsp;<span class="badge badge-saved">Saved ${d.savedDate}</span>`;
+  const noteEl=$id('localNote'); noteEl.textContent=`Loaded from saved memory (${d.savedDate}). All fields editable.`; noteEl.className='note-ok';
+  syncPicker(num);
+  calc();
+}
+
+function renderSavedLocals() {
+  const y=($id('qi_year')||{}).value||'2026';
+  const yearPrefix=LS_PREFIX+y+'_';
+  const keys=Object.keys(localStorage).filter(k=>k.startsWith(yearPrefix)).sort();
+  const chips=$id('savedChips'), empty=$id('savedEmpty'), count=$id('savedCount');
+  chips.innerHTML=''; count.textContent=keys.length?`(${keys.length})`:'';
+  if (!keys.length){ empty.style.display='block'; return; }
+  empty.style.display='none';
+  keys.forEach(k=>{
+    try {
+      const num=k.replace(yearPrefix,'');
+      const chip=document.createElement('span'); chip.className='saved-chip';
+      chip.innerHTML=`<span>Local&nbsp;<strong>${num}</strong></span><button class="load-btn" onclick="loadSavedLocal('${num}')">Load</button><button class="del-btn" onclick="deleteSavedLocal('${num}')" title="Delete">&times;</button>`;
+      chips.appendChild(chip);
+    } catch(e){}
+  });
+}
+
+function exportSavedRates() {
+  const keys=Object.keys(localStorage).filter(k=>k.startsWith(LS_PREFIX));
+  if (!keys.length){ alert('No saved rates to export yet.'); return; }
+  const out={}; keys.forEach(k=>{ try{ out[k]=JSON.parse(localStorage.getItem(k)); }catch(e){} });
+  const y=$id('qi_year').value||'2026';
+  const blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a');
+  a.href=url; a.download=`WinCo_FringeRates_${y}.json`; a.click(); URL.revokeObjectURL(url);
+}
+function importSavedRates(event) {
+  const file=event.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=(e)=>{
+    try {
+      const data=JSON.parse(e.target.result); let n=0;
+      Object.entries(data).forEach(([k,v])=>{ if(k.startsWith(LS_PREFIX)){ localStorage.setItem(k,JSON.stringify(v)); n++; } });
+      renderSavedLocals();
+      buildLocalPicker();
+      $id('savedList').style.display='block'; $id('savedToggleIcon').textContent='▾';
+      const msg=$id('importMsg'); msg.textContent=`Imported ${n} saved local${n!==1?'s':''} from ${file.name}`;
+      msg.style.cssText='display:block;background:#f0fff4;color:#155724;border:1px solid #c3e6cb;font-size:12px;margin-top:6px;padding:5px 10px;border-radius:4px;';
+      setTimeout(()=>{ msg.style.display='none'; },5000);
+    } catch(err) {
+      const msg=$id('importMsg'); msg.textContent='Invalid file. Use a WinCo fringe rates export file.';
+      msg.style.cssText='display:block;background:#fff0f0;color:#c0392b;border:1px solid #f5c6cb;font-size:12px;margin-top:6px;padding:5px 10px;border-radius:4px;';
+      setTimeout(()=>{ msg.style.display='none'; },5000);
+    }
+    event.target.value='';
+  };
+  reader.readAsText(file);
+}
+function toggleSavedList() {
+  const list=$id('savedList'), icon=$id('savedToggleIcon');
+  const open=list.style.display==='none';
+  list.style.display=open?'block':'none'; icon.textContent=open?'▾':'▸';
+}
+
+/* ═══ Excel export (dependency-free XLSX writer) ═══ */
+const XENC = new TextEncoder();
+function xbytes(s){ return XENC.encode(s); }
+function xu16(n){ return [n&0xff,(n>>8)&0xff]; }
+function xu32(n){ return [n&0xff,(n>>8)&0xff,(n>>16)&0xff,(n>>24)&0xff]; }
+const XCRC = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++){ c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); } t[n]=c>>>0; } return t; })();
+function xcrc32(u8){ let c=0xFFFFFFFF; for(let i=0;i<u8.length;i++){ c=XCRC[(c^u8[i])&0xff]^(c>>>8); } return (c^0xFFFFFFFF)>>>0; }
+function xzip(files){
+  const chunks=[]; const central=[]; let offset=0;
+  const push=(arr)=>{ const u=(arr instanceof Uint8Array)?arr:Uint8Array.from(arr); chunks.push(u); offset+=u.length; };
+  files.forEach(f=>{ const nameB=xbytes(f.name), dataB=f.data, crc=xcrc32(dataB), lo=offset;
+    push([0x50,0x4b,0x03,0x04,...xu16(20),...xu16(0),...xu16(0),...xu16(0),...xu16(0),...xu32(crc),...xu32(dataB.length),...xu32(dataB.length),...xu16(nameB.length),...xu16(0)]);
+    push(nameB); push(dataB); central.push({nameB,crc,size:dataB.length,lo}); });
+  const cdStart=offset;
+  central.forEach(c=>{ push([0x50,0x4b,0x01,0x02,...xu16(20),...xu16(20),...xu16(0),...xu16(0),...xu16(0),...xu16(0),...xu32(c.crc),...xu32(c.size),...xu32(c.size),...xu16(c.nameB.length),...xu16(0),...xu16(0),...xu16(0),...xu16(0),...xu32(0),...xu32(c.lo)]); push(c.nameB); });
+  const cdSize=offset-cdStart;
+  push([0x50,0x4b,0x05,0x06,...xu16(0),...xu16(0),...xu16(central.length),...xu16(central.length),...xu32(cdSize),...xu32(cdStart),...xu16(0)]);
+  let total=0; chunks.forEach(c=>total+=c.length); const out=new Uint8Array(total); let p=0; chunks.forEach(c=>{ out.set(c,p); p+=c.length; }); return out;
+}
+function xEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function xCol(n){ let s=''; n++; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; }
+const XSTYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/><numFmt numFmtId="165" formatCode="#,##0.0"/><numFmt numFmtId="166" formatCode="0.0%"/><numFmt numFmtId="167" formatCode="&quot;$&quot;#,##0"/></numFmts><fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FF1B3A5C"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF888888"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1B3A5C"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEFF3F7"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB7C2CC"/></left><right style="thin"><color rgb="FFB7C2CC"/></right><top style="thin"><color rgb="FFB7C2CC"/></top><bottom style="thin"><color rgb="FFB7C2CC"/></bottom></border><border><left/><right/><top style="medium"><color rgb="FF1B3A5C"/></top><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyNumberFormat="1"/><xf numFmtId="166" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyNumberFormat="1"/><xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="167" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+function xBuild(spec){
+  const colsXml = (spec.cols&&spec.cols.length) ? `<cols>${spec.cols.map((c,i)=>`<col min="${i+1}" max="${i+1}" width="${c.w}" customWidth="1"/>`).join('')}</cols>` : '';
+  const rowsXml = spec.rows.map((row,ri)=>{ const r=ri+1;
+    const cells=(row.cells||[]).map((cell,ci)=>{ if(cell==null) return ''; const ref=xCol(ci)+r; const s=cell.s!=null?` s="${cell.s}"`:'';
+      if(cell.t==='n'){ const v=(cell.v===''||cell.v==null||isNaN(cell.v))?0:cell.v; return `<c r="${ref}"${s}><v>${v}</v></c>`; }
+      if(cell.v===''||cell.v==null) return `<c r="${ref}"${s}/>`;
+      return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xEsc(cell.v)}</t></is></c>`; }).join('');
+    const ht=row.h?` ht="${row.h}" customHeight="1"`:''; return `<row r="${r}"${ht}>${cells}</row>`; }).join('');
+  const merges=(spec.merges&&spec.merges.length)?`<mergeCells count="${spec.merges.length}">${spec.merges.map(m=>`<mergeCell ref="${xCol(m[1])}${m[0]+1}:${xCol(m[3])}${m[2]+1}"/>`).join('')}</mergeCells>`:'';
+  const freeze=spec.freezeRow?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${spec.freezeRow}" topLeftCell="A${spec.freezeRow+1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${spec.freezeRow+1}" sqref="A${spec.freezeRow+1}"/></sheetView></sheetViews>`:'<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
+  const sheetXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${freeze}${colsXml}<sheetData>${rowsXml}</sheetData>${merges}</worksheet>`;
+  const ctXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+  const relsXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+  const wbXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${xEsc(spec.sheetName||'Sheet1')}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+  const wbRelsXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  return xzip([
+    {name:'[Content_Types].xml',data:xbytes(ctXml)},
+    {name:'_rels/.rels',data:xbytes(relsXml)},
+    {name:'xl/workbook.xml',data:xbytes(wbXml)},
+    {name:'xl/_rels/workbook.xml.rels',data:xbytes(wbRelsXml)},
+    {name:'xl/styles.xml',data:xbytes(XSTYLES)},
+    {name:'xl/worksheets/sheet1.xml',data:xbytes(sheetXml)},
+  ]);
+}
+function downloadBytes(u8, filename, mime){ const blob=new Blob([u8],{type:mime}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); }
+
+function exportExcel(){
+  if (!LAST_RESULT){ alert('Enter schedule hours and at least one worker count, then export.'); return; }
+  const R=LAST_RESULT, m=R.meta;
+  const S={TITLE:1,LABELB:2,HEADER:3,TXT:4,CUR:5,NUM:6,PCT:7,TLABEL:8,TCUR:9,TPCT:10,COST:11,NOTE:12};
+  const dateTxt = m.date ? new Date(m.date+'T00:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}) : '';
+  const priceTxt = (R.priceMode==='margin'?'Target margin':'Markup');
+  const rows=[];
+  rows.push({h:20,cells:[{v:'WinCo Powerline Services \u2014 Lineman Rate Quote',t:'s',s:S.TITLE}]});
+  rows.push({cells:[{v:'Customer',t:'s',s:S.LABELB},{v:m.customer||'\u2013',t:'s'},{v:'Estimator',t:'s',s:S.LABELB},{v:m.estimator||'\u2013',t:'s'}]});
+  rows.push({cells:[{v:'Quote date',t:'s',s:S.LABELB},{v:dateTxt||'\u2013',t:'s'},{v:'Rate year',t:'s',s:S.LABELB},{v:m.year||'\u2013',t:'s'}]});
+  rows.push({cells:[{v:'Local',t:'s',s:S.LABELB},{v:(m.local?('Local '+m.local):'\u2013')+(m.localName?(' \u2013 '+m.localName):''),t:'s'},{v:'Pricing',t:'s',s:S.LABELB},{v:priceTxt,t:'s'}]});
+  rows.push({cells:[{v:'Schedule',t:'s',s:S.LABELB},{v:m.schedule,t:'s'}]});
+  rows.push({cells:[{v:'OT schedule',t:'s',s:S.LABELB},{v:m.ot,t:'s'}]});
+  rows.push({cells:[]});
+  const hdr=['Classification','Base $/hr','Fringe $/hr','Burden $/hr','Cost $/hr','Basis','Sell $/hr','Qty','Hrs/wk','Crew hrs','Weekly Cost','Weekly Revenue','Weekly Margin','Margin %'];
+  const headerRowIdx = rows.length;
+  rows.push({h:30,cells:hdr.map(h=>({v:h,t:'s',s:S.HEADER}))});
+  R.rows.forEach(r=>{
+    rows.push({cells:[
+      {v:r.label,t:'s',s:S.TXT},{v:r.baseWage,t:'n',s:S.CUR},{v:r.fPerHr,t:'n',s:S.CUR},{v:r.bPerHr,t:'n',s:S.CUR},
+      {v:r.costPerHr,t:'n',s:S.COST},{v:r.basisTag,t:'s',s:S.TXT},{v:r.sellPerHr,t:'n',s:S.CUR},
+      {v:r.qty,t:'n',s:S.NUM},{v:r.totalHrs,t:'n',s:S.NUM},{v:r.crewHrs,t:'n',s:S.NUM},
+      {v:r.wCost,t:'n',s:S.CUR},{v:r.wRev,t:'n',s:S.CUR},{v:r.wMargin,t:'n',s:S.CUR},{v:r.wMarginPct/100,t:'n',s:S.PCT}
+    ]});
+  });
+  rows.push({cells:[
+    {v:'CREW TOTAL / WEEK',t:'s',s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},
+    {v:R.totals.qty,t:'n',s:S.TLABEL},{s:S.TLABEL},{v:R.totals.crewHrs,t:'n',s:S.TLABEL},
+    {v:R.totals.sumCost,t:'n',s:S.TCUR},{v:R.totals.sumRev,t:'n',s:S.TCUR},{v:R.totals.sumMargin,t:'n',s:S.TCUR},{v:R.totals.sumMarginPct/100,t:'n',s:S.TPCT}
+  ]});
+  rows.push({cells:[
+    {v:`PROJECT TOTAL (${R.weeks} wk${R.weeks!==1?'s':''})`,t:'s',s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},{s:S.TLABEL},
+    {v:R.project.cost,t:'n',s:S.TCUR},{v:R.project.rev,t:'n',s:S.TCUR},{v:R.project.margin,t:'n',s:S.TCUR},{v:R.project.marginPct/100,t:'n',s:S.TPCT}
+  ]});
+  rows.push({cells:[]});
+  rows.push({cells:[{v:'Rates per worker per week unless noted. Seeded OT schedules and effective FUTA/SUTA rates are starting points; verify against the governing CBA before bidding.',t:'s',s:S.NOTE}]});
+  const spec={ sheetName:'Rate Quote', freezeRow:headerRowIdx+1,
+    cols:[{w:26},{w:11},{w:11},{w:11},{w:11},{w:12},{w:11},{w:7},{w:9},{w:10},{w:14},{w:15},{w:14},{w:10}],
+    rows, merges:[[0,0,0,13]] };
+  const fn = `WinCo_Lineman_Quote_${m.local||'NA'}_${(m.date||new Date().toISOString().slice(0,10))}.xlsx`;
+  try { downloadBytes(xBuild(spec), fn, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); }
+  catch(e){ alert('Excel export failed: '+e.message); }
+}
+
+/* ═══ Export PDF ═══ */
+function exportPDF() {
+  $id('ph_customer').textContent=$id('qi_customer').value||'--';
+  $id('ph_name').textContent=$id('qi_name').value||'--';
+  const rd=$id('qi_date').value;
+  $id('ph_date').textContent=rd?new Date(rd+'T00:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):'--';
+  $id('ph_year').textContent=$id('qi_year').value||'2026';
+  $id('ph_local').textContent=$id('localInput').value||'--';
+  $id('ph_sched').textContent=`${$id('wdHrs').value}x${$id('wdDays').value} wd · Sat ${$id('satHrs').value} · Sun ${$id('sunHrs').value} · Hol ${$id('holHrs').value}`;
+  $id('ph_ot').textContent=otSummaryText(readOtFields())+($id('otOverride').checked?' (override)':'');
+  $id('ph_price').textContent=(priceMode==='margin'?'Target margin':'Markup')+' '+$id('priceDefault').value+'%';
+  $id('ph_weeks').textContent=($id('weeks').value||'1')+' week(s)';
+  window.print();
+}
+
+/* ═══ Init ═══ */
+window.addEventListener('DOMContentLoaded', () => {
+  const t=new Date();
+  $id('qi_date').value=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+  buildCrewRows();
+  buildPriceRows();
+  buildOtPresetOptions();
+  buildLocalPicker();
+  renderSavedLocals();
+  $id('localInput').value='125';
+  lookupLocal();
+});
+</script>
+</body>
+</html>
