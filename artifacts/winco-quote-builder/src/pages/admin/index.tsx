@@ -1,11 +1,11 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useListUsers, useListAircraft, useListAuditLogs, useListDbTables } from "@workspace/api-client-react";
+import { useListAircraft, useListAuditLogs, useListDbTables } from "@workspace/api-client-react";
 import { Loader2, ShieldAlert, Users, Plane, Database, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import UserManagement from "./user-management";
 
 export default function AdminConsole() {
-  const { data: users, isLoading: usersLoading } = useListUsers({ query: { queryKey: ["/api/users"] } });
   const { data: aircraft, isLoading: aircraftLoading } = useListAircraft({ query: { queryKey: ["/api/aircraft"] } });
   const { data: auditLogs, isLoading: auditLoading } = useListAuditLogs({}, { query: { queryKey: ["/api/audit"] } });
   const { data: dbTables, isLoading: dbLoading } = useListDbTables({ query: { queryKey: ["/api/db/tables"] } });
@@ -29,49 +29,7 @@ export default function AdminConsole() {
         </TabsList>
         
         <TabsContent value="users" className="mt-6">
-          <Card className="shadow-sm border-gray-200">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <div>
-                <CardTitle>User Management</CardTitle>
-                <CardDescription>Manage access roles for the Winco Quote Builder.</CardDescription>
-              </div>
-              <Button>Add User</Button>
-            </CardHeader>
-            <CardContent>
-              {usersLoading ? <Loader2 className="w-6 h-6 animate-spin text-primary mx-auto my-8" /> : (
-                <div className="rounded-md border overflow-hidden">
-                  <table className="w-full text-sm">
-                    <thead className="bg-gray-50 border-b">
-                      <tr>
-                        <th className="px-4 py-3 text-left font-semibold text-gray-700">Name</th>
-                        <th className="px-4 py-3 text-left font-semibold text-gray-700">Email</th>
-                        <th className="px-4 py-3 text-left font-semibold text-gray-700">Role</th>
-                        <th className="px-4 py-3 text-left font-semibold text-gray-700">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y bg-white">
-                      {users?.map(u => (
-                        <tr key={u.id} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-4 py-3 font-medium text-gray-900">{u.name}</td>
-                          <td className="px-4 py-3 text-gray-600">{u.email}</td>
-                          <td className="px-4 py-3">
-                            <span className="px-2 py-1 bg-gray-100 rounded text-xs font-medium border border-gray-200 text-gray-700">
-                              {u.role}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className={`px-2 py-1 rounded text-xs font-medium border ${u.active ? 'bg-green-100 text-green-800 border-green-200' : 'bg-red-100 text-red-800 border-red-200'}`}>
-                              {u.active ? 'Active' : 'Inactive'}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <UserManagement />
         </TabsContent>
 
         <TabsContent value="aircraft" className="mt-6">

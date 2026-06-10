@@ -66,6 +66,17 @@ router.patch("/users/:id", requireAdmin, async (req, res) => {
     return;
   }
 
+  if (req.currentUser?.id === params.data.id) {
+    if (body.active === false) {
+      res.status(400).json({ error: "You cannot deactivate your own account" });
+      return;
+    }
+    if (body.role !== undefined && body.role !== "Administrator") {
+      res.status(400).json({ error: "You cannot change your own role" });
+      return;
+    }
+  }
+
   const update: Record<string, unknown> = { updatedAt: new Date() };
   if (body.name !== undefined) update.name = body.name;
   if (body.email !== undefined) update.email = body.email.toLowerCase().trim();
