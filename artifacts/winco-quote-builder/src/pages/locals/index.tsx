@@ -1,11 +1,31 @@
-import { useListLocals } from "@workspace/api-client-react";
+import { useState } from "react";
+import { useListLocals, type Local } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Plus, MapPin } from "lucide-react";
+import { Loader2, Plus, MapPin, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { LocalFormDialog } from "./local-form-dialog";
+
+const EDITOR_ROLES = ["Administrator", "Estimator"];
 
 export default function Locals() {
   const { data: locals, isLoading } = useListLocals({ query: { queryKey: ["/api/locals"] } });
+  const { user } = useAuth();
+  const canEdit = !!user && EDITOR_ROLES.includes(user.role);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingLocal, setEditingLocal] = useState<Local | null>(null);
+
+  function openCreate() {
+    setEditingLocal(null);
+    setDialogOpen(true);
+  }
+
+  function openEdit(local: Local) {
+    setEditingLocal(local);
+    setDialogOpen(true);
+  }
 
   if (isLoading) {
     return <div className="p-8 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
@@ -18,21 +38,30 @@ export default function Locals() {
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">Union Locals</h1>
           <p className="text-muted-foreground mt-1">Manage local union rate agreements, wages, and fringe benefits.</p>
         </div>
-        <Button>
-          <Plus className="mr-2 h-4 w-4" />
-          Add Local
-        </Button>
+        {canEdit && (
+          <Button onClick={openCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            Add Local
+          </Button>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {locals?.map(local => (
-          <Card key={local.id} className="hover:border-primary/50 transition-colors cursor-pointer group shadow-sm">
+          <Card
+            key={local.id}
+            onClick={canEdit ? () => openEdit(local) : undefined}
+            className={`transition-colors group shadow-sm ${canEdit ? "hover:border-primary/50 cursor-pointer" : ""}`}
+          >
             <CardHeader className="pb-3">
               <div className="flex justify-between items-start">
                 <CardTitle className="text-lg font-bold group-hover:text-primary transition-colors">
                   Local {local.localNumber}
                 </CardTitle>
-                {local.verified && <span className="bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded font-medium border border-green-200">Verified</span>}
+                <div className="flex items-center gap-2">
+                  {local.verified && <span className="bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded font-medium border border-green-200">Verified</span>}
+                  {canEdit && <Pencil className="h-3.5 w-3.5 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" />}
+                </div>
               </div>
               <p className="text-sm text-gray-500 line-clamp-1">{local.name}</p>
             </CardHeader>
@@ -55,6 +84,10 @@ export default function Locals() {
           </Card>
         ))}
       </div>
+
+      {canEdit && (
+        <LocalFormDialog open={dialogOpen} onOpenChange={setDialogOpen} local={editingLocal} />
+      )}
     </div>
   );
 }
