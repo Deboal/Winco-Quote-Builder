@@ -76,6 +76,7 @@ export default function QuoteWorkspace() {
   const emailQuote = useEmailQuote();
 
   const [activeTab, setActiveTab] = useState("info");
+  const [infoForm, setInfoForm] = useState<{ customer: string; project: string; contactName: string; contactEmail: string } | null>(null);
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
   const [previewingDocId, setPreviewingDocId] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -91,6 +92,32 @@ export default function QuoteWorkspace() {
   }
 
   const { quote, lineItems, lineman, documents, aircraft } = quoteDetail;
+
+  const info = infoForm ?? {
+    customer: quote.customer,
+    project: quote.project,
+    contactName: quote.contactName || "",
+    contactEmail: quote.contactEmail || "",
+  };
+
+  const handleSaveInfo = async () => {
+    try {
+      await updateQuote.mutateAsync({
+        id: quoteId,
+        data: {
+          customer: info.customer,
+          project: info.project,
+          contactName: info.contactName,
+          contactEmail: info.contactEmail,
+        },
+      });
+      queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
+      setInfoForm(null);
+      toast({ title: "Project info saved" });
+    } catch (e) {
+      toast({ title: "Failed to save info", variant: "destructive" });
+    }
+  };
 
   const handleStatusChange = async (newStatus: QuoteUpdateStatus) => {
     try {
@@ -250,22 +277,24 @@ export default function QuoteWorkspace() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Customer</Label>
-                      <Input defaultValue={quote.customer} />
+                      <Input value={info.customer} onChange={(e) => setInfoForm({ ...info, customer: e.target.value })} />
                     </div>
                     <div className="space-y-2">
                       <Label>Project Name</Label>
-                      <Input defaultValue={quote.project} />
+                      <Input value={info.project} onChange={(e) => setInfoForm({ ...info, project: e.target.value })} />
                     </div>
                     <div className="space-y-2">
                       <Label>Contact Name</Label>
-                      <Input defaultValue={quote.contactName || ''} />
+                      <Input value={info.contactName} onChange={(e) => setInfoForm({ ...info, contactName: e.target.value })} />
                     </div>
                     <div className="space-y-2">
                       <Label>Contact Email</Label>
-                      <Input defaultValue={quote.contactEmail || ''} />
+                      <Input value={info.contactEmail} onChange={(e) => setInfoForm({ ...info, contactEmail: e.target.value })} />
                     </div>
                   </div>
-                  <Button><Save className="w-4 h-4 mr-2"/> Save Info</Button>
+                  <Button onClick={handleSaveInfo} disabled={updateQuote.isPending}>
+                    {updateQuote.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />} Save Info
+                  </Button>
                 </CardContent>
               </Card>
             </TabsContent>
