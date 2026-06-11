@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   useListLocalRateYears,
   useCreateLocalRateYear,
@@ -33,7 +33,7 @@ const DEFAULT_OT_CONFIG: OtConfig = {
   holMult: 2,
 };
 
-interface DraftYear {
+export interface DraftYear {
   key: string;
   id?: number;
   year: number;
@@ -90,6 +90,25 @@ function toDraft(ry: LocalRateYear): DraftYear {
   };
 }
 
+export function draftToRateYearInput(draft: DraftYear) {
+  return {
+    year: draft.year,
+    hw: draft.hw,
+    neapType: draft.neapType,
+    neapAmount: draft.neapAmount,
+    hra: draft.hra,
+    ltd: draft.ltd,
+    jatc: draft.jatc,
+    otherFlat: draft.otherFlat,
+    otherPct: draft.otherPct,
+    otConfig: draft.otConfig,
+    roleWages: Object.entries(draft.roleWages).map(([cid, wage]) => ({
+      classificationId: Number(cid),
+      hourlyWage: wage,
+    })),
+  };
+}
+
 function getErrorMessage(err: unknown): string {
   if (err && typeof err === "object") {
     const maybe = err as { error?: unknown; message?: unknown };
@@ -102,15 +121,27 @@ function getErrorMessage(err: unknown): string {
 const num = (v: string) => (v === "" ? 0 : Number(v));
 
 interface RateYearsSectionProps {
-  localId: number;
+  /** Existing local id. Omit (with draftMode) when creating a new local. */
+  localId?: number;
+  /** When true, rate years are edited as drafts and saved by the parent on create. */
+  draftMode?: boolean;
+  /** Controlled drafts (draft mode only). */
+  drafts?: DraftYear[];
+  /** Called with the next drafts (draft mode only). */
+  onDraftsChange?: (drafts: DraftYear[]) => void;
 }
 
-export function RateYearsSection({ localId }: RateYearsSectionProps) {
+export function RateYearsSection({
+  localId,
+  draftMode = false,
+  drafts: controlledDrafts,
+  onDraftsChange,
+}: RateYearsSectionProps) {
   const queryClient = useQueryClient();
   const ratesQueryKey = ["/api/locals", localId, "rate-years"];
 
-  const { data: rateYears, isLoading } = useListLocalRateYears(localId, {
-    query: { queryKey: ratesQueryKey },
+  const { data: rateYears, isLoading } = useListLocalRateYears(localId ?? 0, {
+    query: { queryKey: ratesQueryKey, enabled: !draftMode && !!localId },
   });
   const { data: classifications } = useListClassifications({
     query: { queryKey: ["/api/classifications"] },
@@ -124,13 +155,29 @@ export function RateYearsSection({ localId }: RateYearsSectionProps) {
     [classifications],
   );
 
-  const [drafts, setDrafts] = useState<DraftYear[]>([]);
+  const [internalDrafts, setInternalDrafts] = useState<DraftYear[]>([]);
+  const drafts = draftMode ? controlledDrafts ?? [] : internalDrafts;
+
+  const setDrafts = useCallback(
+    (updater: DraftYear[] | ((prev: DraftYear[]) => DraftYear[])) => {
+      if (draftMode) {
+        const next =
+          typeof updater === "function"
+            ? (updater as (prev: DraftYear[]) => DraftYear[])(controlledDrafts ?? [])
+            : updater;
+        onDraftsChange?.(next);
+      } else {
+        setInternalDrafts(updater);
+      }
+    },
+    [draftMode, controlledDrafts, onDraftsChange],
+  );
 
   useEffect(() => {
-    if (rateYears) {
-      setDrafts(rateYears.map(toDraft));
+    if (!draftMode && rateYears) {
+      setInternalDrafts(rateYears.map(toDraft));
     }
-  }, [rateYears]);
+  }, [draftMode, rateYears]);
 
   const createMutation = useCreateLocalRateYear();
   const updateMutation = useUpdateLocalRateYear();
@@ -185,17 +232,9 @@ export function RateYearsSection({ localId }: RateYearsSectionProps) {
   }
 
   async function saveYear(draft: DraftYear) {
+    if (localId == null) return;
     const payload = {
-      year: draft.year,
-      hw: draft.hw,
-      neapType: draft.neapType,
-      neapAmount: draft.neapAmount,
-      hra: draft.hra,
-      ltd: draft.ltd,
-      jatc: draft.jatc,
-      otherFlat: draft.otherFlat,
-      otherPct: draft.otherPct,
-      otConfig: draft.otConfig,
+      ...draftToRateYearInput(draft),
       roleWages: roles.map((r) => ({
         classificationId: r.id,
         hourlyWage: draft.roleWages[r.id] ?? 0,
@@ -289,24 +328,26 @@ export function RateYearsSection({ localId }: RateYearsSectionProps) {
                     <span className="font-semibold text-gray-900">
                       Year {draft.year}
                     </span>
-                    {!draft.id && (
+                    {!draftMode && !draft.id && (
                       <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
                         Unsaved
                       </span>
                     )}
                   </button>
                   <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => saveYear(draft)}
-                      disabled={savingKey === draft.key}
-                    >
-                      {savingKey === draft.key && (
-                        <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                      )}
-                      Save
-                    </Button>
+                    {!draftMode && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => saveYear(draft)}
+                        disabled={savingKey === draft.key}
+                      >
+                        {savingKey === draft.key && (
+                          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                        )}
+                        Save
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       size="sm"

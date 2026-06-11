@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import {
   useCreateLocal,
   useUpdateLocal,
+  useCreateLocalRateYear,
   type Local,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,7 +39,11 @@ import {
 } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { RateYearsSection } from "./rate-years-section";
+import {
+  RateYearsSection,
+  draftToRateYearInput,
+  type DraftYear,
+} from "./rate-years-section";
 
 const otConfigSchema = z.object({
   mode: z.enum(["daily", "weekly40"]),
@@ -173,15 +178,22 @@ export function LocalFormDialog({ open, onOpenChange, local }: LocalFormDialogPr
     defaultValues: EMPTY_VALUES,
   });
 
+  const [rateYearDrafts, setRateYearDrafts] = useState<DraftYear[]>([]);
+
   useEffect(() => {
     if (open) {
       form.reset(local ? toFormValues(local) : EMPTY_VALUES);
+      setRateYearDrafts([]);
     }
   }, [open, local, form]);
 
   const createMutation = useCreateLocal();
   const updateMutation = useUpdateLocal();
-  const isSaving = createMutation.isPending || updateMutation.isPending;
+  const createRateYearMutation = useCreateLocalRateYear();
+  const isSaving =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    createRateYearMutation.isPending;
 
   async function onSubmit(values: LocalFormValues) {
     const payload = {
@@ -197,8 +209,21 @@ export function LocalFormDialog({ open, onOpenChange, local }: LocalFormDialogPr
         await updateMutation.mutateAsync({ id: local.id, data: payload });
         toast({ title: "Local updated", description: `Local ${values.localNumber} saved.` });
       } else {
-        await createMutation.mutateAsync({ data: payload });
-        toast({ title: "Local created", description: `Local ${values.localNumber} added.` });
+        const created = await createMutation.mutateAsync({ data: payload });
+        for (const draft of rateYearDrafts) {
+          await createRateYearMutation.mutateAsync({
+            id: created.id,
+            data: draftToRateYearInput(draft),
+          });
+        }
+        const yearCount = rateYearDrafts.length;
+        toast({
+          title: "Local created",
+          description:
+            yearCount > 0
+              ? `Local ${values.localNumber} added with ${yearCount} rate year${yearCount === 1 ? "" : "s"}.`
+              : `Local ${values.localNumber} added.`,
+        });
       }
       await queryClient.invalidateQueries({ queryKey: ["/api/locals"] });
       onOpenChange(false);
@@ -454,9 +479,17 @@ export function LocalFormDialog({ open, onOpenChange, local }: LocalFormDialogPr
               />
             </div>
 
-            {isEdit && local && (
+            {isEdit && local ? (
               <div className="border-t pt-4">
                 <RateYearsSection localId={local.id} />
+              </div>
+            ) : (
+              <div className="border-t pt-4">
+                <RateYearsSection
+                  draftMode
+                  drafts={rateYearDrafts}
+                  onDraftsChange={setRateYearDrafts}
+                />
               </div>
             )}
 
