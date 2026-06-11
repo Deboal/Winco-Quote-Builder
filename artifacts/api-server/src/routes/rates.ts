@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, inArray, and } from "drizzle-orm";
+import { eq, inArray, and, desc } from "drizzle-orm";
 import {
   db,
   rateSchedulesTable,
@@ -9,6 +9,7 @@ import {
   largeProjectCostBasisTable,
   aircraftTable,
   marginTiersTable,
+  auditLogsTable,
 } from "@workspace/db";
 import {
   CreateRateScheduleBody,
@@ -38,7 +39,9 @@ import {
   mapPricingConfig,
   mapCostBasis,
   mapMarginTier,
+  mapAuditLog,
 } from "../lib/serializers";
+import { ListConfigHistoryQueryParams } from "@workspace/api-zod";
 import { computeLargeProjectRate } from "../lib/pricing";
 import { round2 } from "../lib/money";
 import type { RateScheduleValueRow } from "@workspace/db";
@@ -365,6 +368,27 @@ router.patch("/pricing-config", requireEditor, async (req, res) => {
     newValue: mapPricingConfig(row),
   });
   res.json(mapPricingConfig(row));
+});
+
+// ---- Config change history ----
+const CONFIG_HISTORY_TABLES = ["pricing_config", "burden_config"] as const;
+
+router.get("/config/history", requireEditor, async (req, res) => {
+  const query = ListConfigHistoryQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: "Invalid query" });
+    return;
+  }
+  const tableFilter = query.data.tableName
+    ? eq(auditLogsTable.tableName, query.data.tableName)
+    : inArray(auditLogsTable.tableName, [...CONFIG_HISTORY_TABLES]);
+  const rows = await db
+    .select()
+    .from(auditLogsTable)
+    .where(tableFilter)
+    .orderBy(desc(auditLogsTable.timestamp))
+    .limit(100);
+  res.json(rows.map(mapAuditLog));
 });
 
 // ---- Large project cost basis ----

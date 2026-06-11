@@ -38,6 +38,8 @@ export * from './linemanCrewLine';
 export * from './linemanDetailInput';
 export * from './linemanPremiumHours';
 export * from './listAuditLogsParams';
+export * from './listConfigHistoryParams';
+export * from './listConfigHistoryTableName';
 export * from './local';
 export * from './localInput';
 export * from './localInputNeapType';

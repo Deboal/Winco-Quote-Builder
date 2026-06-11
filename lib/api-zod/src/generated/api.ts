@@ -1674,6 +1674,25 @@ export const ListAuditLogsResponseItem = zod.object({
 export const ListAuditLogsResponse = zod.array(ListAuditLogsResponseItem)
 
 
+export const ListConfigHistoryQueryParams = zod.object({
+  "tableName": zod.enum(['pricing_config', 'burden_config']).optional()
+})
+
+export const ListConfigHistoryResponseItem = zod.object({
+  "id": zod.number(),
+  "timestamp": zod.string().nullish(),
+  "userId": zod.number().nullish(),
+  "userName": zod.string().nullish(),
+  "action": zod.string(),
+  "tableName": zod.string(),
+  "recordId": zod.string().nullish(),
+  "fieldName": zod.string().nullish(),
+  "previousValue": zod.string().nullish(),
+  "newValue": zod.string().nullish()
+})
+export const ListConfigHistoryResponse = zod.array(ListConfigHistoryResponseItem)
+
+
 export const ListDbTablesResponseItem = zod.object({
   "name": zod.string(),
   "rowCount": zod.number()

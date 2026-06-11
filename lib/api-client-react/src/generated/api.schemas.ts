@@ -884,6 +884,18 @@ tableName?: string;
 userId?: number;
 };
 
+export type ListConfigHistoryParams = {
+tableName?: ListConfigHistoryTableName;
+};
+
+export type ListConfigHistoryTableName = typeof ListConfigHistoryTableName[keyof typeof ListConfigHistoryTableName];
+
+
+export const ListConfigHistoryTableName = {
+  pricing_config: 'pricing_config',
+  burden_config: 'burden_config',
+} as const;
+
 export type GetDbTableRowsParams = {
 table: string;
 page?: number;

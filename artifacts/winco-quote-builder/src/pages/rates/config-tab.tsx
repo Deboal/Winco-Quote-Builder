@@ -5,9 +5,11 @@ import { z } from "zod";
 import {
   useUpdatePricingConfig,
   useUpdateBurdenConfig,
+  useListConfigHistory,
   BurdenConfigUpdateWcBasis,
   type PricingConfig,
   type BurdenConfig,
+  type AuditLog,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,12 +31,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Pencil } from "lucide-react";
+import { Loader2, Pencil, History } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 
 const PRICING_QUERY_KEY = ["/api/config/pricing"];
 const BURDEN_QUERY_KEY = ["/api/config/burden"];
+const CONFIG_HISTORY_QUERY_KEY = ["/api/config/history"];
 
 function getErrorMessage(err: unknown): string {
   if (err && typeof err === "object") {
@@ -101,6 +104,7 @@ function PricingRulesCard({ config, canEdit }: { config?: PricingConfig; canEdit
         },
       });
       await queryClient.invalidateQueries({ queryKey: PRICING_QUERY_KEY });
+      await queryClient.invalidateQueries({ queryKey: CONFIG_HISTORY_QUERY_KEY });
       toast({ title: "Pricing rules saved" });
       setEditing(false);
     } catch (err) {
@@ -246,6 +250,7 @@ function BurdenProfileCard({ config, canEdit }: { config?: BurdenConfig; canEdit
         },
       });
       await queryClient.invalidateQueries({ queryKey: BURDEN_QUERY_KEY });
+      await queryClient.invalidateQueries({ queryKey: CONFIG_HISTORY_QUERY_KEY });
       toast({ title: "Burden profile saved" });
       setEditing(false);
     } catch (err) {
@@ -388,6 +393,127 @@ function BurdenProfileCard({ config, canEdit }: { config?: BurdenConfig; canEdit
   );
 }
 
+// ---------------- Change History ----------------
+
+const CONFIG_LABELS: Record<string, string> = {
+  pricing_config: "Pricing Rules",
+  burden_config: "Burden Profile",
+};
+
+// Field formatting for the new-value snapshot stored in the audit log.
+// Percentage fields are stored as decimal fractions; show them as percentages.
+const PCT_KEYS = new Set([
+  "annualInflation",
+  "ficaSs",
+  "ficaMed",
+  "futaEffective",
+  "sutaEffective",
+  "wcRate",
+  "glPct",
+  "otherPct",
+]);
+const CURRENCY_KEYS = new Set(["perDiemDirectbillThreshold", "ficaSsWageBase"]);
+const FIELD_LABELS: Record<string, string> = {
+  annualInflation: "Annual Inflation",
+  perDiemDirectbillThreshold: "Per Diem Direct-Bill Threshold",
+  ficaSs: "FICA Social Security",
+  ficaSsWageBase: "FICA SS Wage Base",
+  ficaMed: "FICA Medicare",
+  futaEffective: "FUTA Effective",
+  sutaEffective: "SUTA Effective",
+  wcRate: "Workers Comp Rate",
+  wcBasis: "Workers Comp Basis",
+  glPct: "General Liability",
+  otherPct: "Other",
+};
+const HIDDEN_KEYS = new Set(["id", "effectiveDate"]);
+
+function formatHistoryValue(key: string, value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (key === "wcBasis") return WC_BASIS_LABELS[String(value)] ?? String(value);
+  if (typeof value === "number") {
+    if (PCT_KEYS.has(key)) return formatPct(value);
+    if (CURRENCY_KEYS.has(key)) return formatCurrency(value);
+    return String(value);
+  }
+  return String(value);
+}
+
+function parseNewValues(raw: string | null | undefined): [string, unknown][] {
+  if (!raw) return [];
+  try {
+    const obj = JSON.parse(raw) as Record<string, unknown>;
+    if (!obj || typeof obj !== "object") return [];
+    return Object.entries(obj).filter(([k]) => !HIDDEN_KEYS.has(k) && k in FIELD_LABELS);
+  } catch {
+    return [];
+  }
+}
+
+function ChangeHistoryEntry({ entry }: { entry: AuditLog }) {
+  const values = parseNewValues(entry.newValue);
+  return (
+    <li className="py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <span className="font-medium text-gray-900">
+          {CONFIG_LABELS[entry.tableName] ?? entry.tableName}
+        </span>
+        <span className="text-xs text-gray-500 whitespace-nowrap">
+          {entry.timestamp ? new Date(entry.timestamp).toLocaleString() : ""}
+        </span>
+      </div>
+      <div className="text-xs text-gray-500 mt-0.5">
+        by {entry.userName || "System"}
+      </div>
+      {values.length > 0 && (
+        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1">
+          {values.map(([key, value]) => (
+            <div key={key} className="flex justify-between gap-3 text-sm">
+              <span className="text-gray-600">{FIELD_LABELS[key]}</span>
+              <span className="font-mono font-medium text-gray-900">
+                {formatHistoryValue(key, value)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function ChangeHistoryCard() {
+  const { data: history, isLoading } = useListConfigHistory(
+    {},
+    { query: { queryKey: CONFIG_HISTORY_QUERY_KEY } },
+  );
+
+  return (
+    <Card className="md:col-span-2">
+      <CardHeader className="flex flex-row items-center gap-2 space-y-0">
+        <History className="h-4 w-4 text-gray-500" />
+        <CardTitle>Change History</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex justify-center py-6">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+          </div>
+        ) : !history || history.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No changes recorded yet. Edits to pricing rules and the burden profile will appear here.
+          </p>
+        ) : (
+          <ul className="divide-y">
+            {history.map((entry) => (
+              <ChangeHistoryEntry key={entry.id} entry={entry} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ConfigTab({
   pricingConfig,
   burdenConfig,
@@ -401,6 +527,7 @@ export function ConfigTab({
     <div className="grid md:grid-cols-2 gap-6 items-start">
       <PricingRulesCard config={pricingConfig} canEdit={canEdit} />
       <BurdenProfileCard config={burdenConfig} canEdit={canEdit} />
+      <ChangeHistoryCard />
     </div>
   );
 }

@@ -45,6 +45,7 @@ import type {
   LinemanComputeResult,
   LinemanDetailInput,
   ListAuditLogsParams,
+  ListConfigHistoryParams,
   Local,
   LocalInput,
   LocalRateYear,
@@ -3984,6 +3985,84 @@ export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListAuditLogsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListConfigHistoryUrl = (params?: ListConfigHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/config/history?${stringifiedParams}` : `/api/config/history`
+}
+
+export const listConfigHistory = async (params?: ListConfigHistoryParams, options?: RequestInit): Promise<AuditLog[]> => {
+
+  return customFetch<AuditLog[]>(getListConfigHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConfigHistoryQueryKey = (params?: ListConfigHistoryParams,) => {
+    return [
+    `/api/config/history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListConfigHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listConfigHistory>>, TError = ErrorType<unknown>>(params?: ListConfigHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConfigHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConfigHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConfigHistory>>> = ({ signal }) => listConfigHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConfigHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListConfigHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listConfigHistory>>>
+export type ListConfigHistoryQueryError = ErrorType<unknown>
+
+
+
+export function useListConfigHistory<TData = Awaited<ReturnType<typeof listConfigHistory>>, TError = ErrorType<unknown>>(
+ params?: ListConfigHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConfigHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListConfigHistoryQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

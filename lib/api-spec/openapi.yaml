@@ -944,6 +944,27 @@ paths:
                 items:
                   $ref: "#/components/schemas/AuditLog"
 
+  /config/history:
+    get:
+      operationId: listConfigHistory
+      tags: [config]
+      parameters:
+        - name: tableName
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pricing_config, burden_config]
+      responses:
+        "200":
+          description: Config change history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+
   /admin/db/tables:
     get:
       operationId: listDbTables
