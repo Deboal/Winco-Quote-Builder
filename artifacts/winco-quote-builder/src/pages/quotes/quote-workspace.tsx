@@ -71,6 +71,8 @@ export default function QuoteWorkspace() {
 
   const [activeTab, setActiveTab] = useState("info");
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
+  const [previewingDocId, setPreviewingDocId] = useState<number | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   if (isLoading) {
     return <div className="p-8 flex items-center justify-center min-h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
@@ -111,9 +113,6 @@ export default function QuoteWorkspace() {
       toast({ title: "Failed to produce documents", variant: "destructive" });
     }
   };
-
-  const [previewingDocId, setPreviewingDocId] = useState<number | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const closePreview = () => {
     setPreviewUrl(prev => {
