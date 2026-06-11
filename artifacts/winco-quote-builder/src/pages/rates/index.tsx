@@ -1,11 +1,18 @@
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useListRateSchedules, useGetPricingConfig, useGetBurdenConfig } from "@workspace/api-client-react";
+import {
+  useListRateSchedules,
+  useGetPricingConfig,
+  useGetBurdenConfig,
+  useListLargeProjectCostBasis,
+  useListMarginTiers,
+} from "@workspace/api-client-react";
 import { Loader2, ChevronRight } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ScheduleDetailDialog } from "./schedule-detail-dialog";
 import { ConfigTab } from "./config-tab";
+import { LargeProjectTab, MarginTiersTab } from "./large-project-tab";
 
 const ADMIN_ROLES = ["Administrator"];
 const EDITOR_ROLES = ["Administrator", "Estimator"];
@@ -25,8 +32,10 @@ export default function RatesPricing() {
   const { data: schedules, isLoading: isLoadingSchedules } = useListRateSchedules({ query: { queryKey: ["/api/rate-schedules"] } });
   const { data: pricingConfig, isLoading: isLoadingPricing } = useGetPricingConfig({ query: { queryKey: ["/api/config/pricing"] } });
   const { data: burdenConfig, isLoading: isLoadingBurden } = useGetBurdenConfig({ query: { queryKey: ["/api/config/burden"] } });
+  const { data: costBasis, isLoading: isLoadingCostBasis } = useListLargeProjectCostBasis({ query: { queryKey: ["/api/large-project/cost-basis"] } });
+  const { data: marginTiers, isLoading: isLoadingTiers } = useListMarginTiers({ query: { queryKey: ["/api/margin-tiers"] } });
 
-  if (isLoadingSchedules || isLoadingPricing || isLoadingBurden) {
+  if (isLoadingSchedules || isLoadingPricing || isLoadingBurden || isLoadingCostBasis || isLoadingTiers) {
     return <div className="p-8 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
   }
 
@@ -38,9 +47,10 @@ export default function RatesPricing() {
       </div>
 
       <Tabs defaultValue="schedules" className="w-full">
-        <TabsList className="grid w-full grid-cols-3 lg:w-[450px] bg-gray-100 p-1 rounded-md">
+        <TabsList className="grid w-full grid-cols-4 lg:w-[600px] bg-gray-100 p-1 rounded-md">
           <TabsTrigger value="schedules">Rate Schedules</TabsTrigger>
           <TabsTrigger value="large-project">Large Project</TabsTrigger>
+          <TabsTrigger value="margin-tiers">Margin Tiers</TabsTrigger>
           <TabsTrigger value="config">Config</TabsTrigger>
         </TabsList>
         
@@ -90,15 +100,11 @@ export default function RatesPricing() {
         </TabsContent>
 
         <TabsContent value="large-project" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Large Project Cost Basis</CardTitle>
-              <CardDescription>Internal cost models for aircraft on large projects.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">Grid for managing hourly/weekly costs by aircraft type goes here.</p>
-            </CardContent>
-          </Card>
+          <LargeProjectTab costBasis={costBasis ?? []} canEdit={canManageSchedules} />
+        </TabsContent>
+
+        <TabsContent value="margin-tiers" className="mt-6">
+          <MarginTiersTab tiers={marginTiers ?? []} canEdit={canManageSchedules} />
         </TabsContent>
 
         <TabsContent value="config" className="mt-6">

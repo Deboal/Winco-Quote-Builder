@@ -29,7 +29,7 @@ import {
   UpdateMarginTierBody,
   UpdateMarginTierParams,
 } from "@workspace/api-zod";
-import { requireEditor, requireAuth } from "../lib/auth";
+import { requireEditor, requireAuth, requireAdmin } from "../lib/auth";
 import { parseBody } from "../lib/validate";
 import { writeAudit } from "../lib/audit";
 import {
@@ -399,7 +399,7 @@ router.get("/large-project/cost-basis", requireAuth, async (_req, res) => {
   res.json(rows.map((r) => mapCostBasis(r, acName.get(r.aircraftId) ?? "")));
 });
 
-router.patch("/large-project/cost-basis/:id", requireEditor, async (req, res) => {
+router.patch("/large-project/cost-basis/:id", requireAdmin, async (req, res) => {
   const params = UpdateLargeProjectCostBasisParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -461,7 +461,7 @@ router.get("/margin-tiers", requireAuth, async (_req, res) => {
   res.json(rows.map(mapMarginTier));
 });
 
-router.post("/margin-tiers", requireEditor, async (req, res) => {
+router.post("/margin-tiers", requireAdmin, async (req, res) => {
   const body = parseBody(CreateMarginTierBody, req.body, res);
   if (!body) return;
   if (body.isDefault) {
@@ -487,7 +487,7 @@ router.post("/margin-tiers", requireEditor, async (req, res) => {
   res.status(201).json(mapMarginTier(row));
 });
 
-router.patch("/margin-tiers/:id", requireEditor, async (req, res) => {
+router.patch("/margin-tiers/:id", requireAdmin, async (req, res) => {
   const params = UpdateMarginTierParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
