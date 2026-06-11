@@ -28,6 +28,11 @@ On `locals`, NEAP-% and `otherPct` are stored as percentage NUMBERS (e.g. `25`, 
 **Why:** the calculator's `LOCAL_DB` uses percent numbers and a gross-wage basis; the old engine applied percents per straight-time hour and omitted NEBF, so quote labor totals diverged.
 **How to apply:** keep seed values, the locals add/edit UI, and `computeLineman` on the same percent-number + gross-basis convention. Both the standalone compute path and the add-crew-to-quote path share `computeLineman`, so fix there once.
 
+# computeLineman cost is margin-independent — apply per-class margin/markup client-side
+`POST /lineman/compute` returns per-line `costPerHr` and `weeklyCost` that do NOT depend on `targetMargin` (cost = grossWage + fringes + burden + tooling). So a rich calculator UI that needs per-classification margin/markup overrides, a markup-vs-margin toggle, or per-diem layering can make a SINGLE backend call and derive every sell figure client-side: `sellPerHr = costPerHr/(1-m)`, `crewRevenue = weeklyCost/(1-m)`, where `m = marginFraction(priceVal, mode)` and markup→margin is `mk/(1+mk)`. No contract change or N calls needed.
+**Why:** the endpoint takes one `targetMargin`; replicating the engine client-side would duplicate math. Exploiting margin-independence keeps cost authoritative (server) while sell/per-diem stay flexible (client).
+**How to apply:** the Lineman Rate Builder page mirrors the engine's blended/fringes/burden-per-hr breakdown client-side from the same DB inputs (selected local + global burden-config) purely for display; it reconciles to the server `costPerHr` to the cent. The endpoint only models reg/ot/dt, so map schedule buckets (sat/sun/hol multipliers) onto reg/ot/dt by matching otMult/dtMult — exact for standard presets, approximate for unusual multipliers. Fringes/burden/base-wage are shown read-only (managed in rates console); OT IS editable via `otConfigOverride`.
+
 # syncLocals overwrites local rate data every boot
 `syncLocals()` runs on every server start and upserts the full calculator library keyed by `localNumber`, overwriting all fringe/OT/verified/notes fields. It preserves only an already-set (`> 0`) `hourlyWage`.
 **Why:** the task's requirement was to keep the app's locals aligned to the calculator's rate library idempotently.
