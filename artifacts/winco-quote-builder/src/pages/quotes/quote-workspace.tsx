@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -342,6 +343,16 @@ export default function QuoteWorkspace() {
                 </div>
                 
                 <div className="space-y-6">
+                  <EstimateTermsEditor
+                    key={quote.id}
+                    quoteId={quoteId}
+                    estimateDetails={quoteDetail.estimateDetails}
+                    termsThreshold={quoteDetail.termsThreshold}
+                    onSaved={() => {
+                      queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
+                      queryClient.invalidateQueries({ queryKey: ["preview", quoteId] });
+                    }}
+                  />
                   <Card>
                     <CardHeader>
                       <CardTitle>Documents</CardTitle>
@@ -463,6 +474,101 @@ export default function QuoteWorkspace() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+const DEFAULT_ESTIMATE_DETAILS = [
+  "Estimate is based on the scope, aircraft, and schedule described above.",
+  "Rates assume six 10-hour days per week unless otherwise noted.",
+  "Mobilization and demobilization are billed once per project unless re-mobilization is required.",
+];
+const DEFAULT_PER_DIEM_THRESHOLD = 350;
+
+function EstimateTermsEditor({
+  quoteId,
+  estimateDetails,
+  termsThreshold,
+  onSaved,
+}: {
+  quoteId: number;
+  estimateDetails?: string[];
+  termsThreshold?: number | null;
+  onSaved: () => void;
+}) {
+  const updateQuote = useUpdateQuote();
+  const [details, setDetails] = useState(
+    estimateDetails && estimateDetails.length ? estimateDetails.join("\n") : "",
+  );
+  const [threshold, setThreshold] = useState(
+    termsThreshold != null ? String(termsThreshold) : "",
+  );
+
+  const handleSave = async () => {
+    const detailLines = details
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    const trimmedThreshold = threshold.trim();
+    let parsedThreshold: number | null = null;
+    if (trimmedThreshold !== "") {
+      const n = Number(trimmedThreshold);
+      if (!Number.isFinite(n) || n < 0) {
+        toast({ title: "Per-diem threshold must be a positive number", variant: "destructive" });
+        return;
+      }
+      parsedThreshold = n;
+    }
+    try {
+      await updateQuote.mutateAsync({
+        id: quoteId,
+        data: { estimateDetails: detailLines, termsThreshold: parsedThreshold },
+      });
+      onSaved();
+      toast({ title: "Estimate details & terms saved" });
+    } catch (e) {
+      toast({ title: "Failed to save estimate details", variant: "destructive" });
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Estimate Details &amp; Terms</CardTitle>
+        <CardDescription>
+          Customize the estimate-detail bullets and per-diem threshold for this quote. Leave blank to use the defaults.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="estimate-details">Estimate Detail Bullets</Label>
+          <Textarea
+            id="estimate-details"
+            rows={6}
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+            placeholder={DEFAULT_ESTIMATE_DETAILS.join("\n")}
+          />
+          <p className="text-xs text-muted-foreground">One bullet per line. Blank lines are ignored; leave empty to use the standard bullets.</p>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="per-diem-threshold">Per-Diem Direct-Bill Threshold ($ per person, per night)</Label>
+          <Input
+            id="per-diem-threshold"
+            type="number"
+            min={0}
+            step="0.01"
+            value={threshold}
+            onChange={(e) => setThreshold(e.target.value)}
+            placeholder={String(DEFAULT_PER_DIEM_THRESHOLD)}
+          />
+          <p className="text-xs text-muted-foreground">Used in the Terms &amp; Conditions. Leave empty to use the default of {formatCurrency(DEFAULT_PER_DIEM_THRESHOLD)}.</p>
+        </div>
+        <Button onClick={handleSave} disabled={updateQuote.isPending}>
+          {updateQuote.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+          Save Details &amp; Terms
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 

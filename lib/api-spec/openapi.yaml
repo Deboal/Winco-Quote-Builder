@@ -1543,7 +1543,7 @@ components:
         estimateDetails:
           type: array
           items: { type: string }
-        termsThreshold: { type: number }
+        termsThreshold: { type: ["number", "null"] }
     QuoteAircraft:
       type: object
       required: [id, quoteId, aircraftName, weeksOnProject, avgHoursPerWeek, sortOrder]

@@ -663,7 +663,8 @@ export interface QuoteUpdate {
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
   estimateDetails?: string[];
-  termsThreshold?: number;
+  /** @nullable */
+  termsThreshold?: number | null;
 }
 
 export interface QuoteAircraft {

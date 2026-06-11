@@ -978,7 +978,7 @@ export const UpdateQuoteBody = zod.object({
   "status": zod.enum(['draft', 'confirmed', 'produced']).optional(),
   "rateVersionNote": zod.string().optional(),
   "estimateDetails": zod.array(zod.string()).optional(),
-  "termsThreshold": zod.number().optional()
+  "termsThreshold": zod.number().nullish()
 })
 
 export const UpdateQuoteResponse = zod.object({
