@@ -59,6 +59,7 @@ export const UserInputRole = {
 export interface UserInput {
   name: string;
   email: string;
+  /** Must be at least 8 characters and include an uppercase letter, a lowercase letter, and a number. */
   password: string;
   role: UserInputRole;
 }
@@ -75,6 +76,7 @@ export const UserUpdateRole = {
 export interface UserUpdate {
   name?: string;
   email?: string;
+  /** Must be at least 8 characters and include an uppercase letter, a lowercase letter, and a number. */
   password?: string;
   role?: UserUpdateRole;
   active?: boolean;

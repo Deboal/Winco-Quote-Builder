@@ -9,6 +9,10 @@ import {
   type UserInput,
   type UserUpdate,
 } from "@workspace/api-client-react";
+import {
+  validatePassword,
+  PASSWORD_POLICY_DESCRIPTION,
+} from "@workspace/api-zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, KeyRound, Pencil, UserCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -364,8 +368,8 @@ function CreateUserDialog({
     if (!name.trim()) return setError("Name is required.");
     if (!EMAIL_RE.test(email.trim()))
       return setError("Enter a valid email address.");
-    if (password.length < 8)
-      return setError("Password must be at least 8 characters.");
+    const passwordError = validatePassword(password);
+    if (passwordError) return setError(passwordError);
     setError(null);
     onSubmit({ name: name.trim(), email: email.trim(), password, role });
   };
@@ -407,6 +411,9 @@ function CreateUserDialog({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
+              <p className="text-xs text-gray-500">
+                {PASSWORD_POLICY_DESCRIPTION}
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="create-role">Role</Label>
@@ -586,8 +593,8 @@ function ResetPasswordDialog({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!target) return;
-    if (password.length < 8)
-      return setError("Password must be at least 8 characters.");
+    const passwordError = validatePassword(password);
+    if (passwordError) return setError(passwordError);
     if (password !== confirm) return setError("Passwords do not match.");
     setError(null);
     onSubmit(target.id, password);
@@ -613,6 +620,9 @@ function ResetPasswordDialog({
                 onChange={(e) => setPassword(e.target.value)}
                 autoFocus
               />
+              <p className="text-xs text-gray-500">
+                {PASSWORD_POLICY_DESCRIPTION}
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="reset-confirm">Confirm Password</Label>

@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
-import { CreateUserBody, UpdateUserBody, UpdateUserParams } from "@workspace/api-zod";
+import { CreateUserBody, UpdateUserBody, UpdateUserParams, validatePassword } from "@workspace/api-zod";
 import { requireAdmin } from "../lib/auth";
 import { hashPassword } from "../lib/auth";
 import { parseBody } from "../lib/validate";
@@ -18,6 +18,11 @@ router.get("/users", requireAdmin, async (_req, res) => {
 router.post("/users", requireAdmin, async (req, res) => {
   const body = parseBody(CreateUserBody, req.body, res);
   if (!body) return;
+  const passwordError = validatePassword(body.password);
+  if (passwordError) {
+    res.status(400).json({ error: passwordError });
+    return;
+  }
   const email = body.email.toLowerCase().trim();
   const [existing] = await db
     .select()
@@ -55,6 +60,14 @@ router.patch("/users/:id", requireAdmin, async (req, res) => {
   }
   const body = parseBody(UpdateUserBody, req.body, res);
   if (!body) return;
+
+  if (body.password !== undefined) {
+    const passwordError = validatePassword(body.password);
+    if (passwordError) {
+      res.status(400).json({ error: passwordError });
+      return;
+    }
+  }
 
   const [prev] = await db
     .select()

@@ -81,7 +81,7 @@ export const ListUsersResponse = zod.array(ListUsersResponseItem)
 export const CreateUserBody = zod.object({
   "name": zod.string(),
   "email": zod.string(),
-  "password": zod.string(),
+  "password": zod.string().describe('Must be at least 8 characters and include an uppercase letter, a lowercase letter, and a number.'),
   "role": zod.enum(['Administrator', 'Estimator', 'Viewer'])
 })
 
@@ -93,7 +93,7 @@ export const UpdateUserParams = zod.object({
 export const UpdateUserBody = zod.object({
   "name": zod.string().optional(),
   "email": zod.string().optional(),
-  "password": zod.string().optional(),
+  "password": zod.string().optional().describe('Must be at least 8 characters and include an uppercase letter, a lowercase letter, and a number.'),
   "role": zod.enum(['Administrator', 'Estimator', 'Viewer']).optional(),
   "active": zod.boolean().optional()
 })

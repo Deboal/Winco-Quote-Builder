@@ -1094,14 +1094,22 @@ components:
       properties:
         name: { type: string }
         email: { type: string }
-        password: { type: string }
+        password:
+          type: string
+          description: >-
+            Must be at least 8 characters and include an uppercase letter, a
+            lowercase letter, and a number.
         role: { type: string, enum: [Administrator, Estimator, Viewer] }
     UserUpdate:
       type: object
       properties:
         name: { type: string }
         email: { type: string }
-        password: { type: string }
+        password:
+          type: string
+          description: >-
+            Must be at least 8 characters and include an uppercase letter, a
+            lowercase letter, and a number.
         role: { type: string, enum: [Administrator, Estimator, Viewer] }
         active: { type: boolean }
 

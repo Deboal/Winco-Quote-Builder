@@ -10,6 +10,7 @@ import type { UserUpdateRole } from './userUpdateRole';
 export interface UserUpdate {
   name?: string;
   email?: string;
+  /** Must be at least 8 characters and include an uppercase letter, a lowercase letter, and a number. */
   password?: string;
   role?: UserUpdateRole;
   active?: boolean;
