@@ -38,10 +38,9 @@ export default function RatesPricing() {
       </div>
 
       <Tabs defaultValue="schedules" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[600px] bg-gray-100 p-1 rounded-md">
+        <TabsList className="grid w-full grid-cols-3 lg:w-[450px] bg-gray-100 p-1 rounded-md">
           <TabsTrigger value="schedules">Rate Schedules</TabsTrigger>
           <TabsTrigger value="large-project">Large Project</TabsTrigger>
-          <TabsTrigger value="margins">Margin Tiers</TabsTrigger>
           <TabsTrigger value="config">Config</TabsTrigger>
         </TabsList>
         
@@ -98,18 +97,6 @@ export default function RatesPricing() {
             </CardHeader>
             <CardContent>
               <p className="text-muted-foreground">Grid for managing hourly/weekly costs by aircraft type goes here.</p>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="margins" className="mt-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Margin Tiers</CardTitle>
-              <CardDescription>Available target margin percentages for built-up pricing.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-muted-foreground">List of margin tiers (e.g. 15%, 20%, 25%) goes here.</p>
             </CardContent>
           </Card>
         </TabsContent>
