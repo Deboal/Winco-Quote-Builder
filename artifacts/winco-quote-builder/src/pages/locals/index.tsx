@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useListLocals, type Local } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Plus, MapPin, Pencil } from "lucide-react";
+import { Loader2, Plus, MapPin, Pencil, Layers, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { LocalFormDialog } from "./local-form-dialog";
+import { ClassificationsDialog } from "./classifications-dialog";
+import { BurdenConfigDialog } from "./burden-config-dialog";
 
 const EDITOR_ROLES = ["Administrator", "Estimator"];
 
@@ -16,6 +18,8 @@ export default function Locals() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingLocal, setEditingLocal] = useState<Local | null>(null);
+  const [classificationsOpen, setClassificationsOpen] = useState(false);
+  const [burdenOpen, setBurdenOpen] = useState(false);
 
   function openCreate() {
     setEditingLocal(null);
@@ -38,12 +42,22 @@ export default function Locals() {
           <h1 className="text-3xl font-bold tracking-tight text-gray-900">Union Locals</h1>
           <p className="text-muted-foreground mt-1">Manage local union rate agreements, wages, and fringe benefits.</p>
         </div>
-        {canEdit && (
-          <Button onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            Add Local
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => setClassificationsOpen(true)}>
+            <Layers className="mr-2 h-4 w-4" />
+            Classifications
           </Button>
-        )}
+          <Button variant="outline" onClick={() => setBurdenOpen(true)}>
+            <Percent className="mr-2 h-4 w-4" />
+            Burden Rates
+          </Button>
+          {canEdit && (
+            <Button onClick={openCreate}>
+              <Plus className="mr-2 h-4 w-4" />
+              Add Local
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -94,6 +108,16 @@ export default function Locals() {
       {canEdit && (
         <LocalFormDialog open={dialogOpen} onOpenChange={setDialogOpen} local={editingLocal} />
       )}
+      <ClassificationsDialog
+        open={classificationsOpen}
+        onOpenChange={setClassificationsOpen}
+        canEdit={canEdit}
+      />
+      <BurdenConfigDialog
+        open={burdenOpen}
+        onOpenChange={setBurdenOpen}
+        canEdit={canEdit}
+      />
     </div>
   );
 }
