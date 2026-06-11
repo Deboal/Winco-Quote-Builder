@@ -50,9 +50,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
 import { QuoteUpdateStatus, QuoteLineItemSection } from "@workspace/api-client-react";
-import type { Quote, QuoteLineItem, QuoteAircraft, LineItemInputSection } from "@workspace/api-client-react";
+import type { Quote, QuoteLineItem, QuoteAircraft, QuoteLinemanDetail, LineItemInputSection } from "@workspace/api-client-react";
 import { useState } from "react";
 import { QuotePreviewDocument } from "./quote-preview-document";
+import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
 
 export default function QuoteWorkspace() {
   const { id } = useParams<{ id: string }>();
@@ -439,23 +440,15 @@ export default function QuoteWorkspace() {
             </TabsContent>
 
             <TabsContent value="crew" className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Lineman Crew</CardTitle>
-                  <CardDescription>Optionally add lineman labor to this quote.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {lineman.length === 0 ? (
-                    <div className="text-center py-8 text-muted-foreground border border-dashed rounded">
-                      No crew defined.
-                    </div>
-                  ) : (
-                    <div className="border rounded-md p-4 bg-white">
-                      <p>Crew data will appear here.</p>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+              <CrewTab
+                quote={quote}
+                quoteId={quoteId}
+                lineman={lineman}
+                onChanged={() => {
+                  queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
+                  queryClient.invalidateQueries({ queryKey: ["preview", quoteId] });
+                }}
+              />
             </TabsContent>
 
             <TabsContent value="preview" className="space-y-6">
@@ -711,6 +704,266 @@ function EstimateTermsEditor({
         </Button>
       </CardContent>
     </Card>
+  );
+}
+
+function CrewTab({
+  quote,
+  quoteId,
+  lineman,
+  onChanged,
+}: {
+  quote: Quote;
+  quoteId: number;
+  lineman: QuoteLinemanDetail[];
+  onChanged: () => void;
+}) {
+  const addLineman = useAddQuoteLineman();
+  const [cfg, setCfg] = useState<FuseCrewConfig | null>(null);
+
+  const handleFuse = async () => {
+    if (!cfg || !cfg.canFuse || cfg.localId == null) {
+      toast({
+        title: "Configure a crew first",
+        description:
+          "Pick a union local and add at least one worker with scheduled hours.",
+        variant: "destructive",
+      });
+      return;
+    }
+    try {
+      await addLineman.mutateAsync({
+        id: quoteId,
+        data: {
+          localId: cfg.localId,
+          year: quote.startYear,
+          targetMargin: cfg.targetMargin,
+          crew: cfg.crew,
+          ...(cfg.otConfigOverride
+            ? { otConfigOverride: cfg.otConfigOverride }
+            : {}),
+        },
+      });
+      onChanged();
+      toast({
+        title: "Crew added to quote",
+        description:
+          "Customer-facing lineman line items were created from the configured crew.",
+      });
+    } catch (e) {
+      toast({
+        title: "Failed to add crew",
+        description: e instanceof Error ? e.message : "Please try again.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <SavedCrewList lineman={lineman} onChanged={onChanged} />
+      <Card>
+        <CardHeader>
+          <CardTitle>Crew Builder</CardTitle>
+          <CardDescription>
+            Build a crew with the Lineman Rate Builder, then add it to this quote.
+            Internal cost and margin stay private — customers only ever see the
+            sell-rate line items.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LinemanRateBuilder
+            showPageHeader={false}
+            onConfigChange={setCfg}
+            extraActions={
+              <Button
+                onClick={handleFuse}
+                disabled={addLineman.isPending || !cfg?.canFuse}
+              >
+                {addLineman.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Plus className="w-4 h-4 mr-2" />
+                )}
+                Add Crew to Quote
+              </Button>
+            }
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function SavedCrewList({
+  lineman,
+  onChanged,
+}: {
+  lineman: QuoteLinemanDetail[];
+  onChanged: () => void;
+}) {
+  const totalWeeklyCost = lineman.reduce((s, l) => s + (l.weeklyCost ?? 0), 0);
+  const totalWeeklySell = lineman.reduce((s, l) => s + (l.weeklySell ?? 0), 0);
+  const totalMargin = totalWeeklySell - totalWeeklyCost;
+  const marginPct = totalWeeklySell > 0 ? (totalMargin / totalWeeklySell) * 100 : 0;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Crew on This Quote</CardTitle>
+        <CardDescription>
+          Saved lineman crew. Cost and margin are shown here for estimators only
+          and never appear on customer documents.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {lineman.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground border border-dashed rounded">
+            No crew defined. Build a crew below and click "Add Crew to Quote".
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b">
+                <tr>
+                  <th className="px-2 py-2 text-left">Local</th>
+                  <th className="px-2 py-2 text-left">Classification</th>
+                  <th className="px-2 py-2 text-right w-16">Qty</th>
+                  <th className="px-2 py-2 text-right w-28">Cost/hr</th>
+                  <th className="px-2 py-2 text-right w-28">Sell/hr</th>
+                  <th className="px-2 py-2 text-right w-32">Weekly Cost</th>
+                  <th className="px-2 py-2 text-right w-32">Weekly Sell</th>
+                  <th className="px-2 py-2 text-right w-32">Margin</th>
+                  <th className="px-2 py-2 text-right w-16">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {lineman.map((l) => (
+                  <SavedCrewRow key={l.id} row={l} onChanged={onChanged} />
+                ))}
+              </tbody>
+              <tfoot className="border-t bg-gray-50 font-medium">
+                <tr>
+                  <td className="px-2 py-2" colSpan={5}>
+                    Total
+                  </td>
+                  <td className="px-2 py-2 text-right tabular-nums">
+                    {formatCurrency(totalWeeklyCost)}
+                  </td>
+                  <td className="px-2 py-2 text-right tabular-nums">
+                    {formatCurrency(totalWeeklySell)}
+                  </td>
+                  <td className="px-2 py-2 text-right tabular-nums">
+                    {formatCurrency(totalMargin)}
+                    <span className="block text-xs text-muted-foreground">
+                      {marginPct.toFixed(1)}%
+                    </span>
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SavedCrewRow({
+  row,
+  onChanged,
+}: {
+  row: QuoteLinemanDetail;
+  onChanged: () => void;
+}) {
+  const deleteLineman = useDeleteQuoteLineman();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const handleDelete = async () => {
+    try {
+      await deleteLineman.mutateAsync({ id: row.id });
+      toast({ title: "Crew entry removed" });
+      onChanged();
+    } catch {
+      toast({ title: "Failed to remove crew entry", variant: "destructive" });
+    } finally {
+      setConfirmOpen(false);
+    }
+  };
+
+  const cost = row.costPerHr ?? 0;
+  const sell = row.sellPerHr ?? 0;
+  const weeklyCost = row.weeklyCost ?? 0;
+  const weeklySell = row.weeklySell ?? 0;
+  const marginDollars = weeklySell - weeklyCost;
+  const marginPct = (row.realizedMargin ?? 0) * 100;
+  const localName = row.localName ?? `Local ${row.localId}`;
+  const classLabel = row.classificationLabel ?? `#${row.classificationId}`;
+
+  return (
+    <tr>
+      <td className="px-2 py-2">{localName}</td>
+      <td className="px-2 py-2">{classLabel}</td>
+      <td className="px-2 py-2 text-right tabular-nums">{row.qty}</td>
+      <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(cost)}</td>
+      <td className="px-2 py-2 text-right tabular-nums font-medium text-[#b7820f]">
+        {formatCurrency(sell)}
+      </td>
+      <td className="px-2 py-2 text-right tabular-nums">
+        {formatCurrency(weeklyCost)}
+      </td>
+      <td className="px-2 py-2 text-right tabular-nums">
+        {formatCurrency(weeklySell)}
+      </td>
+      <td className="px-2 py-2 text-right tabular-nums">
+        {formatCurrency(marginDollars)}
+        <span className="block text-xs text-muted-foreground">
+          {marginPct.toFixed(1)}%
+        </span>
+      </td>
+      <td className="px-2 py-2">
+        <div className="flex justify-end">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 text-red-600 hover:text-red-700"
+            onClick={() => setConfirmOpen(true)}
+            title="Remove crew entry"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove crew entry?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently removes {classLabel} ({localName}) and its
+                customer-facing line item from this quote. This action cannot be
+                undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleDelete();
+                }}
+                className="bg-red-600 hover:bg-red-700"
+              >
+                {deleteLineman.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "Remove"
+                )}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </td>
+    </tr>
   );
 }
 
