@@ -10,6 +10,7 @@ A web app for Winco Powerline Services to build, confirm, and produce quotes for
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- `SOURCE_DATABASE_URL=<dev/test url> TARGET_DATABASE_URL=<prod url> pnpm --filter @workspace/scripts run copy-config-to-prod` — copy config + user accounts from test into production (see "Publishing" below)
 - Required env: `DATABASE_URL` — Postgres connection string; `SESSION_SECRET` — required in production (server refuses to boot without it)
 - Optional env: `RESEND_API_KEY` — enables the quote email feature (the email route errors clearly until set)
 - Seeded admin login: `admin@winco.com` / `winco123`
@@ -41,6 +42,26 @@ A web app for Winco Powerline Services to build, confirm, and produce quotes for
 - The `session` table is created with raw SQL at boot; `connect-pg-simple` `createTableIfMissing` is disabled (breaks under the esbuild bundle).
 - Input validation: zod `safeParse` on inputs (via `parseBody`) → 400; outputs are built via serializers, never `.parse`d.
 - Quote endpoints return the `QuoteDetail` envelope `{quote, estimateDetails, termsThreshold, lineItems, lineman, documents}` (create included).
+
+## Publishing (carry test setup into production)
+
+Production runs against its own separate, empty database. On first boot the server creates the schema and seeds **default** rows (default aircraft, rate schedule, locals, `admin@winco.com`, etc.). To populate production with the real test setup instead of those defaults:
+
+1. **Publish/deploy once** so production creates its schema and boots (this also seeds the defaults).
+2. **Run the copy script** with both connection strings set explicitly:
+   ```
+   SOURCE_DATABASE_URL=<dev/test connection string> \
+   TARGET_DATABASE_URL=<production connection string> \
+   pnpm --filter @workspace/scripts run copy-config-to-prod
+   ```
+
+This copies **configuration + user accounts only** (`users`, `aircraft`, rate schedules + items + values, `pricing_config`, large-project cost basis + margin tiers, locals + rate years + role wages, `burden_config`, `classifications`). It deliberately leaves **quotes, quote documents, and audit logs empty** in production.
+
+Notes:
+- The script replaces the seeded defaults (clears the config/user tables, then inserts the test rows with their original primary keys and resets identity sequences) — no duplicate aircraft, no leftover seed admin.
+- All target writes run in one transaction; a failure leaves production unchanged.
+- It is **idempotent** — re-running produces the same end state.
+- It requires BOTH `SOURCE_DATABASE_URL` and `TARGET_DATABASE_URL` and refuses to run if they point at the same database, so it can never write to the wrong place.
 
 ## Product
 
