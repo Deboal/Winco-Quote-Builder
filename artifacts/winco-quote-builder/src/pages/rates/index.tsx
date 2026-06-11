@@ -1,10 +1,25 @@
+import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useListRateSchedules, useGetPricingConfig, useGetBurdenConfig } from "@workspace/api-client-react";
-import { Loader2 } from "lucide-react";
+import { Loader2, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
+import { useAuth } from "@/lib/auth";
+import { ScheduleDetailDialog } from "./schedule-detail-dialog";
+
+const ADMIN_ROLES = ["Administrator"];
 
 export default function RatesPricing() {
+  const { user } = useAuth();
+  const canEdit = !!user && ADMIN_ROLES.includes(user.role);
+  const [selectedScheduleId, setSelectedScheduleId] = useState<number | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+
+  function openSchedule(id: number) {
+    setSelectedScheduleId(id);
+    setDetailOpen(true);
+  }
+
   const { data: schedules, isLoading: isLoadingSchedules } = useListRateSchedules({ query: { queryKey: ["/api/rate-schedules"] } });
   const { data: pricingConfig, isLoading: isLoadingPricing } = useGetPricingConfig({ query: { queryKey: ["/api/config/pricing"] } });
   const { data: burdenConfig, isLoading: isLoadingBurden } = useGetBurdenConfig({ query: { queryKey: ["/api/config/burden"] } });
@@ -32,7 +47,11 @@ export default function RatesPricing() {
           <Card>
             <CardHeader>
               <CardTitle>Standard Rate Schedules</CardTitle>
-              <CardDescription>Manage rate tables used for standard estimating paths.</CardDescription>
+              <CardDescription>
+                {canEdit
+                  ? "Click a schedule to view and edit its rates, clone a version, or extend a year."
+                  : "Click a schedule to view its rates."}
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {schedules?.length === 0 ? (
@@ -40,14 +59,19 @@ export default function RatesPricing() {
               ) : (
                 <ul className="divide-y border rounded-md">
                   {schedules?.map(sched => (
-                    <li key={sched.id} className="p-4 flex justify-between items-center hover:bg-gray-50">
+                    <li
+                      key={sched.id}
+                      onClick={() => openSchedule(sched.id)}
+                      className="p-4 flex justify-between items-center hover:bg-gray-50 cursor-pointer group"
+                    >
                       <div>
-                        <div className="font-medium">{sched.name}</div>
+                        <div className="font-medium group-hover:text-primary transition-colors">{sched.name}</div>
                         {sched.description && <div className="text-sm text-gray-500">{sched.description}</div>}
                       </div>
-                      <div className="text-sm text-muted-foreground">
+                      <div className="text-sm text-muted-foreground flex items-center">
                         {sched.isDefault && <span className="mr-4 px-2 py-1 bg-primary/10 text-primary rounded text-xs font-bold">DEFAULT</span>}
                         {sched.active ? 'Active' : 'Inactive'}
+                        <ChevronRight className="ml-2 h-4 w-4 text-gray-400 group-hover:text-primary transition-colors" />
                       </div>
                     </li>
                   ))}
@@ -55,6 +79,13 @@ export default function RatesPricing() {
               )}
             </CardContent>
           </Card>
+
+          <ScheduleDetailDialog
+            open={detailOpen}
+            onOpenChange={setDetailOpen}
+            scheduleId={selectedScheduleId}
+            canEdit={canEdit}
+          />
         </TabsContent>
 
         <TabsContent value="large-project" className="mt-6">
