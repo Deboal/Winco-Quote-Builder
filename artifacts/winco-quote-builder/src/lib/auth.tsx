@@ -1,15 +1,17 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect } from "react";
 import { useGetCurrentUser, useLogin, useLogout } from "@workspace/api-client-react";
 import type { User, LoginInput } from "@workspace/api-client-react";
 import { useLocation } from "wouter";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import ChangePassword from "@/pages/change-password";
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   login: (data: LoginInput) => Promise<void>;
   logout: () => Promise<void>;
+  refresh: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -43,8 +45,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const refresh = async () => {
+    await refetch();
+  };
+
   return (
-    <AuthContext.Provider value={{ user: user || null, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user: user || null, isLoading, login, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );
@@ -74,6 +80,10 @@ export function ProtectedRoute({ component: Component, allowedRoles }: { compone
 
   if (!user) {
     return null;
+  }
+
+  if (user.mustChangePassword) {
+    return <ChangePassword />;
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {

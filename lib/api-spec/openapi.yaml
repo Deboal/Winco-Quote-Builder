@@ -89,6 +89,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /auth/change-password:
+    post:
+      operationId: changePassword
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordInput"
+      responses:
+        "200":
+          description: Password changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /users:
     get:
@@ -1042,15 +1071,22 @@ components:
         email: { type: string }
         password: { type: string }
 
+    ChangePasswordInput:
+      type: object
+      required: [newPassword]
+      properties:
+        newPassword: { type: string, minLength: 1 }
+
     User:
       type: object
-      required: [id, name, email, role, active]
+      required: [id, name, email, role, active, mustChangePassword]
       properties:
         id: { type: integer }
         name: { type: string }
         email: { type: string }
         role: { type: string, enum: [Administrator, Estimator, Viewer] }
         active: { type: boolean }
+        mustChangePassword: { type: boolean }
         createdAt: { type: ["string", "null"] }
     UserInput:
       type: object

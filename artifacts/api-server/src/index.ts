@@ -4,6 +4,7 @@ import { logger } from "./lib/logger";
 import { ensureStorage } from "./lib/storage";
 import {
   seedIfEmpty,
+  flagSeedAdminPasswordChange,
   migrateFleetToMd500530,
   syncLocals,
   backfillLocalRateYears,
@@ -20,6 +21,16 @@ async function ensureSessionTable(): Promise<void> {
   `);
   await pool.query(
     `CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire");`,
+  );
+}
+
+// Additive DDL applied at boot for columns the Drizzle schema declares but
+// existing databases may lack. drizzle-kit push is unusable in this repo (TTY +
+// wants to drop the raw-SQL session table), so additive columns are applied
+// here idempotently. Must run before any query touches usersTable.
+async function ensureUserColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "must_change_password" boolean NOT NULL DEFAULT false;`,
   );
 }
 
@@ -45,9 +56,19 @@ async function main(): Promise<void> {
     logger.error({ err }, "Failed to ensure session table");
   }
   try {
+    await ensureUserColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure user columns");
+  }
+  try {
     await seedIfEmpty();
   } catch (err) {
     logger.error({ err }, "Seeding failed");
+  }
+  try {
+    await flagSeedAdminPasswordChange();
+  } catch (err) {
+    logger.error({ err }, "Seed admin password-change flagging failed");
   }
   try {
     await migrateFleetToMd500530();

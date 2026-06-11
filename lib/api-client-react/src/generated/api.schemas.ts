@@ -22,6 +22,11 @@ export interface LoginInput {
   password: string;
 }
 
+export interface ChangePasswordInput {
+  /** @minLength 1 */
+  newPassword: string;
+}
+
 export type UserRole = typeof UserRole[keyof typeof UserRole];
 
 
@@ -37,6 +42,7 @@ export interface User {
   email: string;
   role: UserRole;
   active: boolean;
+  mustChangePassword: boolean;
   /** @nullable */
   createdAt?: string | null;
 }

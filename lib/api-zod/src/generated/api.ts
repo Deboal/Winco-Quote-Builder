@@ -27,6 +27,7 @@ export const LoginResponse = zod.object({
   "email": zod.string(),
   "role": zod.enum(['Administrator', 'Estimator', 'Viewer']),
   "active": zod.boolean(),
+  "mustChangePassword": zod.boolean(),
   "createdAt": zod.string().nullish()
 })
 
@@ -42,6 +43,25 @@ export const GetCurrentUserResponse = zod.object({
   "email": zod.string(),
   "role": zod.enum(['Administrator', 'Estimator', 'Viewer']),
   "active": zod.boolean(),
+  "mustChangePassword": zod.boolean(),
+  "createdAt": zod.string().nullish()
+})
+
+
+
+
+
+export const ChangePasswordBody = zod.object({
+  "newPassword": zod.string().min(1)
+})
+
+export const ChangePasswordResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['Administrator', 'Estimator', 'Viewer']),
+  "active": zod.boolean(),
+  "mustChangePassword": zod.boolean(),
   "createdAt": zod.string().nullish()
 })
 
@@ -52,6 +72,7 @@ export const ListUsersResponseItem = zod.object({
   "email": zod.string(),
   "role": zod.enum(['Administrator', 'Estimator', 'Viewer']),
   "active": zod.boolean(),
+  "mustChangePassword": zod.boolean(),
   "createdAt": zod.string().nullish()
 })
 export const ListUsersResponse = zod.array(ListUsersResponseItem)
@@ -83,6 +104,7 @@ export const UpdateUserResponse = zod.object({
   "email": zod.string(),
   "role": zod.enum(['Administrator', 'Estimator', 'Viewer']),
   "active": zod.boolean(),
+  "mustChangePassword": zod.boolean(),
   "createdAt": zod.string().nullish()
 })
 

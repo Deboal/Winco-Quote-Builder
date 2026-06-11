@@ -14,6 +14,7 @@ export * from './burdenConfig';
 export * from './burdenConfigUpdate';
 export * from './burdenConfigUpdateWcBasis';
 export * from './burdenConfigWcBasis';
+export * from './changePasswordInput';
 export * from './classification';
 export * from './classificationInput';
 export * from './dashboardSummary';

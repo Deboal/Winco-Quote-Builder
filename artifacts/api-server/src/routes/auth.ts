@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
-import { LoginBody } from "@workspace/api-zod";
-import { verifyPassword, requireAuth } from "../lib/auth";
+import { LoginBody, ChangePasswordBody } from "@workspace/api-zod";
+import { verifyPassword, hashPassword, requireAuth } from "../lib/auth";
 import { parseBody } from "../lib/validate";
 import { writeAudit } from "../lib/audit";
 import { mapUser } from "../lib/serializers";
@@ -43,6 +43,38 @@ router.post("/auth/logout", (req, res) => {
 
 router.get("/auth/me", requireAuth, (req, res) => {
   res.json(mapUser(req.currentUser!));
+});
+
+router.post("/auth/change-password", requireAuth, async (req, res) => {
+  const body = parseBody(ChangePasswordBody, req.body, res);
+  if (!body) return;
+
+  if (verifyPassword(body.newPassword, req.currentUser!.passwordHash)) {
+    res.status(400).json({
+      error: "New password must be different from your current password",
+    });
+    return;
+  }
+
+  const userId = req.currentUser!.id;
+  const [updated] = await db
+    .update(usersTable)
+    .set({
+      passwordHash: hashPassword(body.newPassword),
+      mustChangePassword: false,
+      updatedAt: new Date(),
+    })
+    .where(eq(usersTable.id, userId))
+    .returning();
+
+  req.currentUser = updated;
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "users",
+    recordId: userId,
+    fieldName: "password",
+  });
+  res.json(mapUser(updated));
 });
 
 export default router;

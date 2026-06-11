@@ -29,6 +29,7 @@ export const mapUser = (r: UserRow) => ({
   email: r.email,
   role: r.role,
   active: r.active,
+  mustChangePassword: r.mustChangePassword,
   createdAt: iso(r.createdAt),
 });
 

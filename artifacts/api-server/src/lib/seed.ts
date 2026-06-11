@@ -18,7 +18,7 @@ import {
 } from "@workspace/db";
 import type { OtConfig } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
-import { hashPassword } from "./auth";
+import { hashPassword, verifyPassword } from "./auth";
 import { DEFAULT_OT_CONFIG, DEFAULT_AVG_HOURS } from "./pricing";
 import { logger } from "./logger";
 
@@ -247,6 +247,7 @@ export async function seedIfEmpty(): Promise<void> {
       passwordHash: hashPassword("winco123"),
       role: "Administrator",
       active: true,
+      mustChangePassword: true,
     },
     {
       name: "Ross Palubeski",
@@ -352,6 +353,27 @@ export async function seedIfEmpty(): Promise<void> {
   ]);
 
   logger.info("Seed complete.");
+}
+
+// Force a password change for the seed admin if it is still using the well-known
+// default credential. Runs on every boot for databases that were seeded before
+// the forced-change feature existed. Idempotent: once the admin changes their
+// password, verifyPassword no longer matches "winco123" so the flag is left
+// alone (and an admin who already cleared the flag is never re-flagged).
+export async function flagSeedAdminPasswordChange(): Promise<void> {
+  const [admin] = await db
+    .select()
+    .from(usersTable)
+    .where(eq(usersTable.email, "admin@winco.com"))
+    .limit(1);
+  if (!admin) return;
+  if (admin.mustChangePassword) return;
+  if (!verifyPassword("winco123", admin.passwordHash)) return;
+  await db
+    .update(usersTable)
+    .set({ mustChangePassword: true, updatedAt: new Date() })
+    .where(eq(usersTable.id, admin.id));
+  logger.info("Flagged seed admin for forced password change.");
 }
 
 // Build the persisted rate fields for a library entry (everything except the

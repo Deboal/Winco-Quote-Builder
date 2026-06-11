@@ -13,6 +13,7 @@ export interface User {
   email: string;
   role: UserRole;
   active: boolean;
+  mustChangePassword: boolean;
   /** @nullable */
   createdAt?: string | null;
 }
