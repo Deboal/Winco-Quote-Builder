@@ -288,6 +288,37 @@ export const LocalInputNeapType = {
   pct: 'pct',
 } as const;
 
+export type LocalRateYearInputNeapType = typeof LocalRateYearInputNeapType[keyof typeof LocalRateYearInputNeapType];
+
+
+export const LocalRateYearInputNeapType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export interface LocalRoleWage {
+  classificationId: number;
+  hourlyWage: number;
+}
+
+export interface LocalRateYearInput {
+  year: number;
+  hw?: number;
+  neapType?: LocalRateYearInputNeapType;
+  neapAmount?: number;
+  hra?: number;
+  ltd?: number;
+  jatc?: number;
+  otherFlat?: number;
+  otherPct?: number;
+  otConfig?: OtConfig;
+  verified?: boolean;
+  effectiveDate?: string;
+  source?: string;
+  notes?: string;
+  roleWages?: LocalRoleWage[];
+}
+
 export interface LocalInput {
   localNumber: string;
   name: string;
@@ -307,6 +338,7 @@ export interface LocalInput {
   effectiveDate?: string;
   source?: string;
   notes?: string;
+  rateYears?: LocalRateYearInput[];
 }
 
 export type LocalUpdateNeapType = typeof LocalUpdateNeapType[keyof typeof LocalUpdateNeapType];
@@ -338,11 +370,6 @@ export interface LocalUpdate {
   notes?: string;
 }
 
-export interface LocalRoleWage {
-  classificationId: number;
-  hourlyWage: number;
-}
-
 export type LocalRateYearNeapType = typeof LocalRateYearNeapType[keyof typeof LocalRateYearNeapType];
 
 
@@ -372,32 +399,6 @@ export interface LocalRateYear {
   /** @nullable */
   notes?: string | null;
   roleWages: LocalRoleWage[];
-}
-
-export type LocalRateYearInputNeapType = typeof LocalRateYearInputNeapType[keyof typeof LocalRateYearInputNeapType];
-
-
-export const LocalRateYearInputNeapType = {
-  flat: 'flat',
-  pct: 'pct',
-} as const;
-
-export interface LocalRateYearInput {
-  year: number;
-  hw?: number;
-  neapType?: LocalRateYearInputNeapType;
-  neapAmount?: number;
-  hra?: number;
-  ltd?: number;
-  jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
-  otConfig?: OtConfig;
-  verified?: boolean;
-  effectiveDate?: string;
-  source?: string;
-  notes?: string;
-  roleWages?: LocalRoleWage[];
 }
 
 export type LocalRateYearUpdateNeapType = typeof LocalRateYearUpdateNeapType[keyof typeof LocalRateYearUpdateNeapType];

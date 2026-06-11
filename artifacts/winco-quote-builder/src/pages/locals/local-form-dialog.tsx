@@ -5,7 +5,6 @@ import { z } from "zod";
 import {
   useCreateLocal,
   useUpdateLocal,
-  useCreateLocalRateYear,
   type Local,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -189,11 +188,7 @@ export function LocalFormDialog({ open, onOpenChange, local }: LocalFormDialogPr
 
   const createMutation = useCreateLocal();
   const updateMutation = useUpdateLocal();
-  const createRateYearMutation = useCreateLocalRateYear();
-  const isSaving =
-    createMutation.isPending ||
-    updateMutation.isPending ||
-    createRateYearMutation.isPending;
+  const isSaving = createMutation.isPending || updateMutation.isPending;
 
   async function onSubmit(values: LocalFormValues) {
     const payload = {
@@ -209,13 +204,12 @@ export function LocalFormDialog({ open, onOpenChange, local }: LocalFormDialogPr
         await updateMutation.mutateAsync({ id: local.id, data: payload });
         toast({ title: "Local updated", description: `Local ${values.localNumber} saved.` });
       } else {
-        const created = await createMutation.mutateAsync({ data: payload });
-        for (const draft of rateYearDrafts) {
-          await createRateYearMutation.mutateAsync({
-            id: created.id,
-            data: draftToRateYearInput(draft),
-          });
-        }
+        await createMutation.mutateAsync({
+          data: {
+            ...payload,
+            rateYears: rateYearDrafts.map(draftToRateYearInput),
+          },
+        });
         const yearCount = rateYearDrafts.length;
         toast({
           title: "Local created",

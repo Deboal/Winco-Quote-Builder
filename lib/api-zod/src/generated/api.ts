@@ -427,7 +427,36 @@ export const CreateLocalBody = zod.object({
   "verified": zod.boolean().optional(),
   "effectiveDate": zod.string().optional(),
   "source": zod.string().optional(),
-  "notes": zod.string().optional()
+  "notes": zod.string().optional(),
+  "rateYears": zod.array(zod.object({
+  "year": zod.number(),
+  "hw": zod.number().optional(),
+  "neapType": zod.enum(['flat', 'pct']).optional(),
+  "neapAmount": zod.number().optional(),
+  "hra": zod.number().optional(),
+  "ltd": zod.number().optional(),
+  "jatc": zod.number().optional(),
+  "otherFlat": zod.number().optional(),
+  "otherPct": zod.number().optional(),
+  "otConfig": zod.object({
+  "mode": zod.enum(['daily', 'weekly40']).optional(),
+  "dailyReg": zod.number().optional(),
+  "otMult": zod.number().optional(),
+  "dailyDT": zod.number().optional(),
+  "dtMult": zod.number().optional(),
+  "satMult": zod.number().optional(),
+  "sunMult": zod.number().optional(),
+  "holMult": zod.number().optional()
+}).optional(),
+  "verified": zod.boolean().optional(),
+  "effectiveDate": zod.string().optional(),
+  "source": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "roleWages": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "hourlyWage": zod.number()
+})).optional()
+})).optional()
 })
 
 

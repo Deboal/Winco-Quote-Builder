@@ -1267,6 +1267,10 @@ components:
         effectiveDate: { type: string }
         source: { type: string }
         notes: { type: string }
+        rateYears:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalRateYearInput"
     LocalUpdate:
       type: object
       properties:

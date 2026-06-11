@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LocalInputNeapType } from './localInputNeapType';
+import type { LocalRateYearInput } from './localRateYearInput';
 import type { OtConfig } from './otConfig';
 
 export interface LocalInput {
@@ -27,4 +28,5 @@ export interface LocalInput {
   effectiveDate?: string;
   source?: string;
   notes?: string;
+  rateYears?: LocalRateYearInput[];
 }

@@ -144,36 +144,120 @@ router.get("/locals/:id", requireAuth, async (req, res) => {
 router.post("/locals", requireEditor, async (req, res) => {
   const body = parseBody(CreateLocalBody, req.body, res);
   if (!body) return;
-  const [row] = await db
-    .insert(localsTable)
-    .values({
-      localNumber: body.localNumber,
-      name: body.name,
-      agreement: body.agreement ?? null,
-      region: body.region ?? null,
-      hourlyWage: body.hourlyWage ?? 0,
-      hw: body.hw ?? 0,
-      neapType: body.neapType ?? "pct",
-      neapAmount: body.neapAmount ?? 0,
-      hra: body.hra ?? 0,
-      ltd: body.ltd ?? 0,
-      jatc: body.jatc ?? 0,
-      otherFlat: body.otherFlat ?? 0,
-      otherPct: body.otherPct ?? 0,
-      otConfig: coerceOt(body.otConfig) ?? DEFAULT_OT_CONFIG,
-      verified: body.verified ?? false,
-      effectiveDate: body.effectiveDate ? new Date(body.effectiveDate) : null,
-      source: body.source ?? null,
-      notes: body.notes ?? null,
-    })
-    .returning();
+
+  const rateYears = (body.rateYears ?? []) as Array<
+    NonNullable<typeof body.rateYears>[number]
+  >;
+  // Reject duplicate years in the request up front so we don't start a
+  // transaction that's guaranteed to violate the (localId, year) constraint.
+  const seenYears = new Set<number>();
+  for (const ry of rateYears) {
+    if (seenYears.has(ry.year)) {
+      res.status(409).json({ error: `Year ${ry.year} is listed more than once.` });
+      return;
+    }
+    seenYears.add(ry.year);
+  }
+
+  let result: {
+    local: typeof localsTable.$inferSelect;
+    years: {
+      row: typeof localRateYearsTable.$inferSelect;
+      wages: RoleWageInput[];
+    }[];
+  };
+  try {
+    result = await db.transaction(async (tx) => {
+      const [local] = await tx
+        .insert(localsTable)
+        .values({
+          localNumber: body.localNumber,
+          name: body.name,
+          agreement: body.agreement ?? null,
+          region: body.region ?? null,
+          hourlyWage: body.hourlyWage ?? 0,
+          hw: body.hw ?? 0,
+          neapType: body.neapType ?? "pct",
+          neapAmount: body.neapAmount ?? 0,
+          hra: body.hra ?? 0,
+          ltd: body.ltd ?? 0,
+          jatc: body.jatc ?? 0,
+          otherFlat: body.otherFlat ?? 0,
+          otherPct: body.otherPct ?? 0,
+          otConfig: coerceOt(body.otConfig) ?? DEFAULT_OT_CONFIG,
+          verified: body.verified ?? false,
+          effectiveDate: body.effectiveDate ? new Date(body.effectiveDate) : null,
+          source: body.source ?? null,
+          notes: body.notes ?? null,
+        })
+        .returning();
+
+      const years: {
+        row: typeof localRateYearsTable.$inferSelect;
+        wages: RoleWageInput[];
+      }[] = [];
+      for (const ry of rateYears) {
+        const [yearRow] = await tx
+          .insert(localRateYearsTable)
+          .values({
+            localId: local.id,
+            year: ry.year,
+            hw: ry.hw ?? 0,
+            neapType: ry.neapType ?? "pct",
+            neapAmount: ry.neapAmount ?? 0,
+            hra: ry.hra ?? 0,
+            ltd: ry.ltd ?? 0,
+            jatc: ry.jatc ?? 0,
+            otherFlat: ry.otherFlat ?? 0,
+            otherPct: ry.otherPct ?? 0,
+            otConfig: coerceOt(ry.otConfig) ?? local.otConfig ?? DEFAULT_OT_CONFIG,
+            verified: ry.verified ?? false,
+            effectiveDate: ry.effectiveDate ? new Date(ry.effectiveDate) : null,
+            source: ry.source ?? null,
+            notes: ry.notes ?? null,
+          })
+          .returning();
+        const wages = (ry.roleWages ?? []) as RoleWageInput[];
+        if (wages.length > 0) {
+          await tx.insert(localRoleWagesTable).values(
+            wages.map((w) => ({
+              rateYearId: yearRow.id,
+              classificationId: w.classificationId,
+              hourlyWage: w.hourlyWage,
+            })),
+          );
+        }
+        years.push({ row: yearRow, wages });
+      }
+      return { local, years };
+    });
+  } catch (err) {
+    req.log.error({ err }, "failed to create local with rate years");
+    res.status(500).json({ error: "Failed to create local. No changes were saved." });
+    return;
+  }
+
   await writeAudit(req, {
     action: "INSERT",
     tableName: "locals",
-    recordId: row.id,
-    newValue: mapLocal(row),
+    recordId: result.local.id,
+    newValue: mapLocal(result.local),
   });
-  res.status(201).json(mapLocal(row));
+  for (const y of result.years) {
+    await writeAudit(req, {
+      action: "INSERT",
+      tableName: "local_rate_years",
+      recordId: y.row.id,
+      newValue: mapLocalRateYear(
+        y.row,
+        y.wages.map((w) => ({
+          classificationId: w.classificationId,
+          hourlyWage: w.hourlyWage,
+        })) as unknown as typeof localRoleWagesTable.$inferSelect[],
+      ),
+    });
+  }
+  res.status(201).json(mapLocal(result.local));
 });
 
 router.patch("/locals/:id", requireEditor, async (req, res) => {
