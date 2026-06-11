@@ -1,9 +1,120 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useListAircraft, useListAuditLogs, useListDbTables } from "@workspace/api-client-react";
+import type { AuditLog } from "@workspace/api-client-react";
 import { Loader2, ShieldAlert, Users, Plane, Database, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserManagement from "./user-management";
+
+type UserSnapshot = {
+  id?: number;
+  name?: string;
+  email?: string;
+  role?: string;
+  active?: boolean;
+  createdAt?: string;
+};
+
+function parseUserSnapshot(value: string | null | undefined): UserSnapshot | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value);
+    if (parsed && typeof parsed === "object") return parsed as UserSnapshot;
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+type FieldChange = { label: string; from?: string; to: string };
+
+function describeUserAudit(log: AuditLog): { summary: string; changes: FieldChange[] } {
+  const prev = parseUserSnapshot(log.previousValue);
+  const next = parseUserSnapshot(log.newValue);
+  const actor = log.userName || "System";
+  const target = next?.name ?? prev?.name ?? (log.recordId ? `user #${log.recordId}` : "a user");
+
+  if (log.fieldName === "login") {
+    return { summary: `${actor} signed in`, changes: [] };
+  }
+
+  if (log.action === "INSERT") {
+    const changes: FieldChange[] = [];
+    if (next?.email) changes.push({ label: "Email", to: next.email });
+    if (next?.role) changes.push({ label: "Role", to: next.role });
+    return { summary: `${actor} created ${target}`, changes };
+  }
+
+  if (log.action === "DELETE") {
+    return { summary: `${actor} deleted ${target}`, changes: [] };
+  }
+
+  // UPDATE
+  const changes: FieldChange[] = [];
+  if (prev && next) {
+    if (prev.name !== next.name)
+      changes.push({ label: "Name", from: prev.name, to: next.name ?? "" });
+    if (prev.email !== next.email)
+      changes.push({ label: "Email", from: prev.email, to: next.email ?? "" });
+    if (prev.role !== next.role)
+      changes.push({ label: "Role", from: prev.role, to: next.role ?? "" });
+    if (prev.active !== next.active)
+      changes.push({
+        label: "Status",
+        from: prev.active ? "Active" : "Inactive",
+        to: next.active ? "Active" : "Inactive",
+      });
+  }
+
+  let summary: string;
+  if (prev && next && prev.active !== next.active) {
+    summary = `${actor} ${next.active ? "reactivated" : "deactivated"} ${target}`;
+  } else if (changes.length === 1) {
+    summary = `${actor} updated ${target}'s ${changes[0].label.toLowerCase()}`;
+  } else if (changes.length > 1) {
+    summary = `${actor} updated ${target}`;
+  } else {
+    summary = `${actor} updated ${target} (password or profile)`;
+  }
+  return { summary, changes };
+}
+
+function AuditDetails({ log }: { log: AuditLog }) {
+  if (log.tableName !== "users") {
+    return (
+      <>
+        {log.tableName} {log.recordId ? `#${log.recordId}` : ""}{" "}
+        {log.fieldName ? `(${log.fieldName})` : ""}
+      </>
+    );
+  }
+
+  const { summary, changes } = describeUserAudit(log);
+  return (
+    <div className="space-y-1.5">
+      <div className="text-gray-900">{summary}</div>
+      {changes.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {changes.map((c, i) => (
+            <li
+              key={i}
+              className="inline-flex items-center gap-1 rounded border bg-gray-50 px-1.5 py-0.5 text-xs"
+            >
+              <span className="font-medium text-gray-700">{c.label}:</span>
+              {c.from !== undefined && (
+                <>
+                  <span className="text-gray-500 line-through">{c.from || "—"}</span>
+                  <span className="text-gray-400">→</span>
+                </>
+              )}
+              <span className="font-medium text-gray-900">{c.to || "—"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export default function AdminConsole() {
   const { data: aircraft, isLoading: aircraftLoading } = useListAircraft({ query: { queryKey: ["/api/aircraft"] } });
@@ -107,7 +218,7 @@ export default function AdminConsole() {
                             <span className="px-2 py-1 bg-gray-100 rounded text-xs font-mono border text-gray-700">{l.action}</span>
                           </td>
                           <td className="px-4 py-3 text-gray-600">
-                            {l.tableName} {l.recordId ? `#${l.recordId}` : ''} {l.fieldName ? `(${l.fieldName})` : ''}
+                            <AuditDetails log={l} />
                           </td>
                         </tr>
                       ))}
