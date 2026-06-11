@@ -224,6 +224,15 @@ export const UpdateRateScheduleResponse = zod.object({
 })
 
 
+export const DeleteRateScheduleParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteRateScheduleResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
 export const CloneRateScheduleParams = zod.object({
   "id": zod.coerce.number()
 })

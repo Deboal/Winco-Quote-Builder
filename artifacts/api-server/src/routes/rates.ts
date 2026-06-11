@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, inArray, and, desc } from "drizzle-orm";
+import { eq, inArray, and, desc, count } from "drizzle-orm";
 import {
   db,
   rateSchedulesTable,
@@ -10,6 +10,7 @@ import {
   aircraftTable,
   marginTiersTable,
   auditLogsTable,
+  quotesTable,
 } from "@workspace/db";
 import {
   CreateRateScheduleBody,
@@ -157,6 +158,61 @@ router.patch("/rate-schedules/:id", requireEditor, async (req, res) => {
   });
   const detail = await loadScheduleDetail(row.id);
   res.json(detail);
+});
+
+router.delete("/rate-schedules/:id", requireAdmin, async (req, res) => {
+  const params = GetRateScheduleParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [schedule] = await db
+    .select()
+    .from(rateSchedulesTable)
+    .where(eq(rateSchedulesTable.id, params.data.id))
+    .limit(1);
+  if (!schedule) {
+    res.status(404).json({ error: "Rate schedule not found" });
+    return;
+  }
+  if (schedule.isDefault) {
+    res.status(409).json({
+      error: "Can't delete the default schedule. Set another schedule as the default first.",
+    });
+    return;
+  }
+  const [usage] = await db
+    .select({ value: count() })
+    .from(quotesTable)
+    .where(eq(quotesTable.rateScheduleId, schedule.id));
+  const quoteCount = usage?.value ?? 0;
+  if (quoteCount > 0) {
+    res.status(409).json({
+      error: `Can't delete this schedule because ${quoteCount} quote${quoteCount === 1 ? "" : "s"} reference it. Deactivate it instead to retire it from new quotes.`,
+    });
+    return;
+  }
+  const items = await db
+    .select()
+    .from(rateScheduleItemsTable)
+    .where(eq(rateScheduleItemsTable.scheduleId, schedule.id));
+  const itemIds = items.map((i) => i.id);
+  if (itemIds.length) {
+    await db
+      .delete(rateScheduleValuesTable)
+      .where(inArray(rateScheduleValuesTable.scheduleItemId, itemIds));
+    await db
+      .delete(rateScheduleItemsTable)
+      .where(eq(rateScheduleItemsTable.scheduleId, schedule.id));
+  }
+  await db.delete(rateSchedulesTable).where(eq(rateSchedulesTable.id, schedule.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "rate_schedules",
+    recordId: schedule.id,
+    previousValue: mapRateSchedule(schedule),
+  });
+  res.json({ ok: true });
 });
 
 router.post("/rate-schedules/:id/clone", requireEditor, async (req, res) => {

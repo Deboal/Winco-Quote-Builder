@@ -1111,6 +1111,70 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateRateScheduleMutationOptions(options));
     }
 
+export const getDeleteRateScheduleUrl = (id: number,) => {
+
+
+
+
+  return `/api/rate-schedules/${id}`
+}
+
+export const deleteRateSchedule = async (id: number, options?: RequestInit): Promise<Ok> => {
+
+  return customFetch<Ok>(getDeleteRateScheduleUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteRateScheduleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRateSchedule>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteRateSchedule>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteRateSchedule'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRateSchedule>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteRateSchedule(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteRateScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRateSchedule>>>
+
+    export type DeleteRateScheduleMutationError = ErrorType<unknown>
+
+    export const useDeleteRateSchedule = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRateSchedule>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteRateSchedule>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteRateScheduleMutationOptions(options));
+    }
+
 export const getCloneRateScheduleUrl = (id: number,) => {
 
 

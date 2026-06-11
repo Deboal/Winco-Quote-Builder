@@ -277,6 +277,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RateScheduleDetail"
+    delete:
+      operationId: deleteRateSchedule
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
   /rate-schedules/{id}/clone:
     post:
       operationId: cloneRateSchedule

@@ -5,6 +5,7 @@ import {
   useUpdateRateScheduleValue,
   useUpdateRateSchedule,
   useExtendRateScheduleYear,
+  useDeleteRateSchedule,
   type RateScheduleDetail,
   type RateScheduleItem,
   type RateScheduleValue,
@@ -22,7 +23,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Loader2, CalendarPlus, Copy, Pencil } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Loader2, CalendarPlus, Copy, Pencil, Trash2 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { CloneScheduleDialog } from "./clone-schedule-dialog";
@@ -248,6 +259,7 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
   const queryClient = useQueryClient();
   const [cloneOpen, setCloneOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const detailQueryKey = ["/api/rate-schedules", scheduleId] as const;
   const {
@@ -262,6 +274,7 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
   });
 
   const extendMutation = useExtendRateScheduleYear();
+  const deleteMutation = useDeleteRateSchedule();
 
   async function handleExtend() {
     if (scheduleId == null) return;
@@ -272,6 +285,20 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
       toast({ title: "Year added", description: "A new year was derived from annual inflation." });
     } catch (err) {
       toast({ title: "Failed to extend schedule", description: getErrorMessage(err), variant: "destructive" });
+    }
+  }
+
+  async function handleDelete() {
+    if (scheduleId == null) return;
+    try {
+      await deleteMutation.mutateAsync({ id: scheduleId });
+      await queryClient.invalidateQueries({ queryKey: ["/api/rate-schedules"] });
+      toast({ title: "Schedule deleted", description: `"${detail?.name ?? "Schedule"}" was removed.` });
+      setDeleteOpen(false);
+      onOpenChange(false);
+    } catch (err) {
+      setDeleteOpen(false);
+      toast({ title: "Couldn't delete schedule", description: getErrorMessage(err), variant: "destructive" });
     }
   }
 
@@ -324,6 +351,16 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
                 <CalendarPlus className="mr-2 h-4 w-4" />
               )}
               Extend One Year
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setDeleteOpen(true)}
+              disabled={!detail}
+              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+            >
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete Schedule
             </Button>
           </div>
         )}
@@ -397,6 +434,32 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
               sourceId={detail.id}
               sourceName={detail.name}
             />
+            <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete "{detail.name}"?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This permanently removes the schedule and all of its rates. The default
+                    schedule can't be deleted, and a schedule referenced by existing quotes is
+                    protected — deactivate it instead. This can't be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={(e) => {
+                      e.preventDefault();
+                      handleDelete();
+                    }}
+                    disabled={deleteMutation.isPending}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    {deleteMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Delete Schedule
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </>
         )}
       </DialogContent>
