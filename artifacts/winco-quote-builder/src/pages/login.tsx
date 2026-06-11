@@ -12,7 +12,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Shield, Loader2 } from "lucide-react";
 import wincoLogoUrl from "../assets/brand/winco-logo.png";
 import { useEffect } from "react";
@@ -117,11 +117,6 @@ export default function Login() {
               </form>
             </Form>
           </CardContent>
-          <CardFooter className="flex flex-col items-center border-t bg-gray-50/50 rounded-b-lg py-4">
-            <p className="text-xs text-muted-foreground text-center">
-              Seed Admin: admin@winco.com / winco123
-            </p>
-          </CardFooter>
         </Card>
       </div>
     </div>
