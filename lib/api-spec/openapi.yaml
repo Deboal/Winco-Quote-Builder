@@ -1634,19 +1634,17 @@ components:
 
     Classification:
       type: object
-      required: [id, label, wageFactor, sortOrder, active]
+      required: [id, label, sortOrder, active]
       properties:
         id: { type: integer }
         label: { type: string }
-        wageFactor: { type: number }
         sortOrder: { type: integer }
         active: { type: boolean }
     ClassificationInput:
       type: object
-      required: [label, wageFactor]
+      required: [label]
       properties:
         label: { type: string }
-        wageFactor: { type: number }
         sortOrder: { type: integer }
         active: { type: boolean }
 
@@ -1689,6 +1687,7 @@ components:
         classificationId: { type: integer }
         label: { type: string }
         qty: { type: integer }
+        wage: { type: number }
         costPerHr: { type: number }
         sellPerHr: { type: number }
         weeklyHours: { type: number }

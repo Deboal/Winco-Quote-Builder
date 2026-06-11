@@ -374,6 +374,7 @@ export interface LinemanClassResult {
   classificationId: number;
   label: string;
   qty: number;
+  wage: number;
   costPerHr: number;
   sellPerHr: number;
   weeklyHours: number;
@@ -402,10 +403,10 @@ export async function computeLineman(
     .where(eq(localsTable.id, localId))
     .limit(1);
   const [burden] = await db.select().from(burdenConfigTable).limit(1);
-  const classMap = new Map<number, { label: string; wageFactor: number }>();
+  const classMap = new Map<number, { label: string }>();
   const classes = await db.select().from(classificationsTable);
   for (const c of classes)
-    classMap.set(c.id, { label: c.label, wageFactor: c.wageFactor });
+    classMap.set(c.id, { label: c.label });
 
   // Select the applicable rate year: exact match for `year`, else the latest
   // rate year on or before `year`, else the most recent rate year. When no
@@ -449,11 +450,10 @@ export async function computeLineman(
 
   for (const line of crew) {
     const cls = classMap.get(line.classificationId);
-    // Prefer the explicit per-role wage from the rate year; otherwise fall back
-    // to the legacy base wage scaled by the classification wage factor.
-    const wage =
-      roleWageMap.get(line.classificationId) ??
-      (local?.hourlyWage ?? 0) * (cls?.wageFactor ?? 1);
+    // Use the explicitly-assigned per-local wage for the selected rate year.
+    // When no wage is assigned for this classification/year, use 0 — do not
+    // derive from the local journeyman scale.
+    const wage = roleWageMap.get(line.classificationId) ?? 0;
     // Premium-hour buckets carry their own multiplier (e.g. Saturday at 1.75×),
     // priced natively on the gross-wage basis rather than folded into OT/DT.
     const premiums = line.premiums ?? [];
@@ -535,6 +535,7 @@ export async function computeLineman(
       classificationId: line.classificationId,
       label: cls?.label ?? `Classification ${line.classificationId}`,
       qty: line.qty,
+      wage,
       costPerHr: round2(costPerHr),
       sellPerHr: round2(sellPerHr),
       weeklyHours: totalHours,

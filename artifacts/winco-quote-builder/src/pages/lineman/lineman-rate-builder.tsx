@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useListLocals,
   useListClassifications,
+  useListLocalRateYears,
   useGetBurdenConfig,
   useComputeLinemanRate,
   type Local,
@@ -157,6 +158,14 @@ export function LinemanRateBuilder({
   const { data: burden, isLoading: loadingBurden } = useGetBurdenConfig({
     query: { queryKey: ["/api/config/burden"] },
   });
+
+  const [localId, setLocalId] = useState<number | null>(null);
+  const [crewQty, setCrewQty] = useState<Record<number, number>>({});
+
+  const { data: rateYears } = useListLocalRateYears(
+    localId ?? 0,
+    { query: { queryKey: ["/api/locals", localId, "rate-years"], enabled: localId != null } },
+  );
   const { mutateAsync: compute } = useComputeLinemanRate();
 
   const activeClasses = useMemo(
@@ -166,9 +175,6 @@ export function LinemanRateBuilder({
         .sort((a, b) => a.sortOrder - b.sortOrder),
     [classes],
   );
-
-  const [localId, setLocalId] = useState<number | null>(null);
-  const [crewQty, setCrewQty] = useState<Record<number, number>>({});
   const [schedule, setSchedule] = useState<Schedule>(DEFAULT_SCHEDULE);
   const [otOverrideEnabled, setOtOverrideEnabled] = useState(false);
   const [otOverride, setOtOverride] = useState<OtResolved>(
@@ -201,13 +207,24 @@ export function LinemanRateBuilder({
     }
   }, [locals, localId]);
 
-  // Seed crew quantities once classifications load (foreman + journeyman = 1).
+  // Wage map from the latest rate year for the selected local.
+  const localWageMap = useMemo(() => {
+    const m = new Map<number, number>();
+    if (!rateYears || rateYears.length === 0) return m;
+    const latest = [...rateYears].sort((a, b) => b.year - a.year)[0];
+    for (const w of latest.roleWages ?? []) {
+      m.set(w.classificationId, w.hourlyWage);
+    }
+    return m;
+  }, [rateYears]);
+
+  // Seed crew quantities once classifications load (first two by sort order default to 1).
   useEffect(() => {
     if (activeClasses.length === 0) return;
     setCrewQty((prev) => {
       if (Object.keys(prev).length > 0) return prev;
       const next: Record<number, number> = {};
-      for (const c of activeClasses) next[c.id] = c.wageFactor >= 1 ? 1 : 0;
+      for (const c of activeClasses) next[c.id] = c.sortOrder <= 2 ? 1 : 0;
       return next;
     });
   }, [activeClasses]);
@@ -290,9 +307,7 @@ export function LinemanRateBuilder({
   const rows = useMemo<ResultRow[]>(() => {
     if (!rawResult || !selectedLocal || !burden) return [];
     return rawResult.lines.map((line) => {
-      const cls = classMap.get(line.classificationId);
-      const wageFactor = cls?.wageFactor ?? 1;
-      const baseWage = (selectedLocal.hourlyWage ?? 0) * wageFactor;
+      const baseWage = line.wage ?? 0;
       const bd = costBreakdown(selectedLocal, burden, baseWage, buckets);
 
       const priceVal = classPrice[line.classificationId] ?? defaultPriceVal;
@@ -333,7 +348,6 @@ export function LinemanRateBuilder({
     rawResult,
     selectedLocal,
     burden,
-    classMap,
     buckets,
     classPrice,
     defaultPriceVal,
@@ -527,18 +541,20 @@ export function LinemanRateBuilder({
                   </TableHeader>
                   <TableBody>
                     {activeClasses.map((c) => {
-                      const baseWage =
-                        (selectedLocal?.hourlyWage ?? 0) * c.wageFactor;
+                      const assignedWage = localWageMap.get(c.id);
+                      const hasWage = assignedWage != null && assignedWage > 0;
                       return (
                         <TableRow key={c.id}>
                           <TableCell className="font-medium">
                             {c.label}
-                            <span className="block text-xs text-muted-foreground">
-                              ×{c.wageFactor.toFixed(2)} scale
-                            </span>
+                            {!hasWage && (
+                              <span className="block text-xs text-amber-600">
+                                No wage set for this local
+                              </span>
+                            )}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
-                            {formatCurrency(baseWage)}
+                            {hasWage ? formatCurrency(assignedWage) : <span className="text-muted-foreground">—</span>}
                           </TableCell>
                           <TableCell className="text-right">
                             <NumberInput
@@ -559,9 +575,9 @@ export function LinemanRateBuilder({
                 </Table>
               </div>
               <p className="text-xs text-muted-foreground">
-                {totalWorkers} worker{totalWorkers === 1 ? "" : "s"} on crew. Base
-                wage = local scale × classification factor (managed in Union
-                Locals &amp; Classifications).
+                {totalWorkers} worker{totalWorkers === 1 ? "" : "s"} on crew.
+                Wages are assigned independently per local in the Role Wages
+                grid (Union Locals &amp; Classifications).
               </p>
             </CardContent>
           </Card>

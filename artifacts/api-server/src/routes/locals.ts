@@ -604,7 +604,6 @@ router.post("/classifications", requireEditor, async (req, res) => {
     .insert(classificationsTable)
     .values({
       label: body.label,
-      wageFactor: body.wageFactor,
       sortOrder: body.sortOrder ?? 0,
       active: body.active ?? true,
     })
@@ -628,7 +627,6 @@ router.patch("/classifications/:id", requireEditor, async (req, res) => {
   if (!body) return;
   const update: Record<string, unknown> = {
     label: body.label,
-    wageFactor: body.wageFactor,
   };
   if (body.sortOrder !== undefined) update.sortOrder = body.sortOrder;
   if (body.active !== undefined) update.active = body.active;

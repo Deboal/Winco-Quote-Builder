@@ -186,7 +186,6 @@ export const mapBurden = (r: BurdenConfigRow) => ({
 export const mapClassification = (r: ClassificationRow) => ({
   id: r.id,
   label: r.label,
-  wageFactor: r.wageFactor,
   sortOrder: r.sortOrder,
   active: r.active,
 });

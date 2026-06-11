@@ -32,7 +32,6 @@ interface ClassificationDraft {
   key: string;
   id?: number;
   label: string;
-  wageFactor: number;
   sortOrder: number;
   active: boolean;
 }
@@ -42,7 +41,6 @@ function toDraft(c: Classification): ClassificationDraft {
     key: `cls-${c.id}`,
     id: c.id,
     label: c.label,
-    wageFactor: c.wageFactor,
     sortOrder: c.sortOrder,
     active: c.active,
   };
@@ -103,7 +101,6 @@ export function ClassificationsDialog({
       {
         key: `new-${Date.now()}`,
         label: "",
-        wageFactor: 1,
         sortOrder: maxSort + 1,
         active: true,
       },
@@ -121,7 +118,6 @@ export function ClassificationsDialog({
     }
     const payload = {
       label: draft.label.trim(),
-      wageFactor: draft.wageFactor,
       sortOrder: draft.sortOrder,
       active: draft.active,
     };
@@ -150,12 +146,13 @@ export function ClassificationsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Labor Classifications</DialogTitle>
           <DialogDescription>
-            Classifications and their wage factors drive lineman pricing across all
-            locals. {canEdit ? "Add or edit them below." : "View only."}
+            Classifications group workers for independent per-local wage
+            assignment in the Role Wages grid.{" "}
+            {canEdit ? "Add or edit them below." : "View only."}
           </DialogDescription>
         </DialogHeader>
 
@@ -169,7 +166,6 @@ export function ClassificationsDialog({
               <TableHeader>
                 <TableRow>
                   <TableHead>Label</TableHead>
-                  <TableHead className="w-28">Wage Factor</TableHead>
                   <TableHead className="w-20">Order</TableHead>
                   <TableHead className="w-20">Active</TableHead>
                   {canEdit && <TableHead className="w-20" />}
@@ -179,7 +175,7 @@ export function ClassificationsDialog({
                 {drafts.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={canEdit ? 5 : 4}
+                      colSpan={canEdit ? 4 : 3}
                       className="text-center text-muted-foreground py-6"
                     >
                       No classifications yet.
@@ -199,22 +195,6 @@ export function ClassificationsDialog({
                           />
                         ) : (
                           <span>{draft.label}</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {canEdit ? (
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={draft.wageFactor}
-                            onChange={(e) =>
-                              patchDraft(draft.key, {
-                                wageFactor: num(e.target.value),
-                              })
-                            }
-                          />
-                        ) : (
-                          <span className="font-mono">{draft.wageFactor}</span>
                         )}
                       </TableCell>
                       <TableCell>

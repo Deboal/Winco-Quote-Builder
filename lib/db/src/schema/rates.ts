@@ -162,7 +162,6 @@ export const burdenConfigTable = pgTable("burden_config", {
 export const classificationsTable = pgTable("classifications", {
   id: serial("id").primaryKey(),
   label: text("label").notNull(),
-  wageFactor: doublePrecision("wage_factor").notNull().default(1),
   sortOrder: integer("sort_order").notNull().default(0),
   active: boolean("active").notNull().default(true),
 });

@@ -8,7 +8,6 @@
 
 export interface ClassificationInput {
   label: string;
-  wageFactor: number;
   sortOrder?: number;
   active?: boolean;
 }

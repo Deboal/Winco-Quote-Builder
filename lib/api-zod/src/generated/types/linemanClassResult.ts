@@ -10,6 +10,7 @@ export interface LinemanClassResult {
   classificationId: number;
   label: string;
   qty: number;
+  wage?: number;
   costPerHr: number;
   sellPerHr: number;
   weeklyHours?: number;

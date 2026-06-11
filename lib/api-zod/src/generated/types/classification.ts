@@ -9,7 +9,6 @@
 export interface Classification {
   id: number;
   label: string;
-  wageFactor: number;
   sortOrder: number;
   active: boolean;
 }

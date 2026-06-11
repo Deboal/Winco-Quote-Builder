@@ -514,14 +514,12 @@ export interface BurdenConfigUpdate {
 export interface Classification {
   id: number;
   label: string;
-  wageFactor: number;
   sortOrder: number;
   active: boolean;
 }
 
 export interface ClassificationInput {
   label: string;
-  wageFactor: number;
   sortOrder?: number;
   active?: boolean;
 }
@@ -553,6 +551,7 @@ export interface LinemanClassResult {
   classificationId: number;
   label: string;
   qty: number;
+  wage?: number;
   costPerHr: number;
   sellPerHr: number;
   weeklyHours?: number;

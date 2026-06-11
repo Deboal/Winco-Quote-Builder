@@ -346,10 +346,10 @@ export async function seedIfEmpty(): Promise<void> {
   });
 
   await db.insert(classificationsTable).values([
-    { label: "Foreman", wageFactor: 1.15, sortOrder: 1, active: true },
-    { label: "Journeyman Lineman", wageFactor: 1.0, sortOrder: 2, active: true },
-    { label: "Apprentice", wageFactor: 0.7, sortOrder: 3, active: true },
-    { label: "Groundman / Operator", wageFactor: 0.85, sortOrder: 4, active: true },
+    { label: "Foreman", sortOrder: 1, active: true },
+    { label: "Journeyman Lineman", sortOrder: 2, active: true },
+    { label: "Apprentice", sortOrder: 3, active: true },
+    { label: "Groundman / Operator", sortOrder: 4, active: true },
   ]);
 
   logger.info("Seed complete.");
@@ -437,8 +437,8 @@ export async function syncLocals(): Promise<void> {
 // Seed per-year rate data for locals that predate the rate-year feature. For
 // any local with no rate years yet, create a single rate year (derived from the
 // local's effective-date year, else the current year) copying the legacy fringe
-// and OT fields, with one role wage per active classification computed as the
-// legacy base wage scaled by the classification's wage factor. Idempotent: a
+// and OT fields, with one role wage per active classification seeded from the
+// local's journeyman base wage as a starting approximation. Idempotent: a
 // local that already has any rate year is left untouched.
 export async function backfillLocalRateYears(): Promise<void> {
   const locals = await db.select().from(localsTable);
@@ -481,7 +481,10 @@ export async function backfillLocalRateYears(): Promise<void> {
         classifications.map((c) => ({
           rateYearId: rateYear.id,
           classificationId: c.id,
-          hourlyWage: local.hourlyWage * c.wageFactor,
+          // Use the local's journeyman base wage as a starting approximation
+          // for all classifications. Rates should be verified and updated to
+          // the correct per-classification negotiated values.
+          hourlyWage: local.hourlyWage,
         })),
       );
     }

@@ -801,7 +801,6 @@ export const UpdateBurdenConfigResponse = zod.object({
 export const ListClassificationsResponseItem = zod.object({
   "id": zod.number(),
   "label": zod.string(),
-  "wageFactor": zod.number(),
   "sortOrder": zod.number(),
   "active": zod.boolean()
 })
@@ -810,7 +809,6 @@ export const ListClassificationsResponse = zod.array(ListClassificationsResponse
 
 export const CreateClassificationBody = zod.object({
   "label": zod.string(),
-  "wageFactor": zod.number(),
   "sortOrder": zod.number().optional(),
   "active": zod.boolean().optional()
 })
@@ -822,7 +820,6 @@ export const UpdateClassificationParams = zod.object({
 
 export const UpdateClassificationBody = zod.object({
   "label": zod.string(),
-  "wageFactor": zod.number(),
   "sortOrder": zod.number().optional(),
   "active": zod.boolean().optional()
 })
@@ -830,7 +827,6 @@ export const UpdateClassificationBody = zod.object({
 export const UpdateClassificationResponse = zod.object({
   "id": zod.number(),
   "label": zod.string(),
-  "wageFactor": zod.number(),
   "sortOrder": zod.number(),
   "active": zod.boolean()
 })
@@ -869,6 +865,7 @@ export const ComputeLinemanRateResponse = zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
   "qty": zod.number(),
+  "wage": zod.number().optional(),
   "costPerHr": zod.number(),
   "sellPerHr": zod.number(),
   "weeklyHours": zod.number().optional(),
