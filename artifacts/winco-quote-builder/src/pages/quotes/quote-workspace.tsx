@@ -72,11 +72,14 @@ export default function QuoteWorkspace() {
   const updateQuote = useUpdateQuote();
   const generateLines = useGenerateQuoteLineItems();
   const produceDocs = useProduceQuoteDocuments();
+  const emailQuote = useEmailQuote();
 
   const [activeTab, setActiveTab] = useState("info");
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
   const [previewingDocId, setPreviewingDocId] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [sendTo, setSendTo] = useState("");
 
   if (isLoading) {
     return <div className="p-8 flex items-center justify-center min-h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
@@ -123,6 +126,30 @@ export default function QuoteWorkspace() {
       if (prev) URL.revokeObjectURL(prev);
       return null;
     });
+  };
+
+  const openSendDialog = () => {
+    setSendTo(quote.contactEmail || "");
+    setSendOpen(true);
+  };
+
+  const handleSendToCustomer = async () => {
+    const to = sendTo.trim();
+    if (!to) {
+      toast({ title: "Recipient email required", description: "Enter the customer's email address.", variant: "destructive" });
+      return;
+    }
+    try {
+      await emailQuote.mutateAsync({ id: quoteId, data: { to } });
+      toast({ title: "Quote sent", description: `Estimate emailed to ${to}.` });
+      setSendOpen(false);
+    } catch (e) {
+      toast({
+        title: "Failed to send quote",
+        description: e instanceof Error ? e.message : "Please try again.",
+        variant: "destructive",
+      });
+    }
   };
 
   const handlePreviewDoc = async (doc: { id: number; type: string; downloadUrl?: string }) => {
@@ -383,8 +410,12 @@ export default function QuoteWorkspace() {
 
       <Dialog open={previewUrl !== null} onOpenChange={(open) => { if (!open) closePreview(); }}>
         <DialogContent className="max-w-5xl w-[90vw] h-[90vh] flex flex-col p-0 gap-0">
-          <DialogHeader className="px-6 py-4 border-b">
+          <DialogHeader className="px-6 py-4 border-b flex-row items-center justify-between space-y-0">
             <DialogTitle>PDF Preview</DialogTitle>
+            <Button size="sm" className="mr-8" onClick={openSendDialog}>
+              <Mail className="h-4 w-4 mr-2" />
+              Send to customer
+            </Button>
           </DialogHeader>
           {previewUrl && (
             <iframe
@@ -393,6 +424,42 @@ export default function QuoteWorkspace() {
               className="w-full flex-1 border-0"
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={sendOpen} onOpenChange={setSendOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Send quote to customer</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Emails the produced quote documents for {quote.quoteNumber} as attachments.
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="send-to">Customer email</Label>
+              <Input
+                id="send-to"
+                type="email"
+                placeholder="customer@example.com"
+                value={sendTo}
+                onChange={(e) => setSendTo(e.target.value)}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setSendOpen(false)} disabled={emailQuote.isPending}>
+                Cancel
+              </Button>
+              <Button onClick={handleSendToCustomer} disabled={emailQuote.isPending}>
+                {emailQuote.isPending ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <Mail className="h-4 w-4 mr-2" />
+                )}
+                Send
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
