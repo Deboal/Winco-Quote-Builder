@@ -51,6 +51,7 @@ import { formatCurrency } from "@/lib/utils";
 import { QuoteUpdateStatus, QuoteLineItemSection } from "@workspace/api-client-react";
 import type { Quote, QuoteLineItem, QuoteAircraft, LineItemInputSection } from "@workspace/api-client-react";
 import { useState } from "react";
+import { QuotePreviewDocument } from "./quote-preview-document";
 
 export default function QuoteWorkspace() {
   const { id } = useParams<{ id: string }>();
@@ -290,46 +291,22 @@ export default function QuoteWorkspace() {
             <TabsContent value="preview" className="space-y-6">
               <div className="grid md:grid-cols-3 gap-6">
                 <div className="md:col-span-2 space-y-6">
-                  <Card>
+                  <Card className="overflow-hidden">
                     <CardHeader>
-                      <CardTitle>Estimate Preview</CardTitle>
-                      <CardDescription>Customer-facing financial summary.</CardDescription>
+                      <CardTitle>Quote Preview</CardTitle>
+                      <CardDescription>
+                        Customer-facing quote as it will read — line items, totals, and terms. No file is produced.
+                      </CardDescription>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-0 border-t">
                       {preview ? (
-                        <div className="space-y-6">
-                          {preview.years.map(y => (
-                            <div key={y.year} className="border rounded bg-white overflow-hidden shadow-sm">
-                              <div className="bg-primary/10 px-4 py-3 border-b flex justify-between font-bold text-gray-900">
-                                <span>{y.year} Total</span>
-                                <span>{formatCurrency(y.projectTotal)}</span>
-                              </div>
-                              <div className="p-4 space-y-4">
-                                {y.sections.map(s => (
-                                  <div key={s.section}>
-                                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">{s.label}</h4>
-                                    <div className="space-y-1">
-                                      {s.items.map(item => (
-                                        <div key={item.id} className="flex justify-between text-sm">
-                                          <span>{item.label}</span>
-                                          <span>{formatCurrency(item.extension)}</span>
-                                        </div>
-                                      ))}
-                                    </div>
-                                    <div className="flex justify-between text-sm font-medium mt-2 pt-2 border-t text-gray-700">
-                                      <span>Subtotal</span>
-                                      <span>{formatCurrency(s.subtotal)}</span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          ))}
-                          <div className="bg-gray-900 text-white p-4 rounded-lg flex justify-between items-center shadow-md">
-                            <span className="text-lg font-bold">Grand Total</span>
-                            <span className="text-2xl font-bold text-primary">{formatCurrency(preview.grandTotal)}</span>
-                          </div>
-                        </div>
+                        <QuotePreviewDocument
+                          quote={quote}
+                          aircraft={aircraft}
+                          preview={preview}
+                          estimateDetails={quoteDetail.estimateDetails}
+                          termsThreshold={quoteDetail.termsThreshold}
+                        />
                       ) : (
                         <div className="text-center py-8 text-muted-foreground">Preview not available. Generate lines first.</div>
                       )}

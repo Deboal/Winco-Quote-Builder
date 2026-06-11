@@ -1,0 +1,226 @@
+import type { Quote, QuoteAircraft, QuotePreview } from "@workspace/api-client-react";
+import { formatCurrency } from "@/lib/utils";
+
+const DEFAULT_DETAILS = [
+  "Estimate is based on the scope, aircraft, and schedule described above.",
+  "Rates assume six 10-hour days per week unless otherwise noted.",
+  "Mobilization and demobilization are billed once per project unless re-mobilization is required.",
+];
+
+function buildTerms(threshold: number): string[] {
+  return [
+    "FAA permits are not guaranteed and are subject to state and federal approval.",
+    "Aircraft performance subject to change based on temperature and elevation.",
+    "Winco reserves the right to bill ground run time of aircraft at the discretion of the PIC or when requested by crew foreman.",
+    "Support vehicles subject to daily mileage versus mileage based on project needs.",
+    "Your project may be subject to 6.25% or 7.5% federal excise taxes based on load types. Contact the office for more information.",
+    "Winco will not be liable for delays/constraints to owner/contractor as a result of scheduled/unscheduled aircraft maintenance.",
+    "Aircraft may require a 2-hour daily minimum on project. Winco is negotiable on weekly or monthly minimums as well.",
+    "Estimate does not confirm aircraft availability for the date(s) listed. Contact the office to discuss availability.",
+    `Winco reserves the right to direct bill customers overnight/per diem charges in excess of ${formatCurrency(threshold)} per person, per night. Such charges will be notated with the overnight location/hotel which exceed our usually billed expense.`,
+    "Quotes are aligned with Quanta target margins.",
+    "Winco reserves the right to take an aircraft maintenance day on jobs requiring 7 day/week availability in order to be in compliance with FAA regulations and company duty time limitations per IS-BAO.",
+    "Any days impacted by weather conditions shall be deemed inclusive of, and shall count toward, all applicable weekly minimum requirements.",
+    "In the event the aircraft and crew preposition early to avoid weather or other delays, additional costs may be incurred but will be communicated at the time of incursion; if significant, a small contingency may be added to the estimate total.",
+    "Estimate valid for 30 days from issuance; rates issued are confidential to the receiver.",
+  ];
+}
+
+const DEFAULT_THRESHOLD = 350;
+
+function dateRangeText(quote: Quote): string {
+  if (quote.startDate && quote.endDate) {
+    return `${quote.startDate} – ${quote.endDate}`;
+  }
+  return quote.dateRange ?? "";
+}
+
+function aircraftSummary(aircraft: QuoteAircraft[]): string {
+  if (!aircraft.length) return "";
+  return aircraft
+    .map(
+      (a) =>
+        `${a.aircraftName} (${a.weeksOnProject} wks, ${a.avgHoursPerWeek} hr/wk)`,
+    )
+    .join("; ");
+}
+
+function MetaRow({ label, value }: { label: string; value: string }) {
+  if (!value) return null;
+  return (
+    <tr>
+      <td className="border border-gray-300 bg-gray-100 px-3 py-1.5 font-semibold whitespace-nowrap align-top">
+        {label}
+      </td>
+      <td className="border border-gray-300 px-3 py-1.5 align-top">{value}</td>
+    </tr>
+  );
+}
+
+const SECTION_FOOTER_LABELS: Record<string, string> = {
+  weekly: "Estimated Weekly Total Assumes 6-10's",
+  mobdemob: "Estimated Total",
+  lineman: "Lineman Crew Total",
+};
+
+export function QuotePreviewDocument({
+  quote,
+  aircraft,
+  preview,
+  estimateDetails,
+  termsThreshold,
+}: {
+  quote: Quote;
+  aircraft: QuoteAircraft[];
+  preview: QuotePreview;
+  estimateDetails?: string[];
+  termsThreshold?: number | null;
+}) {
+  const details = estimateDetails && estimateDetails.length ? estimateDetails : DEFAULT_DETAILS;
+  const threshold = termsThreshold ?? DEFAULT_THRESHOLD;
+  const terms = buildTerms(threshold);
+  const aircraftText = aircraftSummary(aircraft) || quote.aircraftRequested || "";
+
+  return (
+    <div className="bg-white text-[#212934] text-sm">
+      {/* Brand band */}
+      <div className="bg-[#212934] text-white px-6 py-4 flex items-center justify-between">
+        <div className="font-extrabold text-lg tracking-wide">WINCO POWERLINE SERVICES</div>
+        <div className="text-right text-[10px] leading-relaxed text-gray-200">
+          22300 YELLOW GATE LANE NE<br />
+          AURORA, OR 97002<br />
+          503.678.6060 · WWW.WINCOSERVICES.COM
+        </div>
+      </div>
+      <div className="bg-[#FCB033] text-[#212934] font-bold tracking-widest text-[10px] uppercase px-6 py-1.5">
+        A Quanta Services Company — Industry Leading Precision
+      </div>
+
+      <div className="p-6 space-y-6">
+        <h2 className="text-2xl font-extrabold">{quote.startYear} PROJECT ESTIMATE</h2>
+
+        {/* Prepared for / contact */}
+        <div className="flex flex-col md:flex-row justify-between gap-4">
+          <table className="border-collapse text-xs">
+            <tbody>
+              <MetaRow label="Prepared For" value={quote.customer} />
+              <MetaRow label="Contact Email" value={quote.contactEmail ?? ""} />
+              <MetaRow label="Contact Phone" value={quote.contactPhone ?? ""} />
+              <MetaRow label="Issued By" value={quote.issuedBy ?? ""} />
+              <MetaRow label="Winco Contact Email" value={quote.wincoContactEmail ?? ""} />
+              <MetaRow label="Winco Contact Phone" value={quote.wincoContactPhone ?? ""} />
+              <MetaRow label="Date Issued" value={quote.dateIssued ?? ""} />
+            </tbody>
+          </table>
+          <div className="border-2 border-[#FCB033] p-3 text-center min-w-[200px] self-start">
+            <div className="text-[10px] font-bold uppercase text-gray-500 mb-1.5">Prepared For</div>
+            <div className="font-bold text-base">{quote.customer}</div>
+          </div>
+        </div>
+
+        {/* Project */}
+        <div>
+          <h3 className="font-bold text-base mb-1.5">Project</h3>
+          <table className="border-collapse w-full text-xs">
+            <tbody>
+              <MetaRow label="Project" value={quote.project} />
+              <MetaRow label="Owner" value={quote.owner ?? ""} />
+              <MetaRow label="Aircraft" value={aircraftText} />
+              <MetaRow label="Date Range" value={dateRangeText(quote)} />
+              <MetaRow label="Work Procedure" value={quote.workProcedure ?? ""} />
+            </tbody>
+          </table>
+        </div>
+
+        {/* Estimate details */}
+        <div>
+          <h3 className="font-bold text-base mb-1.5">Estimate Details</h3>
+          <ul className="list-disc ml-5 space-y-1">
+            {details.map((d, i) => (
+              <li key={i}>{d}</li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Year blocks */}
+        {preview.years.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground border border-dashed rounded">
+            No line items yet. Generate lines to see the estimate.
+          </div>
+        ) : (
+          preview.years.map((yr) => (
+            <div key={yr.year} className="space-y-2">
+              <div className="bg-[#FCB033] text-[#212934] font-extrabold px-3 py-2 text-base tracking-wide">
+                {yr.year} PROJECT ESTIMATE
+              </div>
+              {yr.sections.map((sec) => (
+                <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs">
+                  <thead>
+                    <tr>
+                      <th colSpan={4} className="bg-[#212934] text-white text-left px-3 py-1.5 border border-gray-300 text-[11px]">
+                        {sec.label}
+                      </th>
+                    </tr>
+                    <tr className="bg-gray-500 text-white text-[10px]">
+                      <th className="px-3 py-1.5 border border-gray-300 text-left">Item</th>
+                      <th className="px-3 py-1.5 border border-gray-300 text-right">Estimated Time / Distance</th>
+                      <th className="px-3 py-1.5 border border-gray-300 text-right">Rate</th>
+                      <th className="px-3 py-1.5 border border-gray-300 text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sec.items.map((it) => (
+                      <tr key={it.id}>
+                        <td className="px-3 py-1.5 border border-gray-300">{it.label}</td>
+                        <td className="px-3 py-1.5 border border-gray-300 text-right">
+                          {(it.timeDistance ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ×{" "}
+                          {it.units.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(it.rate)}</td>
+                        <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(it.extension)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-gray-100 font-bold">
+                      <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
+                        {SECTION_FOOTER_LABELS[sec.section] ?? "Subtotal"}
+                      </td>
+                      <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(sec.subtotal)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              ))}
+              <table className="w-full border-collapse text-xs">
+                <tfoot>
+                  <tr className="bg-[#212934] text-white font-extrabold">
+                    <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
+                      Estimated Project Total ({yr.year})
+                    </td>
+                    <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(yr.projectTotal)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ))
+        )}
+
+        {/* Grand total */}
+        <div className="bg-[#212934] text-white p-4 rounded-lg flex justify-between items-center">
+          <span className="text-lg font-bold">Grand Total</span>
+          <span className="text-2xl font-bold text-[#FCB033]">{formatCurrency(preview.grandTotal)}</span>
+        </div>
+
+        {/* Terms */}
+        <div>
+          <h3 className="text-xl font-extrabold mb-2">Terms &amp; Conditions</h3>
+          <ul className="list-disc ml-5 space-y-1.5 text-[11px]">
+            {terms.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
