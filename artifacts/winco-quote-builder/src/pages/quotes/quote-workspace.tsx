@@ -64,6 +64,7 @@ export default function QuoteWorkspace() {
   const produceDocs = useProduceQuoteDocuments();
 
   const [activeTab, setActiveTab] = useState("info");
+  const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
 
   if (isLoading) {
     return <div className="p-8 flex items-center justify-center min-h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
@@ -104,8 +105,6 @@ export default function QuoteWorkspace() {
       toast({ title: "Failed to produce documents", variant: "destructive" });
     }
   };
-
-  const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
 
   const handleDownloadDoc = async (doc: { id: number; type: string; filePath?: string; downloadUrl?: string }) => {
     const url = doc.downloadUrl ?? `/api/documents/${doc.id}/download`;
