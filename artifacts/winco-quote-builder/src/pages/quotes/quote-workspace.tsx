@@ -16,7 +16,8 @@ import {
   useListAircraft,
   useListLocals, 
   useListClassifications,
-  getGetQuoteQueryKey
+  getGetQuoteQueryKey,
+  customFetch
 } from "@workspace/api-client-react";
 import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -101,6 +102,31 @@ export default function QuoteWorkspace() {
       toast({ title: "Documents produced successfully" });
     } catch (e) {
       toast({ title: "Failed to produce documents", variant: "destructive" });
+    }
+  };
+
+  const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
+
+  const handleDownloadDoc = async (doc: { id: number; type: string; filePath?: string; downloadUrl?: string }) => {
+    const url = doc.downloadUrl ?? `/api/documents/${doc.id}/download`;
+    setDownloadingDocId(doc.id);
+    let objectUrl: string | null = null;
+    try {
+      const blob = await customFetch<Blob>(url, { responseType: "blob" });
+      const basename = doc.filePath ? doc.filePath.split(/[\\/]/).pop() : undefined;
+      const filename = basename || `quote-${quoteId}-document-${doc.id}.${doc.type === "pdf" ? "pdf" : "xlsx"}`;
+      objectUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objectUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) {
+      toast({ title: "Failed to download document", description: "Please try again.", variant: "destructive" });
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      setDownloadingDocId(null);
     }
   };
 
@@ -292,10 +318,17 @@ export default function QuoteWorkspace() {
                                 <FileText className={`h-4 w-4 ${doc.type === 'pdf' ? 'text-red-500' : 'text-green-600'}`} />
                                 <span className="text-sm font-medium uppercase">{doc.type}</span>
                               </div>
-                              <Button variant="ghost" size="sm" asChild>
-                                <a href={doc.downloadUrl} target="_blank" rel="noreferrer">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDownloadDoc(doc)}
+                                disabled={downloadingDocId === doc.id}
+                              >
+                                {downloadingDocId === doc.id ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
                                   <Download className="h-4 w-4" />
-                                </a>
+                                )}
                               </Button>
                             </li>
                           ))}
