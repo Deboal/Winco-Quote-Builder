@@ -33,6 +33,8 @@ export interface QuoteUpdate {
   weeksOnProject?: number;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
+  /** @nullable */
+  customerLogoPath?: string | null;
   estimateDetails?: string[];
   /** @nullable */
   termsThreshold?: number | null;

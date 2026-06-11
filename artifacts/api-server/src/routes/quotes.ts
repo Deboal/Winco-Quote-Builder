@@ -190,6 +190,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "weeksOnProject",
     "status",
     "rateVersionNote",
+    "customerLogoPath",
     "estimateDetails",
     "termsThreshold",
     "termsOverride",

@@ -10,6 +10,7 @@ import quotesRouter from "./quotes";
 import dashboardRouter from "./dashboard";
 import adminRouter from "./admin";
 import documentsRouter from "./documents";
+import storageRouter from "./storage";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(quotesRouter);
 router.use(dashboardRouter);
 router.use(adminRouter);
 router.use(documentsRouter);
+router.use(storageRouter);
 
 export default router;

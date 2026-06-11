@@ -6,6 +6,9 @@ import puppeteer from "puppeteer";
 import type { QuoteRow } from "@workspace/db";
 import { DOCS_DIR } from "./storage";
 import { round2 } from "./money";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+
+const objectStorageService = new ObjectStorageService();
 
 const CHARCOAL = "FF212934";
 const GOLD = "FFFCB033";
@@ -102,8 +105,42 @@ function logoDataUri(): string {
   return "";
 }
 
-function customerLogoDataUri(logoPath: string | null | undefined): string {
+async function customerLogoDataUri(
+  logoPath: string | null | undefined,
+): Promise<string> {
   if (!logoPath) return "";
+  // External URL — fetch the bytes and inline them (puppeteer's setContent has
+  // no base URL, so remote/relative refs are unreliable; a data URI always works).
+  if (/^https?:\/\//i.test(logoPath)) {
+    try {
+      const resp = await fetch(logoPath);
+      if (resp.ok) {
+        const ct = resp.headers.get("content-type") || "image/png";
+        const buf = Buffer.from(await resp.arrayBuffer());
+        return `data:${ct};base64,${buf.toString("base64")}`;
+      }
+    } catch {
+      /* ignore */
+    }
+    return "";
+  }
+  // Object storage entity (e.g. "/objects/uploads/<uuid>").
+  if (logoPath.startsWith("/objects/")) {
+    try {
+      const file = await objectStorageService.getObjectEntityFile(logoPath);
+      const [meta] = await file.getMetadata();
+      const ct =
+        (meta.contentType as string | undefined) || "application/octet-stream";
+      const [buf] = await file.download();
+      return `data:${ct};base64,${buf.toString("base64")}`;
+    } catch (e) {
+      if (!(e instanceof ObjectNotFoundError)) {
+        /* ignore */
+      }
+    }
+    return "";
+  }
+  // Legacy local filesystem path.
   try {
     if (existsSync(logoPath)) {
       const ext = path.extname(logoPath).slice(1) || "png";
@@ -157,9 +194,9 @@ function buildHtml(
   threshold: number,
   aircraft: DocAircraft[],
   termsOverride: string[] = [],
+  custLogo: string = "",
 ): string {
   const winLogo = logoDataUri();
-  const custLogo = customerLogoDataUri(quote.customerLogoPath);
 
   const yearBlocks = preview.years
     .map((yr) => {
@@ -311,7 +348,8 @@ export async function generatePdf(
   aircraft: DocAircraft[] = [],
   termsOverride: string[] = [],
 ): Promise<string> {
-  const html = buildHtml(quote, preview, details, threshold, aircraft, termsOverride);
+  const custLogo = await customerLogoDataUri(quote.customerLogoPath);
+  const html = buildHtml(quote, preview, details, threshold, aircraft, termsOverride, custLogo);
   const browser = await puppeteer.launch({
     headless: true,
     executablePath: resolveChromium(),
@@ -365,6 +403,25 @@ export async function generateExcel(
   titleCell.value = `${quote.startYear} PROJECT ESTIMATE`;
   titleCell.font = { bold: true, size: 16, color: { argb: CHARCOAL } };
   ws.mergeCells(`A${r}:D${r}`);
+
+  // Customer logo (top-right header). Falls back to nothing when unset.
+  const custLogo = await customerLogoDataUri(quote.customerLogoPath);
+  if (custLogo) {
+    const m = custLogo.match(/^data:image\/([a-zA-Z0-9.+-]+);base64,/);
+    const ext = (m?.[1] || "png").toLowerCase();
+    const imgExt = ext === "jpg" ? "jpeg" : ext;
+    if (imgExt === "png" || imgExt === "jpeg" || imgExt === "gif") {
+      try {
+        const imageId = wb.addImage({ base64: custLogo, extension: imgExt });
+        ws.addImage(imageId, {
+          tl: { col: 2.2, row: 0 },
+          ext: { width: 180, height: 56 },
+        });
+      } catch {
+        /* ignore unsupported image */
+      }
+    }
+  }
   r += 2;
 
   const meta: [string, string][] = [

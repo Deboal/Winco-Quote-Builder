@@ -18,10 +18,11 @@ import {
   useAddQuoteAircraft,
   useUpdateQuoteAircraft,
   useDeleteQuoteAircraft,
+  useRequestUploadUrl,
   getGetQuoteQueryKey,
   customFetch
 } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye } from "lucide-react";
+import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -71,6 +72,7 @@ export default function QuoteWorkspace() {
   });
 
   const updateQuote = useUpdateQuote();
+  const requestUploadUrl = useRequestUploadUrl();
   const generateLines = useGenerateQuoteLineItems();
   const produceDocs = useProduceQuoteDocuments();
   const emailQuote = useEmailQuote();
@@ -91,7 +93,9 @@ export default function QuoteWorkspace() {
     wincoContactEmail: string;
     wincoContactPhone: string;
     dateIssued: string;
+    customerLogoPath: string;
   } | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
   const [previewingDocId, setPreviewingDocId] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -123,6 +127,7 @@ export default function QuoteWorkspace() {
     wincoContactEmail: quote.wincoContactEmail || "",
     wincoContactPhone: quote.wincoContactPhone || "",
     dateIssued: quote.dateIssued || "",
+    customerLogoPath: quote.customerLogoPath || "",
   };
 
   const handleSaveInfo = async () => {
@@ -144,6 +149,7 @@ export default function QuoteWorkspace() {
           wincoContactEmail: info.wincoContactEmail,
           wincoContactPhone: info.wincoContactPhone,
           dateIssued: info.dateIssued,
+          customerLogoPath: info.customerLogoPath ? info.customerLogoPath : null,
         },
       });
       queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
@@ -152,6 +158,42 @@ export default function QuoteWorkspace() {
     } catch (e) {
       toast({ title: "Failed to save info", variant: "destructive" });
     }
+  };
+
+  const handleLogoFile = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Please choose an image file", variant: "destructive" });
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const { uploadURL, objectPath } = await requestUploadUrl.mutateAsync({
+        data: {
+          name: file.name,
+          size: file.size,
+          contentType: file.type || "application/octet-stream",
+        },
+      });
+      const put = await fetch(uploadURL, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+      });
+      if (!put.ok) throw new Error("upload failed");
+      setInfoForm({ ...info, customerLogoPath: objectPath });
+      toast({ title: "Logo uploaded — click Save Info to apply" });
+    } catch (e) {
+      toast({ title: "Logo upload failed", variant: "destructive" });
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const logoSrc = (p: string): string => {
+    if (!p) return "";
+    if (/^https?:\/\//i.test(p)) return p;
+    if (p.startsWith("/objects/")) return `/api/storage${p}`;
+    return p;
   };
 
   const handleStatusChange = async (newStatus: QuoteUpdateStatus) => {
@@ -372,6 +414,69 @@ export default function QuoteWorkspace() {
                     <div className="space-y-2">
                       <Label>Contact Phone</Label>
                       <Input value={info.contactPhone} onChange={(e) => setInfoForm({ ...info, contactPhone: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="space-y-2 pt-2">
+                    <Label>Customer Logo</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Upload an image or paste an image URL. It appears in the header of the produced PDF and Excel. Leave blank to use the customer name instead.
+                    </p>
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-24 w-44 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/30">
+                        {info.customerLogoPath ? (
+                          <img
+                            src={logoSrc(info.customerLogoPath)}
+                            alt="Customer logo"
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        ) : (
+                          <ImageIcon className="h-8 w-8 text-muted-foreground" />
+                        )}
+                      </div>
+                      <div className="flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            id="logo-upload"
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (f) handleLogoFile(f);
+                              e.target.value = "";
+                            }}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={uploadingLogo}
+                            onClick={() => document.getElementById("logo-upload")?.click()}
+                          >
+                            {uploadingLogo ? (
+                              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            ) : (
+                              <Upload className="mr-2 h-4 w-4" />
+                            )}
+                            Upload Image
+                          </Button>
+                          {info.customerLogoPath && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setInfoForm({ ...info, customerLogoPath: "" })}
+                            >
+                              <X className="mr-2 h-4 w-4" /> Remove
+                            </Button>
+                          )}
+                        </div>
+                        <Input
+                          value={info.customerLogoPath}
+                          onChange={(e) => setInfoForm({ ...info, customerLogoPath: e.target.value })}
+                          placeholder="https://example.com/logo.png"
+                        />
+                      </div>
                     </div>
                   </div>
                 </CardContent>
