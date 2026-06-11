@@ -31,17 +31,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navigation = [
-    { name: "Dashboard", href: "/", icon: LayoutDashboard },
-    { name: "Quotes", href: "/quotes", icon: FileText },
-    { name: "Rates & Pricing", href: "/rates", icon: Calculator, roles: ["Administrator", "Estimator"] },
-    { name: "Union Locals", href: "/locals", icon: MapPin, roles: ["Administrator", "Estimator"] },
-    { name: "Lineman Rates", href: "/lineman", icon: HardHat, roles: ["Administrator", "Estimator"] },
-    { name: "Admin Console", href: "/admin", icon: ShieldAlert, roles: ["Administrator"] },
-    { name: "Help", href: "/help", icon: HelpCircle },
+  const navGroups = [
+    {
+      label: "Workspace",
+      items: [
+        { name: "Dashboard", href: "/", icon: LayoutDashboard },
+        { name: "Quotes", href: "/quotes", icon: FileText },
+      ],
+    },
+    {
+      label: "Administration",
+      items: [
+        { name: "Rates & Pricing", href: "/rates", icon: Calculator, roles: ["Administrator", "Estimator"] },
+        { name: "Union Locals", href: "/locals", icon: MapPin, roles: ["Administrator", "Estimator"] },
+        { name: "Lineman Rates", href: "/lineman", icon: HardHat, roles: ["Administrator", "Estimator"] },
+        { name: "Admin Console", href: "/admin", icon: ShieldAlert, roles: ["Administrator"] },
+        { name: "Help", href: "/help", icon: HelpCircle },
+      ],
+    },
   ];
 
-  const filteredNav = navigation.filter(item => !item.roles || (user && item.roles.includes(user.role)));
+  const visibleGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(item => !item.roles || (user && item.roles.includes(user.role))),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
@@ -50,25 +65,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="h-16 flex items-center px-6 border-b border-sidebar-border bg-sidebar shrink-0">
           <img src={wincoLogoUrl} alt="Winco Powerline Services" className="h-8 object-contain" />
         </div>
-        <div className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
-          {filteredNav.map((item) => {
-            const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
-            return (
-              <Link key={item.name} href={item.href}>
-                <div
-                  className={cn(
-                    "flex items-center px-3 py-2 text-sm font-medium rounded-md cursor-pointer transition-colors group",
-                    isActive
-                      ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-                      : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                  )}
-                >
-                  <item.icon className={cn("mr-3 h-5 w-5 shrink-0", isActive ? "text-sidebar-primary-foreground" : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground")} />
-                  {item.name}
-                </div>
-              </Link>
-            );
-          })}
+        <div className="flex-1 overflow-y-auto py-4 px-3 space-y-6">
+          {visibleGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <p className="px-3 mb-1 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">
+                {group.label}
+              </p>
+              {group.items.map((item) => {
+                const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
+                return (
+                  <Link key={item.name} href={item.href}>
+                    <div
+                      className={cn(
+                        "flex items-center px-3 py-2 text-sm font-medium rounded-md cursor-pointer transition-colors group",
+                        isActive
+                          ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+                          : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                      )}
+                    >
+                      <item.icon className={cn("mr-3 h-5 w-5 shrink-0", isActive ? "text-sidebar-primary-foreground" : "text-sidebar-foreground/60 group-hover:text-sidebar-accent-foreground")} />
+                      {item.name}
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
         </div>
         <div className="p-4 border-t border-sidebar-border bg-sidebar-accent/10">
           <DropdownMenu>
@@ -119,25 +141,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <div className="h-16 flex items-center px-4 border-b border-sidebar-border shrink-0">
                 <img src={wincoLogoUrl} alt="Winco Powerline Services" className="h-6 object-contain" />
               </div>
-              <div className="flex-1 overflow-y-auto py-4 px-2 space-y-1">
-                {filteredNav.map((item) => {
-                  const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
-                  return (
-                    <Link key={item.name} href={item.href} onClick={() => setMobileMenuOpen(false)}>
-                      <div
-                        className={cn(
-                          "flex items-center px-3 py-2 text-base font-medium rounded-md cursor-pointer",
-                          isActive
-                            ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                            : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                        )}
-                      >
-                        <item.icon className="mr-4 h-5 w-5 shrink-0" />
-                        {item.name}
-                      </div>
-                    </Link>
-                  );
-                })}
+              <div className="flex-1 overflow-y-auto py-4 px-2 space-y-6">
+                {visibleGroups.map((group) => (
+                  <div key={group.label} className="space-y-1">
+                    <p className="px-3 mb-1 text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/40">
+                      {group.label}
+                    </p>
+                    {group.items.map((item) => {
+                      const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
+                      return (
+                        <Link key={item.name} href={item.href} onClick={() => setMobileMenuOpen(false)}>
+                          <div
+                            className={cn(
+                              "flex items-center px-3 py-2 text-base font-medium rounded-md cursor-pointer",
+                              isActive
+                                ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                            )}
+                          >
+                            <item.icon className="mr-4 h-5 w-5 shrink-0" />
+                            {item.name}
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
               <div className="p-4 border-t border-sidebar-border">
                 <Button variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" onClick={() => { logout(); setMobileMenuOpen(false); }}>

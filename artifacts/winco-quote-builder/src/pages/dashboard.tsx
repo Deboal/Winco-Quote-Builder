@@ -1,10 +1,12 @@
-import { useGetDashboardSummary, useGetCurrentUser } from "@workspace/api-client-react";
+import { useGetDashboardSummary, useGetCurrentUser, useListQuotes } from "@workspace/api-client-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, Clock, CheckCircle, Send, DollarSign, Loader2, Plus, ArrowRight } from "lucide-react";
+import { FileText, Clock, CheckCircle, Send, DollarSign, Loader2, Plus, ArrowRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Link } from "wouter";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import { useState } from "react";
 import { formatCurrency } from "@/lib/utils";
 
 export default function Dashboard() {
@@ -12,6 +14,19 @@ export default function Dashboard() {
   const { data: summary, isLoading } = useGetDashboardSummary({
     query: { queryKey: ["/api/dashboard"] }
   });
+  const { data: allQuotes = [] } = useListQuotes({ query: { queryKey: ["/api/quotes"] } });
+  const [search, setSearch] = useState("");
+
+  const term = search.trim().toLowerCase();
+  const isSearching = term.length > 0;
+  const searchResults = isSearching
+    ? allQuotes.filter((q) =>
+        q.quoteNumber.toLowerCase().includes(term) ||
+        q.customer.toLowerCase().includes(term) ||
+        q.project.toLowerCase().includes(term)
+      )
+    : [];
+  const displayedQuotes = isSearching ? searchResults : (summary?.recentQuotes ?? []);
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -91,22 +106,35 @@ export default function Dashboard() {
 
       <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-7">
         <Card className="col-span-1 lg:col-span-7 shadow-sm border-gray-200">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Recent Quotes</CardTitle>
-              <CardDescription>
-                The 5 most recently updated quotes.
-              </CardDescription>
+          <CardHeader className="space-y-4">
+            <div className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle>{isSearching ? "Search Results" : "Recent Quotes"}</CardTitle>
+                <CardDescription>
+                  {isSearching
+                    ? `${displayedQuotes.length} quote${displayedQuotes.length === 1 ? "" : "s"} matching "${search.trim()}".`
+                    : "The 5 most recently updated quotes."}
+                </CardDescription>
+              </div>
+              <Link href="/quotes">
+                <Button variant="outline" size="sm">
+                  View All
+                  <ArrowRight className="ml-2 h-4 w-4" />
+                </Button>
+              </Link>
             </div>
-            <Link href="/quotes">
-              <Button variant="outline" size="sm">
-                View All
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search all quotes by customer, project, or quote #..."
+                className="pl-9 bg-gray-50"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
           </CardHeader>
           <CardContent>
-            {summary?.recentQuotes && summary.recentQuotes.length > 0 ? (
+            {displayedQuotes.length > 0 ? (
               <div className="rounded-md border">
                 <div className="w-full overflow-auto">
                   <table className="w-full caption-bottom text-sm">
@@ -121,7 +149,7 @@ export default function Dashboard() {
                       </tr>
                     </thead>
                     <tbody className="[&_tr:last-child]:border-0">
-                      {summary.recentQuotes.map((quote) => (
+                      {displayedQuotes.map((quote) => (
                         <tr key={quote.id} className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted group">
                           <td className="p-4 align-middle font-medium">{quote.quoteNumber}</td>
                           <td className="p-4 align-middle">{quote.customer}</td>
@@ -146,6 +174,14 @@ export default function Dashboard() {
                     </tbody>
                   </table>
                 </div>
+              </div>
+            ) : isSearching ? (
+              <div className="flex flex-col items-center justify-center py-12 text-center border rounded-md bg-gray-50 border-dashed">
+                <Search className="h-10 w-10 text-muted-foreground mb-4 opacity-20" />
+                <h3 className="text-lg font-medium text-gray-900">No matching quotes</h3>
+                <p className="text-sm text-muted-foreground max-w-sm mt-1">
+                  No quotes match "{search.trim()}". Try a different customer, project, or quote number.
+                </p>
               </div>
             ) : (
               <div className="flex flex-col items-center justify-center py-12 text-center border rounded-md bg-gray-50 border-dashed">
