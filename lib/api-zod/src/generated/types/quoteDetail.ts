@@ -21,4 +21,6 @@ export interface QuoteDetail {
   lineItems: QuoteLineItem[];
   lineman: QuoteLinemanDetail[];
   documents: QuoteDocument[];
+  /** Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint. */
+  warnings?: string[];
 }

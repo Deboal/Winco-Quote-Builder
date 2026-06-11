@@ -14,6 +14,7 @@ import {
   useListRateSchedules, 
   useListMarginTiers, 
   useListAircraft,
+  useListLargeProjectCostBasis,
   useListClassifications,
   useAddQuoteAircraft,
   useUpdateQuoteAircraft,
@@ -22,8 +23,9 @@ import {
   getGetQuoteQueryKey,
   customFetch
 } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon } from "lucide-react";
+import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -78,6 +80,7 @@ export default function QuoteWorkspace() {
   const emailQuote = useEmailQuote();
 
   const [activeTab, setActiveTab] = useState("info");
+  const [generateWarnings, setGenerateWarnings] = useState<string[]>([]);
   const [infoForm, setInfoForm] = useState<{
     customer: string;
     project: string;
@@ -208,9 +211,19 @@ export default function QuoteWorkspace() {
 
   const handleGenerateLines = async () => {
     try {
-      await generateLines.mutateAsync({ id: quoteId });
+      const result = await generateLines.mutateAsync({ id: quoteId });
       queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
-      toast({ title: "Line items generated successfully" });
+      const warnings = result?.warnings ?? [];
+      setGenerateWarnings(warnings);
+      if (warnings.length) {
+        toast({
+          title: "Some aircraft could not be priced",
+          description: warnings.join(" "),
+          variant: "destructive",
+        });
+      } else {
+        toast({ title: "Line items generated successfully" });
+      }
     } catch (e) {
       toast({ title: "Failed to generate lines", variant: "destructive" });
     }
@@ -536,6 +549,7 @@ export default function QuoteWorkspace() {
                 lineItems={lineItems}
                 onGenerate={handleGenerateLines}
                 generating={generateLines.isPending}
+                warnings={generateWarnings}
                 onChanged={() => {
                   queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
                   queryClient.invalidateQueries({ queryKey: ["preview", quoteId] });
@@ -1150,6 +1164,7 @@ function LineItemsTab({
   lineItems,
   onGenerate,
   generating,
+  warnings,
   onChanged,
 }: {
   quote: Quote;
@@ -1157,6 +1172,7 @@ function LineItemsTab({
   lineItems: QuoteLineItem[];
   onGenerate: () => void;
   generating: boolean;
+  warnings: string[];
   onChanged: () => void;
 }) {
   const baselineWeeks =
@@ -1184,6 +1200,31 @@ function LineItemsTab({
         </Button>
       </CardHeader>
       <CardContent>
+        {warnings.length > 0 && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Some items could not be generated</AlertTitle>
+            <AlertDescription>
+              <ul className="list-disc pl-5 space-y-1">
+                {warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        )}
+        {warnings.length === 0 && lineItems.length === 0 && (
+          <Alert className="mb-6">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>No line items yet</AlertTitle>
+            <AlertDescription>
+              Use "Auto-Generate Lines" to build line items from this quote's pricing
+              setup and aircraft, or add them manually below.
+              {quote.pricingPath === "large_project" &&
+                " Large Project quotes only price aircraft that are linked to the rate catalog and have a cost basis."}
+            </AlertDescription>
+          </Alert>
+        )}
         <div className="space-y-6">
           {Array.from({ length: quote.numYears }).map((_, i) => {
             const year = quote.startYear + i;
@@ -1666,7 +1707,12 @@ function PricingConfigTab({
         </CardContent>
       </Card>
 
-      <AircraftManager quoteId={quoteId} quoteAircraft={aircraft} onChanged={onSaved} />
+      <AircraftManager
+        quoteId={quoteId}
+        quoteAircraft={aircraft}
+        pricingPath={quote.pricingPath}
+        onChanged={onSaved}
+      />
     </div>
   );
 }
@@ -1674,16 +1720,31 @@ function PricingConfigTab({
 function AircraftManager({
   quoteId,
   quoteAircraft,
+  pricingPath,
   onChanged,
 }: {
   quoteId: number;
   quoteAircraft: QuoteAircraft[];
+  pricingPath: string;
   onChanged: () => void;
 }) {
   const { data: catalog = [] } = useListAircraft({
     query: { queryKey: ["/api/aircraft"] },
   });
+  const { data: costBasis = [] } = useListLargeProjectCostBasis({
+    query: { queryKey: ["/api/large-project/cost-basis"] },
+  });
   const addAircraft = useAddQuoteAircraft();
+
+  const isLargeProject = pricingPath === "large_project";
+  const costBasisAircraftIds = new Set(costBasis.map((b) => b.aircraftId));
+  const aircraftPriceIssue = (row: QuoteAircraft): string | null => {
+    if (!isLargeProject) return null;
+    if (row.aircraftId == null) return "Not linked to the rate catalog — won't price.";
+    if (!costBasisAircraftIds.has(row.aircraftId))
+      return "No Large Project cost basis — won't price.";
+    return null;
+  };
 
   const [adding, setAdding] = useState(false);
   const [selectedName, setSelectedName] = useState<string>("");
@@ -1743,7 +1804,12 @@ function AircraftManager({
             </thead>
             <tbody className="divide-y">
               {quoteAircraft.map((a) => (
-                <AircraftRow key={a.id} row={a} onChanged={onChanged} />
+                <AircraftRow
+                  key={a.id}
+                  row={a}
+                  priceIssue={aircraftPriceIssue(a)}
+                  onChanged={onChanged}
+                />
               ))}
               {quoteAircraft.length === 0 && !adding && (
                 <tr>
@@ -1813,9 +1879,11 @@ function AircraftManager({
 
 function AircraftRow({
   row,
+  priceIssue,
   onChanged,
 }: {
   row: QuoteAircraft;
+  priceIssue: string | null;
   onChanged: () => void;
 }) {
   const updateAircraft = useUpdateQuoteAircraft();
@@ -1853,8 +1921,18 @@ function AircraftRow({
   };
 
   return (
-    <tr>
-      <td className="px-2 py-2">{row.aircraftName}</td>
+    <tr className={priceIssue ? "bg-destructive/5" : undefined}>
+      <td className="px-2 py-2">
+        <div className="flex flex-col gap-0.5">
+          <span>{row.aircraftName}</span>
+          {priceIssue && (
+            <span className="flex items-center gap-1 text-xs text-destructive">
+              <AlertTriangle className="h-3 w-3 shrink-0" />
+              {priceIssue}
+            </span>
+          )}
+        </div>
+      </td>
       <td className="px-2 py-2 text-right">
         <Input
           type="number"

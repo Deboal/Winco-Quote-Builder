@@ -274,6 +274,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
   const specs = await resolveAircraftSpecs(quote);
 
   let lines = [] as Awaited<ReturnType<typeof generateStandardLines>>;
+  const warnings: string[] = [];
   if (quote.pricingPath === "standard") {
     let scheduleId = quote.rateScheduleId;
     if (!scheduleId) {
@@ -304,11 +305,19 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
         .limit(1);
       marginTierId = def?.id ?? null;
     }
-    lines = await generateLargeProjectLines(
+    const result = await generateLargeProjectLines(
       specs,
       marginTierId,
       quote.startYear,
       quote.numYears,
+    );
+    lines = result.lines;
+    warnings.push(...result.warnings);
+  }
+
+  if (lines.length === 0 && warnings.length === 0) {
+    warnings.push(
+      "Auto-generate produced no line items. Review this quote's pricing setup and aircraft.",
     );
   }
 
@@ -341,7 +350,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     newValue: { generated: lines.length, path: quote.pricingPath },
   });
   const envelope = await buildQuoteEnvelope(quote.id);
-  res.json(envelope);
+  res.json({ ...envelope, warnings });
 });
 
 // ---- Custom line items ----

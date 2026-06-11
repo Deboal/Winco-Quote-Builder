@@ -224,26 +224,70 @@ export async function computeLargeProjectRate(
   };
 }
 
+export interface GeneratedLinesResult {
+  lines: GeneratedLine[];
+  warnings: string[];
+}
+
 export async function generateLargeProjectLines(
   aircraft: QuoteAircraftSpec[],
   marginTierId: number | null,
   startYear: number,
   numYears: number,
-): Promise<GeneratedLine[]> {
-  if (marginTierId == null) return [];
+): Promise<GeneratedLinesResult> {
+  if (marginTierId == null) {
+    return {
+      lines: [],
+      warnings: [
+        "No margin tier is selected for this Large Project quote. Choose a margin tier on the Pricing tab before generating.",
+      ],
+    };
+  }
   const [tier] = await db
     .select()
     .from(marginTiersTable)
     .where(eq(marginTiersTable.id, marginTierId))
     .limit(1);
-  if (!tier) return [];
+  if (!tier) {
+    return {
+      lines: [],
+      warnings: [
+        "The selected margin tier no longer exists. Choose a margin tier on the Pricing tab before generating.",
+      ],
+    };
+  }
+
+  // Pre-validate each aircraft once (cost basis is not year-scoped), recording a
+  // clear reason for every aircraft that cannot be priced so callers can warn.
+  const warnings: string[] = [];
+  const priceable: QuoteAircraftSpec[] = [];
+  for (const ac of aircraft) {
+    if (ac.aircraftId == null) {
+      warnings.push(
+        `"${ac.aircraftName}" is not linked to the rate catalog, so it was skipped. Pick a catalog aircraft for this row.`,
+      );
+      continue;
+    }
+    const [basis] = await db
+      .select()
+      .from(largeProjectCostBasisTable)
+      .where(eq(largeProjectCostBasisTable.aircraftId, ac.aircraftId))
+      .limit(1);
+    if (!basis) {
+      warnings.push(
+        `"${ac.aircraftName}" has no Large Project cost basis, so it was skipped. Add a cost basis for this aircraft.`,
+      );
+      continue;
+    }
+    priceable.push(ac);
+  }
+
   const lines: GeneratedLine[] = [];
   for (let y = 0; y < numYears; y++) {
     const year = startYear + y;
     let sort = 0;
-    for (const ac of aircraft) {
-      if (ac.aircraftId == null) continue;
-      const rate = await computeLargeProjectRate(ac.aircraftId, year, tier.margin);
+    for (const ac of priceable) {
+      const rate = await computeLargeProjectRate(ac.aircraftId!, year, tier.margin);
       if (!rate) continue;
       const weeks = normWeeks(ac.weeksOnProject);
       const avgHours = normHours(ac.avgHoursPerWeek);
@@ -274,7 +318,7 @@ export async function generateLargeProjectLines(
       });
     }
   }
-  return lines;
+  return { lines, warnings };
 }
 
 // ---- Schedule + aircraft helpers ----

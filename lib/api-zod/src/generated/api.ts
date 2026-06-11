@@ -1090,7 +1090,8 @@ export const GetQuoteResponse = zod.object({
   "filePath": zod.string().optional(),
   "downloadUrl": zod.string().optional(),
   "generatedAt": zod.string().nullable()
-}))
+})),
+  "warnings": zod.array(zod.string()).optional().describe('Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint.')
 })
 
 
@@ -1208,7 +1209,8 @@ export const UpdateQuoteResponse = zod.object({
   "filePath": zod.string().optional(),
   "downloadUrl": zod.string().optional(),
   "generatedAt": zod.string().nullable()
-}))
+})),
+  "warnings": zod.array(zod.string()).optional().describe('Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint.')
 })
 
 
@@ -1304,7 +1306,8 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "filePath": zod.string().optional(),
   "downloadUrl": zod.string().optional(),
   "generatedAt": zod.string().nullable()
-}))
+})),
+  "warnings": zod.array(zod.string()).optional().describe('Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint.')
 })
 
 
@@ -1505,7 +1508,8 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "filePath": zod.string().optional(),
   "downloadUrl": zod.string().optional(),
   "generatedAt": zod.string().nullable()
-}))
+})),
+  "warnings": zod.array(zod.string()).optional().describe('Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint.')
 })
 
 
@@ -1592,7 +1596,8 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "filePath": zod.string().optional(),
   "downloadUrl": zod.string().optional(),
   "generatedAt": zod.string().nullable()
-}))
+})),
+  "warnings": zod.array(zod.string()).optional().describe('Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint.')
 })
 
 
@@ -1716,7 +1721,8 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "filePath": zod.string().optional(),
   "downloadUrl": zod.string().optional(),
   "generatedAt": zod.string().nullable()
-}))
+})),
+  "warnings": zod.array(zod.string()).optional().describe('Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint.')
 })
 
 

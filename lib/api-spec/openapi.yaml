@@ -1959,6 +1959,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuoteDocument"
+        warnings:
+          type: array
+          description: >-
+            Non-fatal messages from the last auto-generate (e.g. aircraft that
+            could not be priced). Only populated by the generate-line-items
+            endpoint.
+          items: { type: string }
     QuoteDocument:
       type: object
       required: [id, quoteId, type, generatedAt]
