@@ -41,6 +41,7 @@ router.post("/users", requireAdmin, async (req, res) => {
       passwordHash: hashPassword(body.password),
       role: body.role,
       active: true,
+      mustChangePassword: true,
     })
     .returning();
   await writeAudit(req, {
