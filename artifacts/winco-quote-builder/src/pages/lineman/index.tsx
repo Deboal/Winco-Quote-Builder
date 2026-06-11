@@ -76,7 +76,7 @@ import {
   costBreakdown,
 } from "./calc";
 import {
-  exportCsv,
+  exportXlsx,
   exportPdf,
   type ExportRow,
   type ExportSummary,
@@ -506,9 +506,9 @@ export default function LinemanRates() {
           <Button
             variant="outline"
             disabled={!canExport}
-            onClick={() => exportCsv(exportMeta, rows, summary)}
+            onClick={() => void exportXlsx(exportMeta, rows, summary)}
           >
-            <FileDown className="mr-2 h-4 w-4" /> Excel / CSV
+            <FileDown className="mr-2 h-4 w-4" /> Export Excel
           </Button>
           <Button
             variant="outline"

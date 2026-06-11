@@ -1,3 +1,5 @@
+import ExcelJS from "exceljs";
+
 const CURRENCY = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -64,99 +66,231 @@ const COLUMNS = [
   "Margin %",
 ];
 
-function csvCell(v: string | number): string {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+const COL_WIDTHS = [28, 9, 13, 15, 12, 12, 13, 13, 13, 11, 10, 16, 18, 14, 10];
+
+const CHARCOAL = "FF212934";
+const GOLD = "FFFCB033";
+const WHITE = "FFFFFFFF";
+const SUMMARY_BG = "FFF4F6F8";
+const BORDER_COLOR = "FFD8DDE3";
+
+const CURRENCY_FMT = '"$"#,##0.00';
+const HOURS_FMT = "0.0";
+const PCT_FMT = '0.0"%"';
+
+type ColFormat = "currency" | "hours" | "pct" | "int" | "text";
+
+const COL_FORMATS: ColFormat[] = [
+  "text",
+  "int",
+  "currency",
+  "currency",
+  "currency",
+  "currency",
+  "currency",
+  "text",
+  "currency",
+  "hours",
+  "hours",
+  "currency",
+  "currency",
+  "currency",
+  "pct",
+];
+
+function applyNumFmt(cell: ExcelJS.Cell, fmt: ColFormat) {
+  if (fmt === "currency") cell.numFmt = CURRENCY_FMT;
+  else if (fmt === "hours") cell.numFmt = HOURS_FMT;
+  else if (fmt === "pct") cell.numFmt = PCT_FMT;
 }
 
-export function exportCsv(
+function thinBorder(): Partial<ExcelJS.Borders> {
+  const side = { style: "thin" as const, color: { argb: BORDER_COLOR } };
+  return { top: side, left: side, bottom: side, right: side };
+}
+
+function applyHeaderStyle(cell: ExcelJS.Cell, leftAlign = false) {
+  cell.font = { bold: true, color: { argb: WHITE }, size: 10 };
+  cell.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: CHARCOAL },
+  };
+  cell.alignment = {
+    vertical: "middle",
+    horizontal: leftAlign ? "left" : "center",
+    wrapText: false,
+  };
+  cell.border = thinBorder();
+}
+
+function applyDataStyle(cell: ExcelJS.Cell, fmt: ColFormat) {
+  cell.font = { size: 10 };
+  cell.alignment = {
+    horizontal: fmt === "text" ? "left" : "right",
+    vertical: "middle",
+  };
+  cell.border = thinBorder();
+  applyNumFmt(cell, fmt);
+}
+
+function applySummaryStyle(cell: ExcelJS.Cell, isLabel = false) {
+  cell.font = { bold: true, size: 10, color: { argb: CHARCOAL } };
+  cell.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: SUMMARY_BG },
+  };
+  cell.alignment = { horizontal: isLabel ? "left" : "right", vertical: "middle" };
+  cell.border = thinBorder();
+}
+
+export async function exportXlsx(
   meta: ExportMeta,
   rows: ExportRow[],
   summary: ExportSummary,
 ) {
-  const lines: string[] = [];
-  lines.push(csvCell("Winco Powerline Services — Lineman Rate Estimate"));
-  lines.push([csvCell("Local"), csvCell(meta.localLabel)].join(","));
-  if (meta.customer)
-    lines.push([csvCell("Customer"), csvCell(meta.customer)].join(","));
-  if (meta.estimator)
-    lines.push([csvCell("Estimator"), csvCell(meta.estimator)].join(","));
-  if (meta.date) lines.push([csvCell("Date"), csvCell(meta.date)].join(","));
-  lines.push([csvCell("Schedule"), csvCell(meta.scheduleSummary)].join(","));
-  lines.push([csvCell("OT Rules"), csvCell(meta.otSummary)].join(","));
-  lines.push("");
-  lines.push(COLUMNS.map(csvCell).join(","));
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Winco Powerline Services";
+  wb.created = new Date();
 
-  for (const r of rows) {
-    lines.push(
-      [
-        r.label,
-        r.workers,
-        r.baseWage.toFixed(2),
-        r.blendedPerHr.toFixed(2),
-        r.fringesPerHr.toFixed(2),
-        r.burdenPerHr.toFixed(2),
-        r.costPerHr.toFixed(2),
-        r.priceBasis,
-        r.sellPerHr.toFixed(2),
-        r.hrsPerPerson.toFixed(1),
-        r.totalHrs.toFixed(1),
-        r.crewCost.toFixed(2),
-        r.crewRevenue.toFixed(2),
-        r.marginDollars.toFixed(2),
-        r.marginPct.toFixed(1),
-      ]
-        .map(csvCell)
-        .join(","),
-    );
+  const ws = wb.addWorksheet("Lineman Rate Estimate");
+
+  ws.columns = COL_WIDTHS.map((width) => ({ width }));
+
+  const totalCols = COLUMNS.length;
+
+  const addMergedRow = (
+    text: string,
+    opts: { bold?: boolean; size?: number; color?: string; bgColor?: string; height?: number } = {},
+  ) => {
+    const row = ws.addRow([text]);
+    ws.mergeCells(row.number, 1, row.number, totalCols);
+    const cell = row.getCell(1);
+    cell.font = {
+      bold: opts.bold ?? false,
+      size: opts.size ?? 11,
+      color: { argb: opts.color ?? CHARCOAL },
+    };
+    if (opts.bgColor) {
+      cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: opts.bgColor } };
+    }
+    cell.alignment = { vertical: "middle" };
+    if (opts.height) row.height = opts.height;
+    return row;
+  };
+
+  addMergedRow("Winco Powerline Services — Lineman Rate Estimate", {
+    bold: true,
+    size: 14,
+    color: CHARCOAL,
+    bgColor: GOLD,
+    height: 24,
+  });
+
+  const metaEntries: [string, string][] = [
+    ["Local", meta.localLabel],
+    ...(meta.customer ? ([["Customer", meta.customer]] as [string, string][]) : []),
+    ...(meta.estimator ? ([["Estimator", meta.estimator]] as [string, string][]) : []),
+    ...(meta.date ? ([["Date", meta.date]] as [string, string][]) : []),
+    ["Schedule", meta.scheduleSummary],
+    ["OT Rules", meta.otSummary],
+  ];
+
+  for (const [label, value] of metaEntries) {
+    const row = ws.addRow([label, value]);
+    row.getCell(1).font = { bold: true, size: 10, color: { argb: CHARCOAL } };
+    row.getCell(2).font = { size: 10 };
+    ws.mergeCells(row.number, 2, row.number, totalCols);
+    row.height = 16;
   }
 
-  lines.push("");
-  if (summary.perDiemWeekly > 0)
-    lines.push(
-      [csvCell("Per Diem (wk)"), csvCell(summary.perDiemWeekly.toFixed(2))].join(
-        ",",
-      ),
-    );
-  lines.push(
-    [csvCell("Weekly Cost"), csvCell(summary.weeklyCost.toFixed(2))].join(","),
-  );
-  lines.push(
-    [csvCell("Weekly Revenue"), csvCell(summary.weeklyRevenue.toFixed(2))].join(
-      ",",
-    ),
-  );
-  lines.push(
-    [csvCell("Weekly Margin"), csvCell(summary.weeklyMargin.toFixed(2))].join(
-      ",",
-    ),
-  );
-  lines.push(
-    [
-      csvCell(`Project Total (${meta.weeks} wk) Cost`),
-      csvCell(summary.projectCost.toFixed(2)),
-    ].join(","),
-  );
-  lines.push(
-    [
-      csvCell(`Project Total (${meta.weeks} wk) Revenue`),
-      csvCell(summary.projectRevenue.toFixed(2)),
-    ].join(","),
-  );
-  lines.push(
-    [
-      csvCell(`Project Total (${meta.weeks} wk) Margin`),
-      csvCell(summary.projectMargin.toFixed(2)),
-    ].join(","),
-  );
+  ws.addRow([]);
 
-  const blob = new Blob([lines.join("\n")], {
-    type: "text/csv;charset=utf-8;",
+  const headerRow = ws.addRow(COLUMNS);
+  headerRow.height = 18;
+  COLUMNS.forEach((_, i) => {
+    applyHeaderStyle(headerRow.getCell(i + 1), i === 0);
+  });
+
+  for (const r of rows) {
+    const dataRow = ws.addRow([
+      r.label,
+      r.workers,
+      r.baseWage,
+      r.blendedPerHr,
+      r.fringesPerHr,
+      r.burdenPerHr,
+      r.costPerHr,
+      r.priceBasis,
+      r.sellPerHr,
+      r.hrsPerPerson,
+      r.totalHrs,
+      r.crewCost,
+      r.crewRevenue,
+      r.marginDollars,
+      r.marginPct,
+    ]);
+    dataRow.height = 16;
+    COL_FORMATS.forEach((fmt, i) => {
+      applyDataStyle(dataRow.getCell(i + 1), fmt);
+    });
+    dataRow.getCell(9).font = { bold: true, color: { argb: "FFB7820F" }, size: 10 };
+  }
+
+  ws.addRow([]);
+
+  const summaryLabel = `Weekly Totals & Project Summary`;
+  const summLabelRow = ws.addRow([summaryLabel]);
+  ws.mergeCells(summLabelRow.number, 1, summLabelRow.number, totalCols);
+  summLabelRow.getCell(1).font = { bold: true, size: 11, color: { argb: CHARCOAL } };
+  summLabelRow.getCell(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: GOLD },
+  };
+  summLabelRow.getCell(1).alignment = { horizontal: "left", vertical: "middle" };
+  summLabelRow.height = 18;
+
+  const addSummRow = (label: string, value: number, fmt: "currency" | "pct" = "currency") => {
+    const row = ws.addRow([label, value]);
+    row.height = 16;
+    applySummaryStyle(row.getCell(1), true);
+    applySummaryStyle(row.getCell(2));
+    row.getCell(2).numFmt = fmt === "currency" ? CURRENCY_FMT : PCT_FMT;
+    ws.mergeCells(row.number, 2, row.number, totalCols);
+    return row;
+  };
+
+  if (summary.perDiemWeekly > 0) {
+    addSummRow("Per Diem (wk)", summary.perDiemWeekly);
+  }
+  addSummRow("Weekly Cost", summary.weeklyCost);
+  addSummRow("Weekly Revenue", summary.weeklyRevenue);
+  addSummRow("Weekly Margin", summary.weeklyMargin);
+  addSummRow("Weekly Margin %", summary.weeklyMarginPct, "pct");
+
+  ws.addRow([]);
+
+  addSummRow(`Project Total (${meta.weeks} wk) — Cost`, summary.projectCost);
+  addSummRow(`Project Total (${meta.weeks} wk) — Revenue`, summary.projectRevenue);
+  addSummRow(`Project Total (${meta.weeks} wk) — Margin`, summary.projectMargin);
+
+  const noteRow = ws.addRow([
+    "Estimate only. Verify OT rules, fringes, and per diem against the governing CBA and project terms before bidding.",
+  ]);
+  ws.mergeCells(noteRow.number, 1, noteRow.number, totalCols);
+  noteRow.getCell(1).font = { size: 9, italic: true, color: { argb: "FF94A3B8" } };
+  noteRow.height = 14;
+
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `lineman-rate-estimate-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `lineman-rate-estimate-${new Date().toISOString().slice(0, 10)}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
