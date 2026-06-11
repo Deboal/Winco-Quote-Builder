@@ -34,6 +34,15 @@ async function ensureUserColumns(): Promise<void> {
   );
 }
 
+// Additive DDL for the locals table. The archived column was added to the
+// Drizzle schema after some dev databases were already created, so it must be
+// applied idempotently at boot. Must run before syncLocals() selects all locals.
+async function ensureLocalsColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "locals" ADD COLUMN IF NOT EXISTS "archived" boolean NOT NULL DEFAULT false;`,
+  );
+}
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
@@ -59,6 +68,11 @@ async function main(): Promise<void> {
     await ensureUserColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure user columns");
+  }
+  try {
+    await ensureLocalsColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure locals columns");
   }
   try {
     await seedIfEmpty();
