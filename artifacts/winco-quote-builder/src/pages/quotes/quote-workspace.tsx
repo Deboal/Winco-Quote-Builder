@@ -76,7 +76,22 @@ export default function QuoteWorkspace() {
   const emailQuote = useEmailQuote();
 
   const [activeTab, setActiveTab] = useState("info");
-  const [infoForm, setInfoForm] = useState<{ customer: string; project: string; contactName: string; contactEmail: string } | null>(null);
+  const [infoForm, setInfoForm] = useState<{
+    customer: string;
+    project: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    owner: string;
+    aircraftRequested: string;
+    dateRange: string;
+    duration: string;
+    workProcedure: string;
+    issuedBy: string;
+    wincoContactEmail: string;
+    wincoContactPhone: string;
+    dateIssued: string;
+  } | null>(null);
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
   const [previewingDocId, setPreviewingDocId] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -98,6 +113,16 @@ export default function QuoteWorkspace() {
     project: quote.project,
     contactName: quote.contactName || "",
     contactEmail: quote.contactEmail || "",
+    contactPhone: quote.contactPhone || "",
+    owner: quote.owner || "",
+    aircraftRequested: quote.aircraftRequested || "",
+    dateRange: quote.dateRange || "",
+    duration: quote.duration || "",
+    workProcedure: quote.workProcedure || "",
+    issuedBy: quote.issuedBy || "",
+    wincoContactEmail: quote.wincoContactEmail || "",
+    wincoContactPhone: quote.wincoContactPhone || "",
+    dateIssued: quote.dateIssued || "",
   };
 
   const handleSaveInfo = async () => {
@@ -109,6 +134,16 @@ export default function QuoteWorkspace() {
           project: info.project,
           contactName: info.contactName,
           contactEmail: info.contactEmail,
+          contactPhone: info.contactPhone,
+          owner: info.owner,
+          aircraftRequested: info.aircraftRequested,
+          dateRange: info.dateRange,
+          duration: info.duration,
+          workProcedure: info.workProcedure,
+          issuedBy: info.issuedBy,
+          wincoContactEmail: info.wincoContactEmail,
+          wincoContactPhone: info.wincoContactPhone,
+          dateIssued: info.dateIssued,
         },
       });
       queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
@@ -271,7 +306,7 @@ export default function QuoteWorkspace() {
               <Card>
                 <CardHeader>
                   <CardTitle>Project Information</CardTitle>
-                  <CardDescription>Update general details for this quote.</CardDescription>
+                  <CardDescription>General details for this quote. These appear on the produced PDF and Excel documents.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
@@ -284,12 +319,90 @@ export default function QuoteWorkspace() {
                       <Input value={info.project} onChange={(e) => setInfoForm({ ...info, project: e.target.value })} />
                     </div>
                     <div className="space-y-2">
+                      <Label>Owner</Label>
+                      <Input value={info.owner} onChange={(e) => setInfoForm({ ...info, owner: e.target.value })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Aircraft Requested</Label>
+                      <Input
+                        value={info.aircraftRequested}
+                        onChange={(e) => setInfoForm({ ...info, aircraftRequested: e.target.value })}
+                        placeholder="Used only if no aircraft are listed on the Pricing Path tab"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Date Range</Label>
+                      <Input
+                        value={info.dateRange}
+                        onChange={(e) => setInfoForm({ ...info, dateRange: e.target.value })}
+                        placeholder="Used only if no start/end dates are set on the Pricing Path tab"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Duration</Label>
+                      <Input value={info.duration} onChange={(e) => setInfoForm({ ...info, duration: e.target.value })} />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Work Procedure</Label>
+                    <Textarea
+                      value={info.workProcedure}
+                      onChange={(e) => setInfoForm({ ...info, workProcedure: e.target.value })}
+                      rows={3}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Customer Contact</CardTitle>
+                  <CardDescription>Primary contact for this customer.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
                       <Label>Contact Name</Label>
                       <Input value={info.contactName} onChange={(e) => setInfoForm({ ...info, contactName: e.target.value })} />
                     </div>
                     <div className="space-y-2">
                       <Label>Contact Email</Label>
                       <Input value={info.contactEmail} onChange={(e) => setInfoForm({ ...info, contactEmail: e.target.value })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Contact Phone</Label>
+                      <Input value={info.contactPhone} onChange={(e) => setInfoForm({ ...info, contactPhone: e.target.value })} />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>Quote Issuance</CardTitle>
+                  <CardDescription>Who issued this quote and the Winco contact details shown to the customer.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Issued By</Label>
+                      <Input value={info.issuedBy} onChange={(e) => setInfoForm({ ...info, issuedBy: e.target.value })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Date Issued</Label>
+                      <Input
+                        value={info.dateIssued}
+                        onChange={(e) => setInfoForm({ ...info, dateIssued: e.target.value })}
+                        placeholder="e.g. June 11, 2026"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Winco Contact Email</Label>
+                      <Input value={info.wincoContactEmail} onChange={(e) => setInfoForm({ ...info, wincoContactEmail: e.target.value })} />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Winco Contact Phone</Label>
+                      <Input value={info.wincoContactPhone} onChange={(e) => setInfoForm({ ...info, wincoContactPhone: e.target.value })} />
                     </div>
                   </div>
                   <Button onClick={handleSaveInfo} disabled={updateQuote.isPending}>
