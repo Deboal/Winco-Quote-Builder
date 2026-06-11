@@ -5,6 +5,7 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { LinemanPremiumHours } from './linemanPremiumHours';
 
 export interface LinemanCrewLine {
   classificationId: number;
@@ -12,4 +13,5 @@ export interface LinemanCrewLine {
   hoursReg?: number;
   hoursOt?: number;
   hoursDt?: number;
+  premiums?: LinemanPremiumHours[];
 }

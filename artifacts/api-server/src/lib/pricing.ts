@@ -356,12 +356,18 @@ export async function resolveAircraftSpecs(
 
 // ---- Lineman rate builder ----
 
+export interface LinemanPremiumHoursInput {
+  multiplier: number;
+  hours: number;
+}
+
 export interface LinemanCrewLineInput {
   classificationId: number;
   qty: number;
   hoursReg?: number;
   hoursOt?: number;
   hoursDt?: number;
+  premiums?: LinemanPremiumHoursInput[];
 }
 
 export interface LinemanClassResult {
@@ -448,16 +454,35 @@ export async function computeLineman(
     const wage =
       roleWageMap.get(line.classificationId) ??
       (local?.hourlyWage ?? 0) * (cls?.wageFactor ?? 1);
-    const hoursReg = line.hoursReg ?? DEFAULT_WEEK.hoursReg;
-    const hoursOt = line.hoursOt ?? DEFAULT_WEEK.hoursOt;
-    const hoursDt = line.hoursDt ?? DEFAULT_WEEK.hoursDt;
-    const totalHours = hoursReg + hoursOt + hoursDt;
+    // Premium-hour buckets carry their own multiplier (e.g. Saturday at 1.75×),
+    // priced natively on the gross-wage basis rather than folded into OT/DT.
+    const premiums = line.premiums ?? [];
+    // Only fall back to DEFAULT_WEEK when the caller gave no hours info at all;
+    // otherwise a caller sending only hoursReg + premiums would inherit phantom
+    // OT/DT hours from the default week.
+    const hasExplicitHours =
+      line.hoursReg != null ||
+      line.hoursOt != null ||
+      line.hoursDt != null ||
+      premiums.length > 0;
+    const hoursReg =
+      line.hoursReg ?? (hasExplicitHours ? 0 : DEFAULT_WEEK.hoursReg);
+    const hoursOt =
+      line.hoursOt ?? (hasExplicitHours ? 0 : DEFAULT_WEEK.hoursOt);
+    const hoursDt =
+      line.hoursDt ?? (hasExplicitHours ? 0 : DEFAULT_WEEK.hoursDt);
+    const premiumHours = premiums.reduce((s, p) => s + p.hours, 0);
+    const totalHours = hoursReg + hoursOt + hoursDt + premiumHours;
     if (totalHours <= 0) continue;
 
     const regWage = wage * hoursReg;
     const otWage = wage * ot.otMult * hoursOt;
     const dtWage = wage * ot.dtMult * hoursDt;
-    const grossWage = regWage + otWage + dtWage;
+    const premiumWage = premiums.reduce(
+      (s, p) => s + wage * p.multiplier * p.hours,
+      0,
+    );
+    const grossWage = regWage + otWage + dtWage + premiumWage;
 
     // Fringes. Flat fringes are paid per hour worked; percentage funds
     // (NEAP-%, NEBF, Other-%) are calculated on gross wages (reg + OT/DT

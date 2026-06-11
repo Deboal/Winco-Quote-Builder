@@ -1409,6 +1409,12 @@ components:
         sortOrder: { type: integer }
         active: { type: boolean }
 
+    LinemanPremiumHours:
+      type: object
+      required: [multiplier, hours]
+      properties:
+        multiplier: { type: number }
+        hours: { type: number }
     LinemanCrewLine:
       type: object
       required: [classificationId, qty]
@@ -1418,6 +1424,10 @@ components:
         hoursReg: { type: number }
         hoursOt: { type: number }
         hoursDt: { type: number }
+        premiums:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinemanPremiumHours"
     LinemanComputeInput:
       type: object
       required: [localId, crew]

@@ -484,12 +484,18 @@ export interface ClassificationInput {
   active?: boolean;
 }
 
+export interface LinemanPremiumHours {
+  multiplier: number;
+  hours: number;
+}
+
 export interface LinemanCrewLine {
   classificationId: number;
   qty: number;
   hoursReg?: number;
   hoursOt?: number;
   hoursDt?: number;
+  premiums?: LinemanPremiumHours[];
 }
 
 export interface LinemanComputeInput {

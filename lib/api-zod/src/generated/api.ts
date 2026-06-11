@@ -782,7 +782,11 @@ export const ComputeLinemanRateBody = zod.object({
   "qty": zod.number(),
   "hoursReg": zod.number().optional(),
   "hoursOt": zod.number().optional(),
-  "hoursDt": zod.number().optional()
+  "hoursDt": zod.number().optional(),
+  "premiums": zod.array(zod.object({
+  "multiplier": zod.number(),
+  "hours": zod.number()
+})).optional()
 }))
 })
 
@@ -1235,7 +1239,11 @@ export const AddQuoteLinemanBody = zod.object({
   "qty": zod.number(),
   "hoursReg": zod.number().optional(),
   "hoursOt": zod.number().optional(),
-  "hoursDt": zod.number().optional()
+  "hoursDt": zod.number().optional(),
+  "premiums": zod.array(zod.object({
+  "multiplier": zod.number(),
+  "hours": zod.number()
+})).optional()
 })).optional()
 })
 

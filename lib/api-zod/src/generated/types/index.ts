@@ -36,6 +36,7 @@ export * from './linemanComputeInput';
 export * from './linemanComputeResult';
 export * from './linemanCrewLine';
 export * from './linemanDetailInput';
+export * from './linemanPremiumHours';
 export * from './listAuditLogsParams';
 export * from './local';
 export * from './localInput';

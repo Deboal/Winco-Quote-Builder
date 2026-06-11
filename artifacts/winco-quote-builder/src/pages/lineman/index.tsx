@@ -202,17 +202,16 @@ export default function LinemanRates() {
   );
 
   const crewForCompute = useMemo(() => {
-    const ch = bucketsToCrewHours(buckets, activeOt);
+    const ch = bucketsToCrewHours(buckets);
     return activeClasses
       .filter((c) => (crewQty[c.id] ?? 0) > 0)
       .map((c) => ({
         classificationId: c.id,
         qty: crewQty[c.id] ?? 0,
         hoursReg: ch.hoursReg,
-        hoursOt: ch.hoursOt,
-        hoursDt: ch.hoursDt,
+        premiums: ch.premiums,
       }));
-  }, [activeClasses, crewQty, buckets, activeOt]);
+  }, [activeClasses, crewQty, buckets]);
 
   // Recompute against the backend whenever an engine-consuming input changes.
   const computeKey = JSON.stringify({

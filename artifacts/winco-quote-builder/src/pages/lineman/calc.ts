@@ -208,35 +208,34 @@ export function multLabel(m: number): string {
   return `Premium (${m}×)`;
 }
 
+export interface PremiumHours {
+  multiplier: number;
+  hours: number;
+}
+
 export interface CrewHours {
   hoursReg: number;
-  hoursOt: number;
-  hoursDt: number;
+  premiums: PremiumHours[];
 }
 
 /**
- * Map the multiplier-keyed buckets onto the compute endpoint's reg/ot/dt model.
- * The endpoint pays reg at 1×, ot at otMult, dt at dtMult; buckets whose
- * multiplier equals one of those map exactly. Any non-matching premium bucket
- * is folded into ot (below dtMult) or dt (at/above dtMult), preserving total
- * hours.
+ * Map the multiplier-keyed buckets onto the compute endpoint's crew model.
+ * Straight-time (1×) hours go to hoursReg; every other bucket is sent as a
+ * premium carrying its exact multiplier, so the engine prices arbitrary
+ * Saturday/Sunday/Holiday premiums exactly instead of folding them into ot/dt.
  */
 export function bucketsToCrewHours(
   buckets: Record<number, number>,
-  ot: Required<OtConfig>,
 ): CrewHours {
   let hoursReg = 0;
-  let hoursOt = 0;
-  let hoursDt = 0;
+  const premiums: PremiumHours[] = [];
   for (const [key, hrs] of Object.entries(buckets)) {
+    if (hrs <= 0) continue;
     const m = Number(key);
     if (m === 1) hoursReg += hrs;
-    else if (m === ot.otMult) hoursOt += hrs;
-    else if (m === ot.dtMult) hoursDt += hrs;
-    else if (m < ot.dtMult) hoursOt += hrs;
-    else hoursDt += hrs;
+    else premiums.push({ multiplier: m, hours: hrs });
   }
-  return { hoursReg, hoursOt, hoursDt };
+  return { hoursReg, premiums };
 }
 
 /** Convert a price input (margin % or markup %) to a margin fraction. */
