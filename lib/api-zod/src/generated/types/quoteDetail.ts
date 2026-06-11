@@ -16,6 +16,7 @@ export interface QuoteDetail {
   estimateDetails?: string[];
   /** @nullable */
   termsThreshold?: number | null;
+  termsOverride?: string[];
   aircraft: QuoteAircraft[];
   lineItems: QuoteLineItem[];
   lineman: QuoteLinemanDetail[];

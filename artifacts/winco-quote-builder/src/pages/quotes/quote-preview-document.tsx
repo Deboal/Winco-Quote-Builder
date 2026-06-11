@@ -69,16 +69,18 @@ export function QuotePreviewDocument({
   preview,
   estimateDetails,
   termsThreshold,
+  termsOverride,
 }: {
   quote: Quote;
   aircraft: QuoteAircraft[];
   preview: QuotePreview;
   estimateDetails?: string[];
   termsThreshold?: number | null;
+  termsOverride?: string[];
 }) {
   const details = estimateDetails && estimateDetails.length ? estimateDetails : DEFAULT_DETAILS;
   const threshold = termsThreshold ?? DEFAULT_THRESHOLD;
-  const terms = buildTerms(threshold);
+  const terms = termsOverride && termsOverride.length ? termsOverride : buildTerms(threshold);
   const aircraftText = aircraftSummary(aircraft) || quote.aircraftRequested || "";
 
   return (

@@ -469,6 +469,7 @@ export default function QuoteWorkspace() {
                           preview={preview}
                           estimateDetails={quoteDetail.estimateDetails}
                           termsThreshold={quoteDetail.termsThreshold}
+                          termsOverride={quoteDetail.termsOverride}
                         />
                       ) : (
                         <div className="text-center py-8 text-muted-foreground">Preview not available. Generate lines first.</div>
@@ -483,6 +484,7 @@ export default function QuoteWorkspace() {
                     quoteId={quoteId}
                     estimateDetails={quoteDetail.estimateDetails}
                     termsThreshold={quoteDetail.termsThreshold}
+                    termsOverride={quoteDetail.termsOverride}
                     onSaved={() => {
                       queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
                       queryClient.invalidateQueries({ queryKey: ["preview", quoteId] });
@@ -619,15 +621,43 @@ const DEFAULT_ESTIMATE_DETAILS = [
 ];
 const DEFAULT_PER_DIEM_THRESHOLD = 350;
 
+function parsedThresholdForPlaceholder(threshold: string): number {
+  const n = Number(threshold.trim());
+  return threshold.trim() !== "" && Number.isFinite(n) && n >= 0
+    ? n
+    : DEFAULT_PER_DIEM_THRESHOLD;
+}
+
+function buildDefaultTerms(threshold: number): string[] {
+  return [
+    "FAA permits are not guaranteed and are subject to state and federal approval.",
+    "Aircraft performance subject to change based on temperature and elevation.",
+    "Winco reserves the right to bill ground run time of aircraft at the discretion of the PIC or when requested by crew foreman.",
+    "Support vehicles subject to daily mileage versus mileage based on project needs.",
+    "Your project may be subject to 6.25% or 7.5% federal excise taxes based on load types. Contact the office for more information.",
+    "Winco will not be liable for delays/constraints to owner/contractor as a result of scheduled/unscheduled aircraft maintenance.",
+    "Aircraft may require a 2-hour daily minimum on project. Winco is negotiable on weekly or monthly minimums as well.",
+    "Estimate does not confirm aircraft availability for the date(s) listed. Contact the office to discuss availability.",
+    `Winco reserves the right to direct bill customers overnight/per diem charges in excess of ${formatCurrency(threshold)} per person, per night. Such charges will be notated with the overnight location/hotel which exceed our usually billed expense.`,
+    "Quotes are aligned with Quanta target margins.",
+    "Winco reserves the right to take an aircraft maintenance day on jobs requiring 7 day/week availability in order to be in compliance with FAA regulations and company duty time limitations per IS-BAO.",
+    "Any days impacted by weather conditions shall be deemed inclusive of, and shall count toward, all applicable weekly minimum requirements.",
+    "In the event the aircraft and crew preposition early to avoid weather or other delays, additional costs may be incurred but will be communicated at the time of incursion; if significant, a small contingency may be added to the estimate total.",
+    "Estimate valid for 30 days from issuance; rates issued are confidential to the receiver.",
+  ];
+}
+
 function EstimateTermsEditor({
   quoteId,
   estimateDetails,
   termsThreshold,
+  termsOverride,
   onSaved,
 }: {
   quoteId: number;
   estimateDetails?: string[];
   termsThreshold?: number | null;
+  termsOverride?: string[];
   onSaved: () => void;
 }) {
   const updateQuote = useUpdateQuote();
@@ -637,9 +667,16 @@ function EstimateTermsEditor({
   const [threshold, setThreshold] = useState(
     termsThreshold != null ? String(termsThreshold) : "",
   );
+  const [terms, setTerms] = useState(
+    termsOverride && termsOverride.length ? termsOverride.join("\n") : "",
+  );
 
   const handleSave = async () => {
     const detailLines = details
+      .split("\n")
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    const termsLines = terms
       .split("\n")
       .map((l) => l.trim())
       .filter((l) => l.length > 0);
@@ -656,7 +693,11 @@ function EstimateTermsEditor({
     try {
       await updateQuote.mutateAsync({
         id: quoteId,
-        data: { estimateDetails: detailLines, termsThreshold: parsedThreshold },
+        data: {
+          estimateDetails: detailLines,
+          termsThreshold: parsedThreshold,
+          termsOverride: termsLines,
+        },
       });
       onSaved();
       toast({ title: "Estimate details & terms saved" });
@@ -665,12 +706,22 @@ function EstimateTermsEditor({
     }
   };
 
+  const defaultTermsPlaceholder = buildDefaultTerms(
+    parsedThresholdForPlaceholder(threshold),
+  ).join("\n");
+
+  function loadDefaultTerms() {
+    setTerms(
+      buildDefaultTerms(parsedThresholdForPlaceholder(threshold)).join("\n"),
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Estimate Details &amp; Terms</CardTitle>
         <CardDescription>
-          Customize the estimate-detail bullets and per-diem threshold for this quote. Leave blank to use the defaults.
+          Customize the estimate-detail bullets, per-diem threshold, and the full Terms &amp; Conditions list for this quote. Leave blank to use the defaults.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -696,7 +747,23 @@ function EstimateTermsEditor({
             onChange={(e) => setThreshold(e.target.value)}
             placeholder={String(DEFAULT_PER_DIEM_THRESHOLD)}
           />
-          <p className="text-xs text-muted-foreground">Used in the Terms &amp; Conditions. Leave empty to use the default of {formatCurrency(DEFAULT_PER_DIEM_THRESHOLD)}.</p>
+          <p className="text-xs text-muted-foreground">Used in the default Terms &amp; Conditions. Leave empty to use the default of {formatCurrency(DEFAULT_PER_DIEM_THRESHOLD)}.</p>
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="terms-conditions">Terms &amp; Conditions</Label>
+            <Button type="button" variant="ghost" size="sm" onClick={loadDefaultTerms}>
+              Load defaults
+            </Button>
+          </div>
+          <Textarea
+            id="terms-conditions"
+            rows={10}
+            value={terms}
+            onChange={(e) => setTerms(e.target.value)}
+            placeholder={defaultTermsPlaceholder}
+          />
+          <p className="text-xs text-muted-foreground">One term per line. Blank lines are ignored; leave empty to use the standard Terms &amp; Conditions (which embed the per-diem threshold above). Use &ldquo;Load defaults&rdquo; to start from the standard list and edit from there.</p>
         </div>
         <Button onClick={handleSave} disabled={updateQuote.isPending}>
           {updateQuote.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}

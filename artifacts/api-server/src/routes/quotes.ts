@@ -192,6 +192,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "rateVersionNote",
     "estimateDetails",
     "termsThreshold",
+    "termsOverride",
   ] as const) {
     if (body[k] !== undefined) update[k] = body[k];
   }
@@ -699,6 +700,7 @@ router.post("/quotes/:id/produce", requireEditor, async (req, res) => {
   const threshold =
     quote.termsThreshold ?? config?.perDiemDirectbillThreshold ?? 284;
   const details = quote.estimateDetails ?? [];
+  const termsOverride = quote.termsOverride ?? [];
   const aircraftRows = await db
     .select()
     .from(quoteAircraftTable)
@@ -711,8 +713,8 @@ router.post("/quotes/:id/produce", requireEditor, async (req, res) => {
       avgHoursPerWeek: a.avgHoursPerWeek,
     }));
 
-  const pdfPath = await generatePdf(quote, preview, details, threshold, aircraft);
-  const xlsxPath = await generateExcel(quote, preview, details, aircraft);
+  const pdfPath = await generatePdf(quote, preview, details, threshold, aircraft, termsOverride);
+  const xlsxPath = await generateExcel(quote, preview, details, aircraft, threshold, termsOverride);
 
   // Replace existing documents for this quote.
   await db

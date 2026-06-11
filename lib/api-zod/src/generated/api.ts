@@ -969,6 +969,7 @@ export const GetQuoteResponse = zod.object({
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional(),
   "aircraft": zod.array(zod.object({
   "id": zod.number(),
   "quoteId": zod.number(),
@@ -1048,7 +1049,8 @@ export const UpdateQuoteBody = zod.object({
   "status": zod.enum(['draft', 'confirmed', 'produced']).optional(),
   "rateVersionNote": zod.string().optional(),
   "estimateDetails": zod.array(zod.string()).optional(),
-  "termsThreshold": zod.number().nullish()
+  "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional()
 })
 
 export const UpdateQuoteResponse = zod.object({
@@ -1084,6 +1086,7 @@ export const UpdateQuoteResponse = zod.object({
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional(),
   "aircraft": zod.array(zod.object({
   "id": zod.number(),
   "quoteId": zod.number(),
@@ -1179,6 +1182,7 @@ export const GenerateQuoteLineItemsResponse = zod.object({
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional(),
   "aircraft": zod.array(zod.object({
   "id": zod.number(),
   "quoteId": zod.number(),
@@ -1379,6 +1383,7 @@ export const UpdateQuoteAircraftResponse = zod.object({
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional(),
   "aircraft": zod.array(zod.object({
   "id": zod.number(),
   "quoteId": zod.number(),
@@ -1465,6 +1470,7 @@ export const DeleteQuoteAircraftResponse = zod.object({
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional(),
   "aircraft": zod.array(zod.object({
   "id": zod.number(),
   "quoteId": zod.number(),
@@ -1588,6 +1594,7 @@ export const ProduceQuoteDocumentsResponse = zod.object({
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional(),
   "aircraft": zod.array(zod.object({
   "id": zod.number(),
   "quoteId": zod.number(),

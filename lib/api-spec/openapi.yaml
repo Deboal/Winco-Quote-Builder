@@ -1646,6 +1646,9 @@ components:
           type: array
           items: { type: string }
         termsThreshold: { type: ["number", "null"] }
+        termsOverride:
+          type: array
+          items: { type: string }
     QuoteAircraft:
       type: object
       required: [id, quoteId, aircraftName, weeksOnProject, avgHoursPerWeek, sortOrder]
@@ -1746,6 +1749,9 @@ components:
           type: array
           items: { type: string }
         termsThreshold: { type: ["number", "null"] }
+        termsOverride:
+          type: array
+          items: { type: string }
         aircraft:
           type: array
           items:

@@ -156,6 +156,7 @@ function buildHtml(
   details: string[],
   threshold: number,
   aircraft: DocAircraft[],
+  termsOverride: string[] = [],
 ): string {
   const winLogo = logoDataUri();
   const custLogo = customerLogoDataUri(quote.customerLogoPath);
@@ -210,7 +211,7 @@ function buildHtml(
     .map((d) => `<li>${escapeHtml(d)}</li>`)
     .join("");
 
-  const termsList = TERMS(threshold)
+  const termsList = (termsOverride.length ? termsOverride : TERMS(threshold))
     .map((t) => `<li>${escapeHtml(t)}</li>`)
     .join("");
 
@@ -308,8 +309,9 @@ export async function generatePdf(
   details: string[],
   threshold: number,
   aircraft: DocAircraft[] = [],
+  termsOverride: string[] = [],
 ): Promise<string> {
-  const html = buildHtml(quote, preview, details, threshold, aircraft);
+  const html = buildHtml(quote, preview, details, threshold, aircraft, termsOverride);
   const browser = await puppeteer.launch({
     headless: true,
     executablePath: resolveChromium(),
@@ -337,6 +339,8 @@ export async function generateExcel(
   preview: PreviewData,
   details: string[],
   aircraft: DocAircraft[] = [],
+  threshold = 284,
+  termsOverride: string[] = [],
 ): Promise<string> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Winco Quote Builder";
@@ -456,6 +460,17 @@ export async function generateExcel(
     ws.getCell(r, 4).font = { bold: true, color: { argb: "FFFFFFFF" } };
     ws.getCell(r, 4).fill = fill(CHARCOAL);
     r += 2;
+  }
+
+  const termsList = termsOverride.length ? termsOverride : TERMS(threshold);
+  ws.getCell(`A${r}`).value = "Terms & Conditions";
+  ws.getCell(`A${r}`).font = { bold: true, size: 12 };
+  r += 1;
+  for (const t of termsList) {
+    ws.getCell(`A${r}`).value = `• ${t}`;
+    ws.getCell(`A${r}`).alignment = { wrapText: true, vertical: "top" };
+    ws.mergeCells(`A${r}:D${r}`);
+    r += 1;
   }
 
   const fileName = `quote-${quote.id}-${Date.now()}.xlsx`;

@@ -39,6 +39,7 @@ export const quotesTable = pgTable("quotes", {
   rateVersionNote: text("rate_version_note"),
   estimateDetails: jsonb("estimate_details").$type<string[]>(),
   termsThreshold: doublePrecision("terms_threshold"),
+  termsOverride: jsonb("terms_override").$type<string[]>(),
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

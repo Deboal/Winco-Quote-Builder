@@ -36,4 +36,5 @@ export interface QuoteUpdate {
   estimateDetails?: string[];
   /** @nullable */
   termsThreshold?: number | null;
+  termsOverride?: string[];
 }

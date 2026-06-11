@@ -681,6 +681,7 @@ export interface QuoteUpdate {
   estimateDetails?: string[];
   /** @nullable */
   termsThreshold?: number | null;
+  termsOverride?: string[];
 }
 
 export interface QuoteAircraft {
@@ -810,6 +811,7 @@ export interface QuoteDetail {
   estimateDetails?: string[];
   /** @nullable */
   termsThreshold?: number | null;
+  termsOverride?: string[];
   aircraft: QuoteAircraft[];
   lineItems: QuoteLineItem[];
   lineman: QuoteLinemanDetail[];

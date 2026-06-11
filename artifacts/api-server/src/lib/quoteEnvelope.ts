@@ -54,6 +54,7 @@ export async function buildQuoteEnvelope(quoteId: number) {
     quote: mapQuote(quote),
     estimateDetails: quote.estimateDetails ?? [],
     termsThreshold: quote.termsThreshold ?? null,
+    termsOverride: quote.termsOverride ?? [],
     aircraft: aircraftRows
       .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
       .map(mapQuoteAircraft),
