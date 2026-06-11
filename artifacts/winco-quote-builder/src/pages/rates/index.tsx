@@ -3,15 +3,17 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useListRateSchedules, useGetPricingConfig, useGetBurdenConfig } from "@workspace/api-client-react";
 import { Loader2, ChevronRight } from "lucide-react";
-import { formatCurrency } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { ScheduleDetailDialog } from "./schedule-detail-dialog";
+import { ConfigTab } from "./config-tab";
 
 const ADMIN_ROLES = ["Administrator"];
+const EDITOR_ROLES = ["Administrator", "Estimator"];
 
 export default function RatesPricing() {
   const { user } = useAuth();
-  const canEdit = !!user && ADMIN_ROLES.includes(user.role);
+  const canManageSchedules = !!user && ADMIN_ROLES.includes(user.role);
+  const canEditConfig = !!user && EDITOR_ROLES.includes(user.role);
   const [selectedScheduleId, setSelectedScheduleId] = useState<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
 
@@ -48,7 +50,7 @@ export default function RatesPricing() {
             <CardHeader>
               <CardTitle>Standard Rate Schedules</CardTitle>
               <CardDescription>
-                {canEdit
+                {canManageSchedules
                   ? "Click a schedule to view and edit its rates, clone a version, or extend a year."
                   : "Click a schedule to view its rates."}
               </CardDescription>
@@ -84,7 +86,7 @@ export default function RatesPricing() {
             open={detailOpen}
             onOpenChange={setDetailOpen}
             scheduleId={selectedScheduleId}
-            canEdit={canEdit}
+            canEdit={canManageSchedules}
           />
         </TabsContent>
 
@@ -113,44 +115,7 @@ export default function RatesPricing() {
         </TabsContent>
 
         <TabsContent value="config" className="mt-6">
-          <div className="grid md:grid-cols-2 gap-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Pricing Rules</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex justify-between border-b pb-2">
-                  <span className="text-gray-600">Annual Inflation</span>
-                  <span className="font-mono font-medium">{pricingConfig?.annualInflation}%</span>
-                </div>
-                <div className="flex justify-between border-b pb-2">
-                  <span className="text-gray-600">Per Diem Threshold</span>
-                  <span className="font-mono font-medium">{formatCurrency(pricingConfig?.perDiemDirectbillThreshold)}</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Burden Profile</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="flex justify-between border-b pb-2">
-                  <span className="text-gray-600">FICA (SS)</span>
-                  <span className="font-mono font-medium">{burdenConfig?.ficaSs}%</span>
-                </div>
-                <div className="flex justify-between border-b pb-2">
-                  <span className="text-gray-600">FICA (Med)</span>
-                  <span className="font-mono font-medium">{burdenConfig?.ficaMed}%</span>
-                </div>
-                <div className="flex justify-between border-b pb-2">
-                  <span className="text-gray-600">Workers Comp</span>
-                  <span className="font-mono font-medium">{burdenConfig?.wcRate}%</span>
-                </div>
-                {/* Add more as needed */}
-              </CardContent>
-            </Card>
-          </div>
+          <ConfigTab pricingConfig={pricingConfig} burdenConfig={burdenConfig} canEdit={canEditConfig} />
         </TabsContent>
       </Tabs>
     </div>
