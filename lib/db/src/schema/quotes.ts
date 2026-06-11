@@ -27,6 +27,8 @@ export const quotesTable = pgTable("quotes", {
   wincoContactEmail: text("winco_contact_email"),
   wincoContactPhone: text("winco_contact_phone"),
   dateIssued: text("date_issued"),
+  startDate: text("start_date"),
+  endDate: text("end_date"),
   startYear: integer("start_year").notNull(),
   numYears: integer("num_years").notNull().default(1),
   pricingPath: text("pricing_path").notNull().default("standard"),
@@ -55,6 +57,17 @@ export const quoteLineItemsTable = pgTable("quote_line_items", {
   sourceNote: text("source_note"),
   sortOrder: integer("sort_order").notNull().default(0),
   isCustom: boolean("is_custom").notNull().default(false),
+  weeksApplied: boolean("weeks_applied").notNull().default(false),
+});
+
+export const quoteAircraftTable = pgTable("quote_aircraft", {
+  id: serial("id").primaryKey(),
+  quoteId: integer("quote_id").notNull(),
+  aircraftId: integer("aircraft_id"),
+  aircraftName: text("aircraft_name").notNull(),
+  weeksOnProject: doublePrecision("weeks_on_project").notNull().default(1),
+  avgHoursPerWeek: doublePrecision("avg_hours_per_week").notNull().default(18),
+  sortOrder: integer("sort_order").notNull().default(0),
 });
 
 export const quoteLinemanDetailTable = pgTable("quote_lineman_detail", {
@@ -84,5 +97,6 @@ export const quoteDocumentsTable = pgTable("quote_documents", {
 
 export type QuoteRow = typeof quotesTable.$inferSelect;
 export type QuoteLineItemRow = typeof quoteLineItemsTable.$inferSelect;
+export type QuoteAircraftRow = typeof quoteAircraftTable.$inferSelect;
 export type QuoteLinemanDetailRow = typeof quoteLinemanDetailTable.$inferSelect;
 export type QuoteDocumentRow = typeof quoteDocumentsTable.$inferSelect;

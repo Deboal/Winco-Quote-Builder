@@ -811,6 +811,56 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Ok"
+  /quotes/{id}/aircraft:
+    post:
+      operationId: addQuoteAircraft
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteAircraftInput"
+      responses:
+        "201":
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
+  /quote-aircraft/{id}:
+    patch:
+      operationId: updateQuoteAircraft
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteAircraftUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
+    delete:
+      operationId: deleteQuoteAircraft
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
   /quotes/{id}/preview:
     get:
       operationId: getQuotePreview
@@ -1426,6 +1476,8 @@ components:
         wincoContactEmail: { type: ["string", "null"] }
         wincoContactPhone: { type: ["string", "null"] }
         dateIssued: { type: ["string", "null"] }
+        startDate: { type: ["string", "null"] }
+        endDate: { type: ["string", "null"] }
         startYear: { type: integer }
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
@@ -1437,7 +1489,7 @@ components:
         updatedAt: { type: ["string", "null"] }
     QuoteInput:
       type: object
-      required: [customer, project, startYear, numYears, pricingPath]
+      required: [customer, project, pricingPath]
       properties:
         customer: { type: string }
         contactName: { type: string }
@@ -1453,6 +1505,8 @@ components:
         wincoContactEmail: { type: string }
         wincoContactPhone: { type: string }
         dateIssued: { type: string }
+        startDate: { type: string }
+        endDate: { type: string }
         startYear: { type: integer }
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
@@ -1476,6 +1530,8 @@ components:
         wincoContactEmail: { type: string }
         wincoContactPhone: { type: string }
         dateIssued: { type: string }
+        startDate: { type: string }
+        endDate: { type: string }
         startYear: { type: integer }
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
@@ -1488,6 +1544,32 @@ components:
           type: array
           items: { type: string }
         termsThreshold: { type: number }
+    QuoteAircraft:
+      type: object
+      required: [id, quoteId, aircraftName, weeksOnProject, avgHoursPerWeek, sortOrder]
+      properties:
+        id: { type: integer }
+        quoteId: { type: integer }
+        aircraftId: { type: ["integer", "null"] }
+        aircraftName: { type: string }
+        weeksOnProject: { type: number }
+        avgHoursPerWeek: { type: number }
+        sortOrder: { type: integer }
+    QuoteAircraftInput:
+      type: object
+      required: [aircraftName, weeksOnProject, avgHoursPerWeek]
+      properties:
+        aircraftId: { type: integer }
+        aircraftName: { type: string }
+        weeksOnProject: { type: number }
+        avgHoursPerWeek: { type: number }
+    QuoteAircraftUpdate:
+      type: object
+      properties:
+        aircraftId: { type: integer }
+        aircraftName: { type: string }
+        weeksOnProject: { type: number }
+        avgHoursPerWeek: { type: number }
     QuoteLineItem:
       type: object
       required: [id, quoteId, year, section, label, units, rate, extension, sortOrder, isCustom]
@@ -1504,6 +1586,7 @@ components:
         sourceNote: { type: ["string", "null"] }
         sortOrder: { type: integer }
         isCustom: { type: boolean }
+        weeksApplied: { type: boolean }
     LineItemInput:
       type: object
       required: [year, section, label, units, rate]
@@ -1554,13 +1637,17 @@ components:
             $ref: "#/components/schemas/LinemanCrewLine"
     QuoteDetail:
       type: object
-      required: [quote, lineItems, lineman, documents]
+      required: [quote, lineItems, lineman, documents, aircraft]
       properties:
         quote: { $ref: "#/components/schemas/Quote" }
         estimateDetails:
           type: array
           items: { type: string }
         termsThreshold: { type: ["number", "null"] }
+        aircraft:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuoteAircraft"
         lineItems:
           type: array
           items:

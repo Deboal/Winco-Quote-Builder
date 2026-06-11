@@ -39,6 +39,10 @@ export interface Quote {
   wincoContactPhone?: string | null;
   /** @nullable */
   dateIssued?: string | null;
+  /** @nullable */
+  startDate?: string | null;
+  /** @nullable */
+  endDate?: string | null;
   startYear: number;
   numYears: number;
   pricingPath: QuotePricingPath;

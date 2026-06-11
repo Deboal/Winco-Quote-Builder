@@ -19,9 +19,19 @@ The generated React Query client calls the exact HTTP method declared in `lib/ap
 Do NOT wrap shared `Layout` inside a `nest` route — `Layout`'s global nav `Link`s then resolve relative to the nested base and break. Use flat routes in the main `Switch` instead, ordering `/quotes/new` before `/quotes/:id` so the literal wins over the param.
 
 # Large-project quotes produce zero line items unless aircraft + margin are set
-`generateLargeProjectLines` guards on both `aircraftId` and `marginTierId`; if either is missing it returns `[]` and generation silently yields no lines. The pricing math is correct (escalate 2024 base cost by `(1+inflation)^years`, sell = cost/(1-margin)); the failure mode is always *missing inputs on the quote*, not the formula.
-**Why:** the quote workspace pricing form must persist `aircraftRequested` (server matches aircraft by name) and `marginTierId` via `PATCH /quotes/:id`. A form built with `defaultValue` and no onChange/save handler looks functional but saves nothing.
-**How to apply:** when a large-project quote shows no lines, check the quote row has `aircraftRequested` + `marginTierId` set before suspecting pricing.ts.
+`generateLargeProjectLines` skips any quote-aircraft row whose `aircraftId` is null (large-project rates are keyed by catalog `aircraftId` via `large_project_cost_basis`), and also yields nothing without a resolvable `marginTierId`. The pricing math is correct (escalate base cost by `(1+inflation)^years`, sell = cost/(1-margin)); the failure mode is always *missing inputs*, not the formula.
+**Why:** ad-hoc aircraft (typed name, no catalog id) have no cost basis, so a large-project quote with only free-text aircraft generates 0 lines even though Standard would price them.
+**How to apply:** for large-project quotes ensure each aircraft row is catalog-linked (`aircraftId` set) and the quote has a margin tier (route falls back to the default tier). Standard pricing does NOT need catalog linkage.
+
+# Quote schedule is date-driven; multiple aircraft per quote
+A quote stores `startDate`/`endDate`; `startYear`/`numYears`/`weeksOnProject` are DERIVED and persisted (server `deriveSchedule`; weeks = ceil-ish `(days/7)` rounded to 2dp). Create seeds one default aircraft spanning the full weeks; `PATCH /quotes/:id` re-derives whenever either date changes. Aircraft live in their own table (`quote_aircraft`, each with `weeksOnProject`+`avgHoursPerWeek`) exposed as `QuoteDetail.aircraft[]`; CRUD is `POST /quotes/:id/aircraft`, `PATCH`/`DELETE /quote-aircraft/:id`, all returning the full envelope.
+**Why:** Task #16 replaced the old Start Year + Duration inputs and single `aircraftRequested` string with a date range + multi-aircraft model; old quotes have null dates/weeks and must still price.
+**How to apply:** auto-gen produces per-aircraft per-year lines (weekly line: td=weeks,units=1; flight-hours line: td=avgHrs,units=weeks) flagged `weeksApplied=true`. See weeksApplied entry for totals.
+
+# weeksApplied controls whether a line is multiplied by project weeks
+`quote_line_items.weeksApplied` decides totals math in BOTH `quotePreview` (projectTotal) and the frontend LineItemsTab (`effExt`): mobdemob lines are NEVER ×weeks; lines with `weeksApplied=true` (aircraft lines, which already bake weeks into their extension) are taken as-is; lines with `weeksApplied=false` (standard weekly/lineman) are ×`baselineWeeks = quote.weeksOnProject || 1`.
+**Why:** old quotes have `weeksOnProject=null` → baselineWeeks=1 → they price exactly as before (back-compat), while new quotes multiply standard weekly lines by derived weeks without double-counting aircraft lines.
+**How to apply:** section subtotals shown in preview are RAW extension sums; only projectTotal/grandTotal apply the weeks logic. Keep preview and frontend `effExt` in lockstep when changing this.
 
 # Union-local fringe units & gross-wage basis
 On `locals`, NEAP-% and `otherPct` are stored as percentage NUMBERS (e.g. `25`, `1.1`); pricing divides by 100. NEAP flat and every other flat fringe (hw/hra/ltd/jatc/otherFlat) are dollars per hour worked. Percentage funds — NEAP-%, `otherPct`, and the automatic NEBF (3%) — are all computed on **gross wages** (reg + OT premium + DT premium), matching the Winco Lineman Rate Calculator; WC stays on the straight-time basis.
@@ -43,6 +53,6 @@ Locals hold open-ended rate years (`local_rate_years`) each with their own fring
 **Why:** an old-year quote should price at the most current schedule, matching the agreed contract; picking the earliest under/over-prices.
 **How to apply:** enforce one rate year per (localId, year) — there is a unique index `local_rate_years_local_year_idx`; POST/PATCH rate-year routes also pre-check and return 409. Duplicates make both year-selection and the list summary ambiguous.
 
-# drizzle-kit push fails on TTY; apply additive DDL with raw SQL
-`pnpm --filter @workspace/db run push` (even `--force`) aborts with "Interactive prompts require a TTY" because drizzle tries to reconcile the raw-SQL `session` table (not in the Drizzle schema) and prompts. 
-**How to apply:** for purely additive schema changes, still edit the Drizzle schema (source of truth) but apply the DDL to the dev DB directly via `psql "$DATABASE_URL"` with `CREATE TABLE/INDEX IF NOT EXISTS`. Do not rely on `push` in this repo.
+# drizzle-kit push fails on TTY AND wants to DROP the session table; apply additive DDL with raw SQL
+`pnpm --filter @workspace/db run push` (even `--force`) aborts with "Interactive prompts require a TTY". Even if driven through a real PTY (e.g. python `pty.fork`), it then hits a data-loss prompt that wants to **DROP the `session` table** — because that table is created at boot via raw SQL and is intentionally NOT in the Drizzle schema, so drizzle sees it as an orphan to delete. Never accept that; dropping it loses live sessions.
+**How to apply:** for purely additive schema changes (e.g. new `local_rate_years`/`local_role_wages` tables arriving via a rebase), still edit the Drizzle schema (source of truth) but apply the DDL to the dev DB directly via `CREATE TABLE/INDEX IF NOT EXISTS` (psql or the `executeSql` callback), leaving `session` untouched. Do not rely on `push` in this repo. The post-merge script runs `push` and will log this prompt failure but still report success — verify the API server boots (rate-year backfill needs the new tables) rather than trusting the script's exit code.

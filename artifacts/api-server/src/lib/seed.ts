@@ -13,11 +13,13 @@ import {
   localRoleWagesTable,
   burdenConfigTable,
   classificationsTable,
+  quotesTable,
+  quoteAircraftTable,
 } from "@workspace/db";
 import type { OtConfig } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { hashPassword } from "./auth";
-import { DEFAULT_OT_CONFIG } from "./pricing";
+import { DEFAULT_OT_CONFIG, DEFAULT_AVG_HOURS } from "./pricing";
 import { logger } from "./logger";
 
 // Legacy aircraft that Winco does not operate. They were seeded before the
@@ -464,4 +466,45 @@ export async function backfillLocalRateYears(): Promise<void> {
     created++;
   }
   logger.info({ created }, "Local rate years backfilled.");
+}
+
+// Backfill: give every existing quote a single quote_aircraft row derived from
+// its legacy aircraftRequested text snapshot, so quotes created before the
+// multi-aircraft feature open and price unchanged. Idempotent — skips any quote
+// that already has at least one aircraft row.
+export async function migrateQuoteAircraft(): Promise<void> {
+  const quotes = await db.select().from(quotesTable);
+  if (!quotes.length) return;
+  const existing = await db.select().from(quoteAircraftTable);
+  const haveRows = new Set(existing.map((a) => a.quoteId));
+  const fleet = await db.select().from(aircraftTable);
+
+  let created = 0;
+  for (const q of quotes) {
+    if (haveRows.has(q.id)) continue;
+    let aircraftId: number | null = null;
+    let aircraftName = q.aircraftRequested?.trim() || "Aircraft 1";
+    if (q.aircraftRequested) {
+      const match = fleet.find(
+        (a) =>
+          a.name.toLowerCase() === q.aircraftRequested!.toLowerCase() ||
+          q.aircraftRequested!.toLowerCase().includes(a.name.toLowerCase()),
+      );
+      if (match) {
+        aircraftId = match.id;
+        aircraftName = match.name;
+      }
+    }
+    await db.insert(quoteAircraftTable).values({
+      quoteId: q.id,
+      aircraftId,
+      aircraftName,
+      weeksOnProject:
+        q.weeksOnProject && q.weeksOnProject > 0 ? q.weeksOnProject : 1,
+      avgHoursPerWeek: DEFAULT_AVG_HOURS,
+      sortOrder: 0,
+    });
+    created++;
+  }
+  if (created) logger.info({ created }, "Backfilled quote aircraft rows.");
 }

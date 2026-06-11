@@ -67,7 +67,16 @@ export async function buildQuotePreview(quoteId: number) {
         .filter((i) => i.section === "lineman")
         .reduce((s, i) => s + i.extension, 0),
     );
-    const projectTotal = round2(mobTotal + (weeklyTotal + linemanTotal) * weeks);
+    // Per-line weeks rule: mobilization is never multiplied by weeks; weekly &
+    // lineman lines whose weeks are already baked in (weeksApplied) are taken
+    // as-is, otherwise multiplied by the project's baseline weeks. This keeps
+    // existing single-duration quotes (all lines weeksApplied=false) identical.
+    const projectTotal = round2(
+      yearItems.reduce((s, i) => {
+        if (i.section === "mobdemob") return s + i.extension;
+        return s + (i.weeksApplied ? i.extension : i.extension * weeks);
+      }, 0),
+    );
     grandTotal += projectTotal;
 
     return {

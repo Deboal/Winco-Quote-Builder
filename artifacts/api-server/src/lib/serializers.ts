@@ -14,6 +14,7 @@ import type {
   ClassificationRow,
   QuoteRow,
   QuoteLineItemRow,
+  QuoteAircraftRow,
   QuoteLinemanDetailRow,
   QuoteDocumentRow,
   AuditLogRow,
@@ -206,6 +207,8 @@ export const mapQuote = (r: QuoteRow) => ({
   wincoContactEmail: r.wincoContactEmail ?? null,
   wincoContactPhone: r.wincoContactPhone ?? null,
   dateIssued: r.dateIssued ?? null,
+  startDate: r.startDate ?? null,
+  endDate: r.endDate ?? null,
   startYear: r.startYear,
   numYears: r.numYears,
   pricingPath: r.pricingPath,
@@ -230,6 +233,17 @@ export const mapLineItem = (r: QuoteLineItemRow) => ({
   sourceNote: r.sourceNote ?? null,
   sortOrder: r.sortOrder,
   isCustom: r.isCustom,
+  weeksApplied: r.weeksApplied,
+});
+
+export const mapQuoteAircraft = (r: QuoteAircraftRow) => ({
+  id: r.id,
+  quoteId: r.quoteId,
+  aircraftId: r.aircraftId ?? null,
+  aircraftName: r.aircraftName,
+  weeksOnProject: r.weeksOnProject,
+  avgHoursPerWeek: r.avgHoursPerWeek,
+  sortOrder: r.sortOrder,
 });
 
 export const mapLinemanDetail = (

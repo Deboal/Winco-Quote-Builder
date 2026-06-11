@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Quote } from './quote';
+import type { QuoteAircraft } from './quoteAircraft';
 import type { QuoteDocument } from './quoteDocument';
 import type { QuoteLineItem } from './quoteLineItem';
 import type { QuoteLinemanDetail } from './quoteLinemanDetail';
@@ -15,6 +16,7 @@ export interface QuoteDetail {
   estimateDetails?: string[];
   /** @nullable */
   termsThreshold?: number | null;
+  aircraft: QuoteAircraft[];
   lineItems: QuoteLineItem[];
   lineman: QuoteLinemanDetail[];
   documents: QuoteDocument[];

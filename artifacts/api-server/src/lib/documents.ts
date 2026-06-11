@@ -5,6 +5,7 @@ import ExcelJS from "exceljs";
 import puppeteer from "puppeteer";
 import type { QuoteRow } from "@workspace/db";
 import { DOCS_DIR } from "./storage";
+import { round2 } from "./money";
 
 const CHARCOAL = "FF212934";
 const GOLD = "FFFCB033";
@@ -126,11 +127,35 @@ function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;");
 }
 
+export interface DocAircraft {
+  aircraftName: string;
+  weeksOnProject: number;
+  avgHoursPerWeek: number;
+}
+
+function dateRangeText(quote: QuoteRow): string {
+  if (quote.startDate && quote.endDate) {
+    return `${quote.startDate} – ${quote.endDate}`;
+  }
+  return quote.dateRange ?? "";
+}
+
+function aircraftSummary(aircraft: DocAircraft[]): string {
+  if (!aircraft.length) return "";
+  return aircraft
+    .map(
+      (a) =>
+        `${a.aircraftName} (${round2(a.weeksOnProject)} wks, ${round2(a.avgHoursPerWeek)} hr/wk)`,
+    )
+    .join("; ");
+}
+
 function buildHtml(
   quote: QuoteRow,
   preview: PreviewData,
   details: string[],
   threshold: number,
+  aircraft: DocAircraft[],
 ): string {
   const winLogo = logoDataUri();
   const custLogo = customerLogoDataUri(quote.customerLogoPath);
@@ -251,9 +276,8 @@ function buildHtml(
       <table class="meta-table" style="width:100%;">
         ${metaRow("Project", quote.project)}
         ${metaRow("Owner", quote.owner ?? "")}
-        ${metaRow("Aircraft Requested", quote.aircraftRequested ?? "")}
-        ${metaRow("Date Range", quote.dateRange ?? "")}
-        ${metaRow("Duration", quote.duration ?? "")}
+        ${metaRow("Aircraft", aircraftSummary(aircraft) || quote.aircraftRequested || "")}
+        ${metaRow("Date Range", dateRangeText(quote))}
         ${metaRow("Work Procedure", quote.workProcedure ?? "")}
       </table>
 
@@ -283,8 +307,9 @@ export async function generatePdf(
   preview: PreviewData,
   details: string[],
   threshold: number,
+  aircraft: DocAircraft[] = [],
 ): Promise<string> {
-  const html = buildHtml(quote, preview, details, threshold);
+  const html = buildHtml(quote, preview, details, threshold, aircraft);
   const browser = await puppeteer.launch({
     headless: true,
     executablePath: resolveChromium(),
@@ -311,6 +336,7 @@ export async function generateExcel(
   quote: QuoteRow,
   preview: PreviewData,
   details: string[],
+  aircraft: DocAircraft[] = [],
 ): Promise<string> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Winco Quote Builder";
@@ -347,9 +373,8 @@ export async function generateExcel(
     ["Date Issued", quote.dateIssued ?? ""],
     ["Project", quote.project],
     ["Owner", quote.owner ?? ""],
-    ["Aircraft Requested", quote.aircraftRequested ?? ""],
-    ["Date Range", quote.dateRange ?? ""],
-    ["Duration", quote.duration ?? ""],
+    ["Aircraft", aircraftSummary(aircraft) || quote.aircraftRequested || ""],
+    ["Date Range", dateRangeText(quote)],
     ["Work Procedure", quote.workProcedure ?? ""],
   ];
   for (const [k, v] of meta) {

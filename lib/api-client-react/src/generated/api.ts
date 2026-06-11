@@ -58,6 +58,8 @@ import type {
   PricingConfig,
   PricingConfigUpdate,
   Quote,
+  QuoteAircraftInput,
+  QuoteAircraftUpdate,
   QuoteDetail,
   QuoteInput,
   QuoteLineItem,
@@ -3446,6 +3448,202 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getDeleteQuoteLinemanMutationOptions(options));
+    }
+
+export const getAddQuoteAircraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/quotes/${id}/aircraft`
+}
+
+export const addQuoteAircraft = async (id: number,
+    quoteAircraftInput: QuoteAircraftInput, options?: RequestInit): Promise<QuoteDetail> => {
+
+  return customFetch<QuoteDetail>(getAddQuoteAircraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      quoteAircraftInput,)
+  }
+);}
+
+
+
+
+export const getAddQuoteAircraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addQuoteAircraft>>, TError,{id: number;data: BodyType<QuoteAircraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addQuoteAircraft>>, TError,{id: number;data: BodyType<QuoteAircraftInput>}, TContext> => {
+
+const mutationKey = ['addQuoteAircraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addQuoteAircraft>>, {id: number;data: BodyType<QuoteAircraftInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addQuoteAircraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddQuoteAircraftMutationResult = NonNullable<Awaited<ReturnType<typeof addQuoteAircraft>>>
+    export type AddQuoteAircraftMutationBody = BodyType<QuoteAircraftInput>
+    export type AddQuoteAircraftMutationError = ErrorType<unknown>
+
+    export const useAddQuoteAircraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addQuoteAircraft>>, TError,{id: number;data: BodyType<QuoteAircraftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addQuoteAircraft>>,
+        TError,
+        {id: number;data: BodyType<QuoteAircraftInput>},
+        TContext
+      > => {
+      return useMutation(getAddQuoteAircraftMutationOptions(options));
+    }
+
+export const getUpdateQuoteAircraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/quote-aircraft/${id}`
+}
+
+export const updateQuoteAircraft = async (id: number,
+    quoteAircraftUpdate: QuoteAircraftUpdate, options?: RequestInit): Promise<QuoteDetail> => {
+
+  return customFetch<QuoteDetail>(getUpdateQuoteAircraftUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      quoteAircraftUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateQuoteAircraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateQuoteAircraft>>, TError,{id: number;data: BodyType<QuoteAircraftUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateQuoteAircraft>>, TError,{id: number;data: BodyType<QuoteAircraftUpdate>}, TContext> => {
+
+const mutationKey = ['updateQuoteAircraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateQuoteAircraft>>, {id: number;data: BodyType<QuoteAircraftUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateQuoteAircraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateQuoteAircraftMutationResult = NonNullable<Awaited<ReturnType<typeof updateQuoteAircraft>>>
+    export type UpdateQuoteAircraftMutationBody = BodyType<QuoteAircraftUpdate>
+    export type UpdateQuoteAircraftMutationError = ErrorType<unknown>
+
+    export const useUpdateQuoteAircraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateQuoteAircraft>>, TError,{id: number;data: BodyType<QuoteAircraftUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateQuoteAircraft>>,
+        TError,
+        {id: number;data: BodyType<QuoteAircraftUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateQuoteAircraftMutationOptions(options));
+    }
+
+export const getDeleteQuoteAircraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/quote-aircraft/${id}`
+}
+
+export const deleteQuoteAircraft = async (id: number, options?: RequestInit): Promise<QuoteDetail> => {
+
+  return customFetch<QuoteDetail>(getDeleteQuoteAircraftUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteQuoteAircraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteQuoteAircraft>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteQuoteAircraft>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteQuoteAircraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteQuoteAircraft>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteQuoteAircraft(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteQuoteAircraftMutationResult = NonNullable<Awaited<ReturnType<typeof deleteQuoteAircraft>>>
+
+    export type DeleteQuoteAircraftMutationError = ErrorType<unknown>
+
+    export const useDeleteQuoteAircraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteQuoteAircraft>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteQuoteAircraft>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteQuoteAircraftMutationOptions(options));
     }
 
 export const getGetQuotePreviewUrl = (id: number,) => {

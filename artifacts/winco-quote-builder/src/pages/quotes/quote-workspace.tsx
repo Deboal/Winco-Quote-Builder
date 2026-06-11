@@ -16,6 +16,9 @@ import {
   useListAircraft,
   useListLocals, 
   useListClassifications,
+  useAddQuoteAircraft,
+  useUpdateQuoteAircraft,
+  useDeleteQuoteAircraft,
   getGetQuoteQueryKey,
   customFetch
 } from "@workspace/api-client-react";
@@ -46,7 +49,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
 import { QuoteUpdateStatus, QuoteLineItemSection } from "@workspace/api-client-react";
-import type { Quote, QuoteLineItem, LineItemInputSection } from "@workspace/api-client-react";
+import type { Quote, QuoteLineItem, QuoteAircraft, LineItemInputSection } from "@workspace/api-client-react";
 import { useState } from "react";
 
 export default function QuoteWorkspace() {
@@ -82,7 +85,7 @@ export default function QuoteWorkspace() {
     return <div className="p-8">Quote not found.</div>;
   }
 
-  const { quote, lineItems, lineman, documents } = quoteDetail;
+  const { quote, lineItems, lineman, documents, aircraft } = quoteDetail;
 
   const handleStatusChange = async (newStatus: QuoteUpdateStatus) => {
     try {
@@ -243,6 +246,7 @@ export default function QuoteWorkspace() {
                 key={quote.id}
                 quote={quote}
                 quoteId={quoteId}
+                aircraft={aircraft}
                 onSaved={() =>
                   queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) })
                 }
@@ -439,7 +443,15 @@ function LineItemsTab({
   generating: boolean;
   onChanged: () => void;
 }) {
-  const grandTotal = lineItems.reduce((sum, l) => sum + l.extension, 0);
+  const baselineWeeks =
+    quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1;
+  const effExt = (l: QuoteLineItem) =>
+    l.section === "mobdemob"
+      ? l.extension
+      : l.weeksApplied
+        ? l.extension
+        : l.extension * baselineWeeks;
+  const grandTotal = lineItems.reduce((sum, l) => sum + effExt(l), 0);
 
   return (
     <Card>
@@ -460,7 +472,7 @@ function LineItemsTab({
           {Array.from({ length: quote.numYears }).map((_, i) => {
             const year = quote.startYear + i;
             const yearItems = lineItems.filter((l) => l.year === year);
-            const yearTotal = yearItems.reduce((sum, l) => sum + l.extension, 0);
+            const yearTotal = yearItems.reduce((sum, l) => sum + effExt(l), 0);
             return (
               <YearLineItems
                 key={year}
@@ -789,19 +801,28 @@ function AddLineItemRow({
   );
 }
 
+function derivedWeeks(startDate: string, endDate: string): number | null {
+  if (!startDate || !endDate) return null;
+  const s = new Date(startDate);
+  const e = new Date(endDate);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
+  const days = Math.floor((e.getTime() - s.getTime()) / 86_400_000) + 1;
+  if (days <= 0) return null;
+  return Math.round((days / 7) * 100) / 100;
+}
+
 function PricingConfigTab({
   quote,
   quoteId,
+  aircraft,
   onSaved,
 }: {
   quote: Quote;
   quoteId: number;
+  aircraft: QuoteAircraft[];
   onSaved: () => void;
 }) {
   const updateQuote = useUpdateQuote();
-  const { data: aircraft = [] } = useListAircraft({
-    query: { queryKey: ["/api/aircraft"] },
-  });
   const { data: marginTiers = [] } = useListMarginTiers({
     query: { queryKey: ["/api/margin-tiers"] },
   });
@@ -809,17 +830,21 @@ function PricingConfigTab({
   const defaultTier = marginTiers.find((t) => t.isDefault);
 
   const [pricingPath, setPricingPath] = useState(quote.pricingPath);
-  const [startYear, setStartYear] = useState(quote.startYear);
-  const [numYears, setNumYears] = useState(quote.numYears);
-  const [aircraftRequested, setAircraftRequested] = useState(quote.aircraftRequested ?? "");
+  const [startDate, setStartDate] = useState(quote.startDate ?? "");
+  const [endDate, setEndDate] = useState(quote.endDate ?? "");
   const [marginTierId, setMarginTierId] = useState<number | null>(quote.marginTierId ?? null);
 
   const isLargeProject = pricingPath === "large_project";
   const effectiveTierId = marginTierId ?? defaultTier?.id ?? null;
+  const weeks = derivedWeeks(startDate, endDate);
 
   const handleSave = async () => {
-    if (isLargeProject && !aircraftRequested) {
-      toast({ title: "Select an aircraft for large project pricing", variant: "destructive" });
+    if (!startDate || !endDate) {
+      toast({ title: "Start and end dates are required", variant: "destructive" });
+      return;
+    }
+    if (endDate < startDate) {
+      toast({ title: "End date must be on or after the start date", variant: "destructive" });
       return;
     }
     try {
@@ -827,13 +852,10 @@ function PricingConfigTab({
         id: quoteId,
         data: {
           pricingPath,
-          startYear,
-          numYears,
-          ...(isLargeProject
-            ? {
-                aircraftRequested,
-                ...(effectiveTierId != null ? { marginTierId: effectiveTierId } : {}),
-              }
+          startDate,
+          endDate,
+          ...(isLargeProject && effectiveTierId != null
+            ? { marginTierId: effectiveTierId }
             : {}),
         },
       });
@@ -845,65 +867,55 @@ function PricingConfigTab({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Pricing Configuration</CardTitle>
-        <CardDescription>Configure how this quote is priced.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label>Pricing Path</Label>
-            <Select
-              value={pricingPath}
-              onValueChange={(v) => setPricingPath(v as Quote["pricingPath"])}
-            >
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="standard">Standard</SelectItem>
-                <SelectItem value="large_project">Large Project</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-2">
-            <Label>Start Year</Label>
-            <Input
-              type="number"
-              value={startYear}
-              onChange={(e) => setStartYear(parseInt(e.target.value, 10) || 0)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>Duration (Years)</Label>
-            <Input
-              type="number"
-              value={numYears}
-              onChange={(e) => setNumYears(parseInt(e.target.value, 10) || 1)}
-            />
-          </div>
-        </div>
-
-        {isLargeProject && (
-          <div className="grid grid-cols-2 gap-4 rounded-md border bg-gray-50 p-4">
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Pricing Configuration</CardTitle>
+          <CardDescription>Configure how this quote is priced.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Aircraft</Label>
+              <Label>Pricing Path</Label>
               <Select
-                value={aircraftRequested || undefined}
-                onValueChange={setAircraftRequested}
+                value={pricingPath}
+                onValueChange={(v) => setPricingPath(v as Quote["pricingPath"])}
               >
-                <SelectTrigger><SelectValue placeholder="Select aircraft" /></SelectTrigger>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {aircraft
-                    .filter((a) => a.active)
-                    .map((a) => (
-                      <SelectItem key={a.id} value={a.name}>
-                        {a.name}
-                      </SelectItem>
-                    ))}
+                  <SelectItem value="standard">Standard</SelectItem>
+                  <SelectItem value="large_project">Large Project</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
+              <Label>Project Start Date</Label>
+              <Input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Project End Date</Label>
+              <Input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Derived Duration</Label>
+              <p className="text-sm text-muted-foreground pt-2">
+                {weeks != null
+                  ? `≈ ${weeks.toFixed(2)} weeks; pricing years derived automatically.`
+                  : "Set valid dates to derive project weeks."}
+              </p>
+            </div>
+          </div>
+
+          {isLargeProject && (
+            <div className="rounded-md border bg-gray-50 p-4 space-y-2">
               <Label>Target Margin</Label>
               <Select
                 value={effectiveTierId != null ? String(effectiveTierId) : undefined}
@@ -919,24 +931,256 @@ function PricingConfigTab({
                   ))}
                 </SelectContent>
               </Select>
+              <p className="text-xs text-muted-foreground">
+                Large project rates escalate the {quote.startYear ? `2024 base cost to ${quote.startYear}` : "base cost"}{" "}
+                at the configured annual inflation (default 5%), then apply the selected target
+                margin (sell = cost ÷ (1 − margin)). Save, then use Auto-Generate Lines.
+              </p>
             </div>
-            <p className="col-span-2 text-xs text-muted-foreground">
-              Large project rates escalate the {startYear ? `2024 base cost to ${startYear}` : "base cost"}{" "}
-              at the configured annual inflation (default 5%), then apply the selected target
-              margin (sell = cost ÷ (1 − margin)). Save, then use Auto-Generate Lines.
-            </p>
+          )}
+
+          <Button onClick={handleSave} disabled={updateQuote.isPending}>
+            {updateQuote.isPending ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4 mr-2" />
+            )}
+            Save Pricing
+          </Button>
+        </CardContent>
+      </Card>
+
+      <AircraftManager quoteId={quoteId} quoteAircraft={aircraft} onChanged={onSaved} />
+    </div>
+  );
+}
+
+function AircraftManager({
+  quoteId,
+  quoteAircraft,
+  onChanged,
+}: {
+  quoteId: number;
+  quoteAircraft: QuoteAircraft[];
+  onChanged: () => void;
+}) {
+  const { data: catalog = [] } = useListAircraft({
+    query: { queryKey: ["/api/aircraft"] },
+  });
+  const addAircraft = useAddQuoteAircraft();
+
+  const [adding, setAdding] = useState(false);
+  const [selectedName, setSelectedName] = useState<string>("");
+  const [weeks, setWeeks] = useState("1");
+  const [avgHours, setAvgHours] = useState("18");
+
+  const handleAdd = async () => {
+    if (!selectedName) {
+      toast({ title: "Select an aircraft", variant: "destructive" });
+      return;
+    }
+    const cat = catalog.find((a) => a.name === selectedName);
+    try {
+      await addAircraft.mutateAsync({
+        id: quoteId,
+        data: {
+          aircraftId: cat?.id,
+          aircraftName: selectedName,
+          weeksOnProject: parseFloat(weeks) || 0,
+          avgHoursPerWeek: parseFloat(avgHours) || 0,
+        },
+      });
+      setAdding(false);
+      setSelectedName("");
+      setWeeks("1");
+      setAvgHours("18");
+      onChanged();
+      toast({ title: "Aircraft added" });
+    } catch {
+      toast({ title: "Failed to add aircraft", variant: "destructive" });
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <div>
+          <CardTitle>Aircraft</CardTitle>
+          <CardDescription>
+            Each aircraft generates per-year flight-hour and weekly lines when you auto-generate.
+          </CardDescription>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => setAdding((v) => !v)}>
+          <Plus className="w-4 h-4 mr-2" /> Add Aircraft
+        </Button>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b">
+              <tr>
+                <th className="px-2 py-2 text-left">Aircraft</th>
+                <th className="px-2 py-2 text-right w-32">Weeks</th>
+                <th className="px-2 py-2 text-right w-40">Avg Hrs / Week</th>
+                <th className="px-2 py-2 text-right w-24">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {quoteAircraft.map((a) => (
+                <AircraftRow key={a.id} row={a} onChanged={onChanged} />
+              ))}
+              {quoteAircraft.length === 0 && !adding && (
+                <tr>
+                  <td colSpan={4} className="px-2 py-4 text-center text-muted-foreground">
+                    No aircraft yet. Use "Add Aircraft".
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {adding && (
+          <div className="grid grid-cols-4 gap-3 rounded-md border bg-gray-50 p-4 items-end">
+            <div className="space-y-2 col-span-2">
+              <Label>Aircraft</Label>
+              <Select value={selectedName || undefined} onValueChange={setSelectedName}>
+                <SelectTrigger><SelectValue placeholder="Select aircraft" /></SelectTrigger>
+                <SelectContent>
+                  {catalog
+                    .filter((a) => a.active)
+                    .map((a) => (
+                      <SelectItem key={a.id} value={a.name}>
+                        {a.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Weeks</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={weeks}
+                onChange={(e) => setWeeks(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Avg Hrs / Week</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={avgHours}
+                onChange={(e) => setAvgHours(e.target.value)}
+              />
+            </div>
+            <div className="col-span-4 flex gap-2">
+              <Button size="sm" onClick={handleAdd} disabled={addAircraft.isPending}>
+                {addAircraft.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Plus className="w-4 h-4 mr-2" />
+                )}
+                Add
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
+                Cancel
+              </Button>
+            </div>
           </div>
         )}
-
-        <Button onClick={handleSave} disabled={updateQuote.isPending}>
-          {updateQuote.isPending ? (
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-          ) : (
-            <Save className="w-4 h-4 mr-2" />
-          )}
-          Save Pricing
-        </Button>
       </CardContent>
     </Card>
+  );
+}
+
+function AircraftRow({
+  row,
+  onChanged,
+}: {
+  row: QuoteAircraft;
+  onChanged: () => void;
+}) {
+  const updateAircraft = useUpdateQuoteAircraft();
+  const deleteAircraft = useDeleteQuoteAircraft();
+  const [weeks, setWeeks] = useState(String(row.weeksOnProject));
+  const [avgHours, setAvgHours] = useState(String(row.avgHoursPerWeek));
+
+  const dirty =
+    weeks !== String(row.weeksOnProject) || avgHours !== String(row.avgHoursPerWeek);
+
+  const handleSave = async () => {
+    try {
+      await updateAircraft.mutateAsync({
+        id: row.id,
+        data: {
+          weeksOnProject: parseFloat(weeks) || 0,
+          avgHoursPerWeek: parseFloat(avgHours) || 0,
+        },
+      });
+      onChanged();
+      toast({ title: "Aircraft updated" });
+    } catch {
+      toast({ title: "Failed to update aircraft", variant: "destructive" });
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      await deleteAircraft.mutateAsync({ id: row.id });
+      onChanged();
+      toast({ title: "Aircraft removed" });
+    } catch {
+      toast({ title: "Failed to remove aircraft", variant: "destructive" });
+    }
+  };
+
+  return (
+    <tr>
+      <td className="px-2 py-2">{row.aircraftName}</td>
+      <td className="px-2 py-2 text-right">
+        <Input
+          type="number"
+          step="0.01"
+          className="h-8 text-right"
+          value={weeks}
+          onChange={(e) => setWeeks(e.target.value)}
+        />
+      </td>
+      <td className="px-2 py-2 text-right">
+        <Input
+          type="number"
+          step="0.01"
+          className="h-8 text-right"
+          value={avgHours}
+          onChange={(e) => setAvgHours(e.target.value)}
+        />
+      </td>
+      <td className="px-2 py-2 text-right">
+        <div className="flex justify-end gap-1">
+          {dirty && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8"
+              onClick={handleSave}
+              disabled={updateAircraft.isPending}
+            >
+              <Save className="w-3 h-3" />
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 text-destructive"
+            onClick={handleDelete}
+            disabled={deleteAircraft.isPending}
+          >
+            <Trash2 className="w-3 h-3" />
+          </Button>
+        </div>
+      </td>
+    </tr>
   );
 }

@@ -22,8 +22,10 @@ export interface QuoteInput {
   wincoContactEmail?: string;
   wincoContactPhone?: string;
   dateIssued?: string;
-  startYear: number;
-  numYears: number;
+  startDate?: string;
+  endDate?: string;
+  startYear?: number;
+  numYears?: number;
   pricingPath: QuoteInputPricingPath;
   rateScheduleId?: number;
   marginTierId?: number;

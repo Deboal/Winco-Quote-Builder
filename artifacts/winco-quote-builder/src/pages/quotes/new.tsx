@@ -21,13 +21,28 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { Link } from "wouter";
 
-const newQuoteSchema = z.object({
-  customer: z.string().min(1, "Customer name is required"),
-  project: z.string().min(1, "Project name is required"),
-  startYear: z.coerce.number().min(2000).max(2100),
-  numYears: z.coerce.number().min(1).max(10),
-  pricingPath: z.nativeEnum(QuoteInputPricingPath),
-});
+const newQuoteSchema = z
+  .object({
+    customer: z.string().min(1, "Customer name is required"),
+    project: z.string().min(1, "Project name is required"),
+    startDate: z.string().min(1, "Start date is required"),
+    endDate: z.string().min(1, "End date is required"),
+    pricingPath: z.nativeEnum(QuoteInputPricingPath),
+  })
+  .refine((v) => v.endDate >= v.startDate, {
+    message: "End date must be on or after the start date",
+    path: ["endDate"],
+  });
+
+function derivedWeeks(startDate: string, endDate: string): number | null {
+  if (!startDate || !endDate) return null;
+  const s = new Date(startDate);
+  const e = new Date(endDate);
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
+  const days = Math.floor((e.getTime() - s.getTime()) / 86_400_000) + 1;
+  if (days <= 0) return null;
+  return Math.round((days / 7) * 100) / 100;
+}
 
 export default function NewQuote() {
   const [_, setLocation] = useLocation();
@@ -38,11 +53,15 @@ export default function NewQuote() {
     defaultValues: {
       customer: "",
       project: "",
-      startYear: new Date().getFullYear(),
-      numYears: 1,
+      startDate: "",
+      endDate: "",
       pricingPath: QuoteInputPricingPath.standard,
     },
   });
+
+  const startDate = form.watch("startDate");
+  const endDate = form.watch("endDate");
+  const weeks = derivedWeeks(startDate, endDate);
 
   async function onSubmit(values: z.infer<typeof newQuoteSchema>) {
     try {
@@ -104,12 +123,12 @@ export default function NewQuote() {
                 
                 <FormField
                   control={form.control}
-                  name="startYear"
+                  name="startDate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Start Year</FormLabel>
+                      <FormLabel>Project Start Date</FormLabel>
                       <FormControl>
-                        <Input type="number" {...field} />
+                        <Input type="date" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -117,14 +136,18 @@ export default function NewQuote() {
                 />
                 <FormField
                   control={form.control}
-                  name="numYears"
+                  name="endDate"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Duration (Years)</FormLabel>
+                      <FormLabel>Project End Date</FormLabel>
                       <FormControl>
-                        <Input type="number" min="1" max="10" {...field} />
+                        <Input type="date" {...field} />
                       </FormControl>
-                      <FormDescription>How many years to forecast pricing for.</FormDescription>
+                      <FormDescription>
+                        {weeks != null
+                          ? `≈ ${weeks.toFixed(2)} weeks on project; pricing years are derived automatically.`
+                          : "Weeks on project and pricing years are derived from these dates."}
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

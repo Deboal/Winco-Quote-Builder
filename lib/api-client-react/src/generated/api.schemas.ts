@@ -567,6 +567,10 @@ export interface Quote {
   wincoContactPhone?: string | null;
   /** @nullable */
   dateIssued?: string | null;
+  /** @nullable */
+  startDate?: string | null;
+  /** @nullable */
+  endDate?: string | null;
   startYear: number;
   numYears: number;
   pricingPath: QuotePricingPath;
@@ -606,8 +610,10 @@ export interface QuoteInput {
   wincoContactEmail?: string;
   wincoContactPhone?: string;
   dateIssued?: string;
-  startYear: number;
-  numYears: number;
+  startDate?: string;
+  endDate?: string;
+  startYear?: number;
+  numYears?: number;
   pricingPath: QuoteInputPricingPath;
   rateScheduleId?: number;
   marginTierId?: number;
@@ -646,6 +652,8 @@ export interface QuoteUpdate {
   wincoContactEmail?: string;
   wincoContactPhone?: string;
   dateIssued?: string;
+  startDate?: string;
+  endDate?: string;
   startYear?: number;
   numYears?: number;
   pricingPath?: QuoteUpdatePricingPath;
@@ -656,6 +664,31 @@ export interface QuoteUpdate {
   rateVersionNote?: string;
   estimateDetails?: string[];
   termsThreshold?: number;
+}
+
+export interface QuoteAircraft {
+  id: number;
+  quoteId: number;
+  /** @nullable */
+  aircraftId?: number | null;
+  aircraftName: string;
+  weeksOnProject: number;
+  avgHoursPerWeek: number;
+  sortOrder: number;
+}
+
+export interface QuoteAircraftInput {
+  aircraftId?: number;
+  aircraftName: string;
+  weeksOnProject: number;
+  avgHoursPerWeek: number;
+}
+
+export interface QuoteAircraftUpdate {
+  aircraftId?: number;
+  aircraftName?: string;
+  weeksOnProject?: number;
+  avgHoursPerWeek?: number;
 }
 
 export type QuoteLineItemSection = typeof QuoteLineItemSection[keyof typeof QuoteLineItemSection];
@@ -681,6 +714,7 @@ export interface QuoteLineItem {
   sourceNote?: string | null;
   sortOrder: number;
   isCustom: boolean;
+  weeksApplied?: boolean;
 }
 
 export type LineItemInputSection = typeof LineItemInputSection[keyof typeof LineItemInputSection];
@@ -759,6 +793,7 @@ export interface QuoteDetail {
   estimateDetails?: string[];
   /** @nullable */
   termsThreshold?: number | null;
+  aircraft: QuoteAircraft[];
   lineItems: QuoteLineItem[];
   lineman: QuoteLinemanDetail[];
   documents: QuoteDocument[];

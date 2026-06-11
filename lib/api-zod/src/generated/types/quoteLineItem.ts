@@ -21,4 +21,5 @@ export interface QuoteLineItem {
   sourceNote?: string | null;
   sortOrder: number;
   isCustom: boolean;
+  weeksApplied?: boolean;
 }

@@ -4,6 +4,7 @@ import {
   db,
   quotesTable,
   quoteLineItemsTable,
+  quoteAircraftTable,
   quoteLinemanDetailTable,
   quoteDocumentsTable,
   rateSchedulesTable,
@@ -27,6 +28,11 @@ import {
   AddQuoteLinemanBody,
   AddQuoteLinemanParams,
   DeleteQuoteLinemanParams,
+  AddQuoteAircraftBody,
+  AddQuoteAircraftParams,
+  UpdateQuoteAircraftBody,
+  UpdateQuoteAircraftParams,
+  DeleteQuoteAircraftParams,
   GetQuotePreviewParams,
   ProduceQuoteDocumentsParams,
   EmailQuoteBody,
@@ -42,6 +48,10 @@ import {
   generateStandardLines,
   generateLargeProjectLines,
   computeLineman,
+  deriveSchedule,
+  resolveAircraftSpecs,
+  buildDefaultAircraftSpec,
+  DEFAULT_AVG_HOURS,
 } from "../lib/pricing";
 import { coerceOt } from "./lineman";
 import { round2 } from "../lib/money";
@@ -59,6 +69,13 @@ router.get("/quotes", requireAuth, async (_req, res) => {
 router.post("/quotes", requireEditor, async (req, res) => {
   const body = parseBody(CreateQuoteBody, req.body, res);
   if (!body) return;
+  // Prefer dates: derive startYear / numYears / weeks from them, falling back to
+  // any explicitly provided legacy fields.
+  const derived = deriveSchedule(body.startDate, body.endDate);
+  const startYear =
+    derived.startYear ?? body.startYear ?? new Date().getFullYear();
+  const numYears = derived.numYears ?? body.numYears ?? 1;
+  const weeksOnProject = derived.weeks ?? body.weeksOnProject ?? null;
   const [inserted] = await db
     .insert(quotesTable)
     .values({
@@ -72,17 +89,19 @@ router.post("/quotes", requireEditor, async (req, res) => {
       aircraftRequested: body.aircraftRequested ?? null,
       dateRange: body.dateRange ?? null,
       duration: body.duration ?? null,
+      startDate: body.startDate ?? null,
+      endDate: body.endDate ?? null,
       workProcedure: body.workProcedure ?? null,
       issuedBy: body.issuedBy ?? req.currentUser?.name ?? null,
       wincoContactEmail: body.wincoContactEmail ?? null,
       wincoContactPhone: body.wincoContactPhone ?? "503.678.6060",
       dateIssued: body.dateIssued ?? null,
-      startYear: body.startYear,
-      numYears: body.numYears,
+      startYear,
+      numYears,
       pricingPath: body.pricingPath,
       rateScheduleId: body.rateScheduleId ?? null,
       marginTierId: body.marginTierId ?? null,
-      weeksOnProject: body.weeksOnProject ?? null,
+      weeksOnProject,
       status: "draft",
       createdBy: req.currentUser?.id ?? null,
     })
@@ -93,6 +112,16 @@ router.post("/quotes", requireEditor, async (req, res) => {
     .set({ quoteNumber })
     .where(eq(quotesTable.id, inserted.id))
     .returning();
+  // Seed one default aircraft so the quote is immediately priceable.
+  const defaultSpec = await buildDefaultAircraftSpec(row);
+  await db.insert(quoteAircraftTable).values({
+    quoteId: row.id,
+    aircraftId: defaultSpec.aircraftId,
+    aircraftName: defaultSpec.aircraftName,
+    weeksOnProject: defaultSpec.weeksOnProject,
+    avgHoursPerWeek: defaultSpec.avgHoursPerWeek,
+    sortOrder: 0,
+  });
   await writeAudit(req, {
     action: "INSERT",
     tableName: "quotes",
@@ -146,6 +175,8 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "aircraftRequested",
     "dateRange",
     "duration",
+    "startDate",
+    "endDate",
     "workProcedure",
     "issuedBy",
     "wincoContactEmail",
@@ -163,6 +194,16 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "termsThreshold",
   ] as const) {
     if (body[k] !== undefined) update[k] = body[k];
+  }
+  // When either date changes, re-derive startYear / numYears / weeks from the
+  // resulting date pair (overriding any directly-supplied legacy values).
+  if (body.startDate !== undefined || body.endDate !== undefined) {
+    const newStart = body.startDate ?? prev.startDate;
+    const newEnd = body.endDate ?? prev.endDate;
+    const d = deriveSchedule(newStart, newEnd);
+    if (d.startYear !== undefined) update.startYear = d.startYear;
+    if (d.numYears !== undefined) update.numYears = d.numYears;
+    if (d.weeks !== undefined) update.weeksOnProject = d.weeks;
   }
   await db.update(quotesTable).set(update).where(eq(quotesTable.id, params.data.id));
   await writeAudit(req, {
@@ -227,6 +268,9 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     }
   }
 
+  // Load this quote's aircraft (synthesizing a default for legacy quotes).
+  const specs = await resolveAircraftSpecs(quote);
+
   let lines = [] as Awaited<ReturnType<typeof generateStandardLines>>;
   if (quote.pricingPath === "standard") {
     let scheduleId = quote.rateScheduleId;
@@ -242,23 +286,13 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       res.status(400).json({ error: "No rate schedule available" });
       return;
     }
-    lines = await generateStandardLines(scheduleId, quote.startYear, quote.numYears);
+    lines = await generateStandardLines(
+      scheduleId,
+      quote.startYear,
+      quote.numYears,
+      specs,
+    );
   } else {
-    // large_project: match aircraft by requested name
-    let aircraftId: number | null = null;
-    let aircraftName = quote.aircraftRequested ?? null;
-    if (quote.aircraftRequested) {
-      const aircraft = await db.select().from(aircraftTable);
-      const match = aircraft.find(
-        (a) =>
-          a.name.toLowerCase() === quote.aircraftRequested!.toLowerCase() ||
-          quote.aircraftRequested!.toLowerCase().includes(a.name.toLowerCase()),
-      );
-      if (match) {
-        aircraftId = match.id;
-        aircraftName = match.name;
-      }
-    }
     let marginTierId = quote.marginTierId;
     if (marginTierId == null) {
       const [def] = await db
@@ -269,8 +303,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       marginTierId = def?.id ?? null;
     }
     lines = await generateLargeProjectLines(
-      aircraftName,
-      aircraftId,
+      specs,
       marginTierId,
       quote.startYear,
       quote.numYears,
@@ -290,6 +323,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
         extension: l.extension,
         sourceNote: l.sourceNote,
         sortOrder: l.sortOrder,
+        weeksApplied: l.weeksApplied,
         isCustom: false,
       })),
     );
@@ -411,6 +445,114 @@ router.delete("/quote-line-items/:id", requireEditor, async (req, res) => {
     recordId: params.data.id,
   });
   res.json({ ok: true });
+});
+
+// ---- Quote aircraft ----
+router.post("/quotes/:id/aircraft", requireEditor, async (req, res) => {
+  const params = AddQuoteAircraftParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(AddQuoteAircraftBody, req.body, res);
+  if (!body) return;
+  const [quote] = await db
+    .select()
+    .from(quotesTable)
+    .where(eq(quotesTable.id, params.data.id))
+    .limit(1);
+  if (!quote) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+  const [maxRow] = await db
+    .select({ sortOrder: quoteAircraftTable.sortOrder })
+    .from(quoteAircraftTable)
+    .where(eq(quoteAircraftTable.quoteId, params.data.id))
+    .orderBy(desc(quoteAircraftTable.sortOrder))
+    .limit(1);
+  const [row] = await db
+    .insert(quoteAircraftTable)
+    .values({
+      quoteId: params.data.id,
+      aircraftId: body.aircraftId ?? null,
+      aircraftName: body.aircraftName,
+      weeksOnProject: body.weeksOnProject,
+      avgHoursPerWeek: body.avgHoursPerWeek ?? DEFAULT_AVG_HOURS,
+      sortOrder: (maxRow?.sortOrder ?? -1) + 1,
+    })
+    .returning();
+  await writeAudit(req, {
+    action: "INSERT",
+    tableName: "quote_aircraft",
+    recordId: row.id,
+    newValue: { quoteId: params.data.id, aircraftName: row.aircraftName },
+  });
+  const envelope = await buildQuoteEnvelope(params.data.id);
+  res.status(201).json(envelope);
+});
+
+router.patch("/quote-aircraft/:id", requireEditor, async (req, res) => {
+  const params = UpdateQuoteAircraftParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(UpdateQuoteAircraftBody, req.body, res);
+  if (!body) return;
+  const [prev] = await db
+    .select()
+    .from(quoteAircraftTable)
+    .where(eq(quoteAircraftTable.id, params.data.id))
+    .limit(1);
+  if (!prev) {
+    res.status(404).json({ error: "Aircraft not found" });
+    return;
+  }
+  const update: Record<string, unknown> = {};
+  if (body.aircraftId !== undefined) update.aircraftId = body.aircraftId;
+  if (body.aircraftName !== undefined) update.aircraftName = body.aircraftName;
+  if (body.weeksOnProject !== undefined) update.weeksOnProject = body.weeksOnProject;
+  if (body.avgHoursPerWeek !== undefined) update.avgHoursPerWeek = body.avgHoursPerWeek;
+  if (Object.keys(update).length) {
+    await db
+      .update(quoteAircraftTable)
+      .set(update)
+      .where(eq(quoteAircraftTable.id, params.data.id));
+  }
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "quote_aircraft",
+    recordId: params.data.id,
+    previousValue: { aircraftName: prev.aircraftName },
+  });
+  const envelope = await buildQuoteEnvelope(prev.quoteId);
+  res.json(envelope);
+});
+
+router.delete("/quote-aircraft/:id", requireEditor, async (req, res) => {
+  const params = DeleteQuoteAircraftParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [prev] = await db
+    .select()
+    .from(quoteAircraftTable)
+    .where(eq(quoteAircraftTable.id, params.data.id))
+    .limit(1);
+  if (!prev) {
+    res.status(404).json({ error: "Aircraft not found" });
+    return;
+  }
+  await db.delete(quoteAircraftTable).where(eq(quoteAircraftTable.id, params.data.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "quote_aircraft",
+    recordId: params.data.id,
+  });
+  const envelope = await buildQuoteEnvelope(prev.quoteId);
+  res.json(envelope);
 });
 
 // ---- Lineman ----
@@ -557,9 +699,20 @@ router.post("/quotes/:id/produce", requireEditor, async (req, res) => {
   const threshold =
     quote.termsThreshold ?? config?.perDiemDirectbillThreshold ?? 284;
   const details = quote.estimateDetails ?? [];
+  const aircraftRows = await db
+    .select()
+    .from(quoteAircraftTable)
+    .where(eq(quoteAircraftTable.quoteId, quote.id));
+  const aircraft = aircraftRows
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+    .map((a) => ({
+      aircraftName: a.aircraftName,
+      weeksOnProject: a.weeksOnProject,
+      avgHoursPerWeek: a.avgHoursPerWeek,
+    }));
 
-  const pdfPath = await generatePdf(quote, preview, details, threshold);
-  const xlsxPath = await generateExcel(quote, preview, details);
+  const pdfPath = await generatePdf(quote, preview, details, threshold, aircraft);
+  const xlsxPath = await generateExcel(quote, preview, details, aircraft);
 
   // Replace existing documents for this quote.
   await db

@@ -2,6 +2,7 @@ import {
   db,
   quotesTable,
   quoteLineItemsTable,
+  quoteAircraftTable,
   quoteLinemanDetailTable,
   quoteDocumentsTable,
   localsTable,
@@ -11,6 +12,7 @@ import { eq } from "drizzle-orm";
 import {
   mapQuote,
   mapLineItem,
+  mapQuoteAircraft,
   mapLinemanDetail,
   mapDocument,
 } from "./serializers";
@@ -23,12 +25,16 @@ export async function buildQuoteEnvelope(quoteId: number) {
     .limit(1);
   if (!quote) return null;
 
-  const [lineItems, linemanRows, documents, locals, classes] =
+  const [lineItems, aircraftRows, linemanRows, documents, locals, classes] =
     await Promise.all([
       db
         .select()
         .from(quoteLineItemsTable)
         .where(eq(quoteLineItemsTable.quoteId, quoteId)),
+      db
+        .select()
+        .from(quoteAircraftTable)
+        .where(eq(quoteAircraftTable.quoteId, quoteId)),
       db
         .select()
         .from(quoteLinemanDetailTable)
@@ -48,6 +54,9 @@ export async function buildQuoteEnvelope(quoteId: number) {
     quote: mapQuote(quote),
     estimateDetails: quote.estimateDetails ?? [],
     termsThreshold: quote.termsThreshold ?? null,
+    aircraft: aircraftRows
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
+      .map(mapQuoteAircraft),
     lineItems: lineItems
       .sort((a, b) => a.year - b.year || a.sortOrder - b.sortOrder)
       .map(mapLineItem),

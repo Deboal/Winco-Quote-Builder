@@ -7,6 +7,7 @@ import {
   migrateFleetToMd500530,
   syncLocals,
   backfillLocalRateYears,
+  migrateQuoteAircraft,
 } from "./lib/seed";
 
 async function ensureSessionTable(): Promise<void> {
@@ -62,6 +63,11 @@ async function main(): Promise<void> {
     await backfillLocalRateYears();
   } catch (err) {
     logger.error({ err }, "Local rate-year backfill failed");
+  }
+  try {
+    await migrateQuoteAircraft();
+  } catch (err) {
+    logger.error({ err }, "Quote aircraft backfill failed");
   }
 
   app.listen(port, (err) => {
