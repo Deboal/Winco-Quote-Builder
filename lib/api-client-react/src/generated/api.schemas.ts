@@ -280,10 +280,34 @@ export interface OtConfig {
   holMult?: number;
 }
 
+export type LocalAmfType = typeof LocalAmfType[keyof typeof LocalAmfType];
+
+
+export const LocalAmfType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalUhealthType = typeof LocalUhealthType[keyof typeof LocalUhealthType];
+
+
+export const LocalUhealthType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
 export type LocalNeapType = typeof LocalNeapType[keyof typeof LocalNeapType];
 
 
 export const LocalNeapType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalUosheType = typeof LocalUosheType[keyof typeof LocalUosheType];
+
+
+export const LocalUosheType = {
   flat: 'flat',
   pct: 'pct',
 } as const;
@@ -297,14 +321,21 @@ export interface Local {
   /** @nullable */
   region?: string | null;
   hourlyWage?: number;
-  hw?: number;
+  amfType?: LocalAmfType;
+  amfAmount?: number;
+  uhealthType?: LocalUhealthType;
+  uhealthAmount?: number;
   neapType?: LocalNeapType;
   neapAmount?: number;
+  uosheType?: LocalUosheType;
+  uosheAmount?: number;
   hra?: number;
-  ltd?: number;
+  lineco?: number;
+  ullmcc?: number;
+  nlmcc?: number;
+  uind?: number;
   jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
+  nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
   archived?: boolean;
@@ -320,10 +351,50 @@ export interface Local {
   latestJourneymanWage?: number | null;
 }
 
+export type LocalInputAmfType = typeof LocalInputAmfType[keyof typeof LocalInputAmfType];
+
+
+export const LocalInputAmfType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalInputUhealthType = typeof LocalInputUhealthType[keyof typeof LocalInputUhealthType];
+
+
+export const LocalInputUhealthType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
 export type LocalInputNeapType = typeof LocalInputNeapType[keyof typeof LocalInputNeapType];
 
 
 export const LocalInputNeapType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalInputUosheType = typeof LocalInputUosheType[keyof typeof LocalInputUosheType];
+
+
+export const LocalInputUosheType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalRateYearInputAmfType = typeof LocalRateYearInputAmfType[keyof typeof LocalRateYearInputAmfType];
+
+
+export const LocalRateYearInputAmfType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalRateYearInputUhealthType = typeof LocalRateYearInputUhealthType[keyof typeof LocalRateYearInputUhealthType];
+
+
+export const LocalRateYearInputUhealthType = {
   flat: 'flat',
   pct: 'pct',
 } as const;
@@ -336,6 +407,14 @@ export const LocalRateYearInputNeapType = {
   pct: 'pct',
 } as const;
 
+export type LocalRateYearInputUosheType = typeof LocalRateYearInputUosheType[keyof typeof LocalRateYearInputUosheType];
+
+
+export const LocalRateYearInputUosheType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
 export interface LocalRoleWage {
   classificationId: number;
   hourlyWage: number;
@@ -343,14 +422,21 @@ export interface LocalRoleWage {
 
 export interface LocalRateYearInput {
   year: number;
-  hw?: number;
+  amfType?: LocalRateYearInputAmfType;
+  amfAmount?: number;
+  uhealthType?: LocalRateYearInputUhealthType;
+  uhealthAmount?: number;
   neapType?: LocalRateYearInputNeapType;
   neapAmount?: number;
+  uosheType?: LocalRateYearInputUosheType;
+  uosheAmount?: number;
   hra?: number;
-  ltd?: number;
+  lineco?: number;
+  ullmcc?: number;
+  nlmcc?: number;
+  uind?: number;
   jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
+  nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
   effectiveDate?: string;
@@ -365,14 +451,21 @@ export interface LocalInput {
   agreement?: string;
   region?: string;
   hourlyWage?: number;
-  hw?: number;
+  amfType?: LocalInputAmfType;
+  amfAmount?: number;
+  uhealthType?: LocalInputUhealthType;
+  uhealthAmount?: number;
   neapType?: LocalInputNeapType;
   neapAmount?: number;
+  uosheType?: LocalInputUosheType;
+  uosheAmount?: number;
   hra?: number;
-  ltd?: number;
+  lineco?: number;
+  ullmcc?: number;
+  nlmcc?: number;
+  uind?: number;
   jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
+  nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
   effectiveDate?: string;
@@ -381,10 +474,34 @@ export interface LocalInput {
   rateYears?: LocalRateYearInput[];
 }
 
+export type LocalUpdateAmfType = typeof LocalUpdateAmfType[keyof typeof LocalUpdateAmfType];
+
+
+export const LocalUpdateAmfType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalUpdateUhealthType = typeof LocalUpdateUhealthType[keyof typeof LocalUpdateUhealthType];
+
+
+export const LocalUpdateUhealthType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
 export type LocalUpdateNeapType = typeof LocalUpdateNeapType[keyof typeof LocalUpdateNeapType];
 
 
 export const LocalUpdateNeapType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalUpdateUosheType = typeof LocalUpdateUosheType[keyof typeof LocalUpdateUosheType];
+
+
+export const LocalUpdateUosheType = {
   flat: 'flat',
   pct: 'pct',
 } as const;
@@ -395,14 +512,21 @@ export interface LocalUpdate {
   agreement?: string;
   region?: string;
   hourlyWage?: number;
-  hw?: number;
+  amfType?: LocalUpdateAmfType;
+  amfAmount?: number;
+  uhealthType?: LocalUpdateUhealthType;
+  uhealthAmount?: number;
   neapType?: LocalUpdateNeapType;
   neapAmount?: number;
+  uosheType?: LocalUpdateUosheType;
+  uosheAmount?: number;
   hra?: number;
-  ltd?: number;
+  lineco?: number;
+  ullmcc?: number;
+  nlmcc?: number;
+  uind?: number;
   jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
+  nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
   archived?: boolean;
@@ -410,6 +534,22 @@ export interface LocalUpdate {
   source?: string;
   notes?: string;
 }
+
+export type LocalRateYearAmfType = typeof LocalRateYearAmfType[keyof typeof LocalRateYearAmfType];
+
+
+export const LocalRateYearAmfType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalRateYearUhealthType = typeof LocalRateYearUhealthType[keyof typeof LocalRateYearUhealthType];
+
+
+export const LocalRateYearUhealthType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
 
 export type LocalRateYearNeapType = typeof LocalRateYearNeapType[keyof typeof LocalRateYearNeapType];
 
@@ -419,18 +559,33 @@ export const LocalRateYearNeapType = {
   pct: 'pct',
 } as const;
 
+export type LocalRateYearUosheType = typeof LocalRateYearUosheType[keyof typeof LocalRateYearUosheType];
+
+
+export const LocalRateYearUosheType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
 export interface LocalRateYear {
   id: number;
   localId: number;
   year: number;
-  hw?: number;
+  amfType?: LocalRateYearAmfType;
+  amfAmount?: number;
+  uhealthType?: LocalRateYearUhealthType;
+  uhealthAmount?: number;
   neapType?: LocalRateYearNeapType;
   neapAmount?: number;
+  uosheType?: LocalRateYearUosheType;
+  uosheAmount?: number;
   hra?: number;
-  ltd?: number;
+  lineco?: number;
+  ullmcc?: number;
+  nlmcc?: number;
+  uind?: number;
   jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
+  nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
   /** @nullable */
@@ -442,6 +597,22 @@ export interface LocalRateYear {
   roleWages: LocalRoleWage[];
 }
 
+export type LocalRateYearUpdateAmfType = typeof LocalRateYearUpdateAmfType[keyof typeof LocalRateYearUpdateAmfType];
+
+
+export const LocalRateYearUpdateAmfType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export type LocalRateYearUpdateUhealthType = typeof LocalRateYearUpdateUhealthType[keyof typeof LocalRateYearUpdateUhealthType];
+
+
+export const LocalRateYearUpdateUhealthType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
 export type LocalRateYearUpdateNeapType = typeof LocalRateYearUpdateNeapType[keyof typeof LocalRateYearUpdateNeapType];
 
 
@@ -450,16 +621,31 @@ export const LocalRateYearUpdateNeapType = {
   pct: 'pct',
 } as const;
 
+export type LocalRateYearUpdateUosheType = typeof LocalRateYearUpdateUosheType[keyof typeof LocalRateYearUpdateUosheType];
+
+
+export const LocalRateYearUpdateUosheType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
 export interface LocalRateYearUpdate {
   year?: number;
-  hw?: number;
+  amfType?: LocalRateYearUpdateAmfType;
+  amfAmount?: number;
+  uhealthType?: LocalRateYearUpdateUhealthType;
+  uhealthAmount?: number;
   neapType?: LocalRateYearUpdateNeapType;
   neapAmount?: number;
+  uosheType?: LocalRateYearUpdateUosheType;
+  uosheAmount?: number;
   hra?: number;
-  ltd?: number;
+  lineco?: number;
+  ullmcc?: number;
+  nlmcc?: number;
+  uind?: number;
   jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
+  nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
   effectiveDate?: string;

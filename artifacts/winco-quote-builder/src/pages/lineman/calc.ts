@@ -23,8 +23,6 @@ export interface OtPreset {
   holMult: number;
 }
 
-export const NEBF_RATE = 0.03;
-
 /** Suggested OT rulesets. Verify against the governing CBA before bidding. */
 export const OT_PRESETS: OtPreset[] = [
   {
@@ -260,8 +258,9 @@ export interface CostBreakdown {
 
 /**
  * Per-hour fringe & burden breakdown for display, mirroring the server pricing
- * engine (gross-wage basis for percentage funds, NEBF auto 3%, WC on the
- * configured basis). Sums to the engine's cost/hr so the table is consistent.
+ * engine (gross-wage basis for percentage funds — UIND/JATC/NEBF — and the
+ * per-record toggle for AMF/UHEALTH/NEAP/UOSHE, WC on the configured basis).
+ * Sums to the engine's cost/hr so the table is consistent.
  */
 export function costBreakdown(
   local: Local,
@@ -286,21 +285,26 @@ export function costBreakdown(
   }
   const blendedPerHr = grossWage / totalHours;
 
-  const flatTotal =
-    ((local.hw ?? 0) +
-      (local.hra ?? 0) +
-      (local.ltd ?? 0) +
-      (local.jatc ?? 0) +
-      (local.otherFlat ?? 0)) *
+  const fixedDollarTotal =
+    ((local.hra ?? 0) +
+      (local.lineco ?? 0) +
+      (local.ullmcc ?? 0) +
+      (local.nlmcc ?? 0)) *
     totalHours;
-  const neapTotal =
-    local.neapType === "flat"
-      ? (local.neapAmount ?? 0) * totalHours
-      : grossWage * ((local.neapAmount ?? 0) / 100);
-  const nebfTotal = grossWage * NEBF_RATE;
-  const otherPctTotal = grossWage * ((local.otherPct ?? 0) / 100);
+  const toggleFringe = (type: string | undefined, amount: number | undefined) =>
+    type === "pct"
+      ? grossWage * ((amount ?? 0) / 100)
+      : (amount ?? 0) * totalHours;
+  const toggleTotal =
+    toggleFringe(local.amfType, local.amfAmount) +
+    toggleFringe(local.uhealthType, local.uhealthAmount) +
+    toggleFringe(local.neapType, local.neapAmount) +
+    toggleFringe(local.uosheType, local.uosheAmount);
+  const fixedPercentTotal =
+    grossWage *
+    (((local.uind ?? 0) + (local.jatc ?? 0) + (local.nebf ?? 0)) / 100);
   const fringesPerHr =
-    (flatTotal + neapTotal + nebfTotal + otherPctTotal) / totalHours;
+    (fixedDollarTotal + toggleTotal + fixedPercentTotal) / totalHours;
 
   const straightTimeWages = baseWage * totalHours;
   const ss = burden.ficaSs * grossWage;

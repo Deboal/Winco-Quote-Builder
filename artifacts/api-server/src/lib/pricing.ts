@@ -33,10 +33,6 @@ export const DEFAULT_OT_CONFIG: OtConfig = {
 // A standard 6x10 week under daily OT (8h reg, 2h OT/day x 6 days) = 48 reg + 12 OT.
 const DEFAULT_WEEK = { hoursReg: 48, hoursOt: 12, hoursDt: 0 };
 
-// NEBF (National Electrical Benefit Fund) is an automatic 3% of gross wages,
-// matching the Winco Lineman Rate Calculator.
-const NEBF_RATE = 0.03;
-
 export interface StandardLineDef {
   itemKey: string;
   label: string;
@@ -484,24 +480,31 @@ export async function computeLineman(
     );
     const grossWage = regWage + otWage + dtWage + premiumWage;
 
-    // Fringes. Flat fringes are paid per hour worked; percentage funds
-    // (NEAP-%, NEBF, Other-%) are calculated on gross wages (reg + OT/DT
-    // premium), matching the Winco Lineman Rate Calculator. NEAP-% and Other-%
-    // are stored as percentage numbers (e.g. 25, 1.1), so divide by 100.
-    const flatTotal =
-      ((rates?.hw ?? 0) +
-        (rates?.hra ?? 0) +
-        (rates?.ltd ?? 0) +
-        (rates?.jatc ?? 0) +
-        (rates?.otherFlat ?? 0)) *
+    // Fringes. Fixed-dollar fringes (HRA, LINECO, ULLMCC, NLMCC) are paid per
+    // hour worked. Toggle fringes (AMF, UHEALTH, NEAP, UOSHE) honor their
+    // per-record dollars/percent mode. Fixed-percent fringes (UIND, JATC, NEBF)
+    // are calculated on gross wages (reg + OT/DT premium), matching the Winco
+    // Lineman Rate Calculator. Percent funds are stored as percentage numbers
+    // (e.g. 25, 3, 1.1), so divide by 100.
+    const fixedDollarTotal =
+      ((rates?.hra ?? 0) +
+        (rates?.lineco ?? 0) +
+        (rates?.ullmcc ?? 0) +
+        (rates?.nlmcc ?? 0)) *
       totalHours;
-    const neapTotal =
-      rates?.neapType === "flat"
-        ? (rates?.neapAmount ?? 0) * totalHours
-        : grossWage * ((rates?.neapAmount ?? 0) / 100);
-    const nebfTotal = grossWage * NEBF_RATE;
-    const otherPctTotal = grossWage * ((rates?.otherPct ?? 0) / 100);
-    const fringeTotal = flatTotal + neapTotal + nebfTotal + otherPctTotal;
+    const toggleFringe = (type: string | undefined, amount: number | undefined) =>
+      type === "pct"
+        ? grossWage * ((amount ?? 0) / 100)
+        : (amount ?? 0) * totalHours;
+    const toggleTotal =
+      toggleFringe(rates?.amfType, rates?.amfAmount) +
+      toggleFringe(rates?.uhealthType, rates?.uhealthAmount) +
+      toggleFringe(rates?.neapType, rates?.neapAmount) +
+      toggleFringe(rates?.uosheType, rates?.uosheAmount);
+    const fixedPercentTotal =
+      grossWage *
+      (((rates?.uind ?? 0) + (rates?.jatc ?? 0) + (rates?.nebf ?? 0)) / 100);
+    const fringeTotal = fixedDollarTotal + toggleTotal + fixedPercentTotal;
 
     // Payroll burden on wages.
     const straightTimeWages = wage * totalHours; // base-rate wages, premium excluded

@@ -5,7 +5,10 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { LocalAmfType } from './localAmfType';
 import type { LocalNeapType } from './localNeapType';
+import type { LocalUhealthType } from './localUhealthType';
+import type { LocalUosheType } from './localUosheType';
 import type { OtConfig } from './otConfig';
 
 export interface Local {
@@ -17,14 +20,21 @@ export interface Local {
   /** @nullable */
   region?: string | null;
   hourlyWage?: number;
-  hw?: number;
+  amfType?: LocalAmfType;
+  amfAmount?: number;
+  uhealthType?: LocalUhealthType;
+  uhealthAmount?: number;
   neapType?: LocalNeapType;
   neapAmount?: number;
+  uosheType?: LocalUosheType;
+  uosheAmount?: number;
   hra?: number;
-  ltd?: number;
+  lineco?: number;
+  ullmcc?: number;
+  nlmcc?: number;
+  uind?: number;
   jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
+  nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
   archived?: boolean;

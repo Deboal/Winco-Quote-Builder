@@ -34,7 +34,57 @@ const MIGRATIONS: { label: string; sql: string }[] = [
     label: "locals: add archived (boolean not null default false)",
     sql: "ALTER TABLE locals ADD COLUMN IF NOT EXISTS archived boolean NOT NULL DEFAULT false",
   },
+  ...fringeColumnMigrations("locals"),
+  ...fringeColumnMigrations("local_rate_years"),
+  ...fringeCarryMigrations("locals"),
+  ...fringeCarryMigrations("local_rate_years"),
 ];
+
+// Additive fringe columns for the fringe-categories overhaul. Adds the new
+// named fringe categories alongside the existing hra/jatc/neap_* columns. The
+// old hw/ltd/other_flat/other_pct columns are intentionally left in place
+// (harmless; the Drizzle schema simply no longer selects them).
+function fringeColumnMigrations(table: string): { label: string; sql: string }[] {
+  const cols: { col: string; type: string; def: string }[] = [
+    { col: "amf_type", type: "text", def: "'flat'" },
+    { col: "amf_amount", type: "double precision", def: "0" },
+    { col: "uhealth_type", type: "text", def: "'flat'" },
+    { col: "uhealth_amount", type: "double precision", def: "0" },
+    { col: "uoshe_type", type: "text", def: "'flat'" },
+    { col: "uoshe_amount", type: "double precision", def: "0" },
+    { col: "lineco", type: "double precision", def: "0" },
+    { col: "ullmcc", type: "double precision", def: "0" },
+    { col: "nlmcc", type: "double precision", def: "0" },
+    { col: "uind", type: "double precision", def: "0" },
+    { col: "nebf", type: "double precision", def: "3" },
+  ];
+  return cols.map(({ col, type, def }) => ({
+    label: `${table}: add ${col} (${type} not null default ${def})`,
+    sql: `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${col} ${type} NOT NULL DEFAULT ${def}`,
+  }));
+}
+
+// One-time data carry: the old `hw` (Health & Welfare) column is the same fund
+// as LINECO, so copy its value into the new `lineco` column. Guarded so it only
+// runs when the legacy `hw` column still exists and `lineco` is still at its
+// default 0 — making it idempotent and safe on fresh databases (where `hw`
+// never existed).
+function fringeCarryMigrations(table: string): { label: string; sql: string }[] {
+  return [
+    {
+      label: `${table}: carry hw -> lineco (only where lineco still 0)`,
+      sql: `DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = '${table}' AND column_name = 'hw'
+  ) THEN
+    EXECUTE 'UPDATE ${table} SET lineco = hw WHERE lineco = 0 AND hw <> 0';
+  END IF;
+END $$;`,
+    },
+  ];
+}
 
 async function run() {
   const client = new Client({ connectionString: DATABASE_URL });

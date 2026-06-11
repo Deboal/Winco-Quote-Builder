@@ -5,20 +5,30 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { LocalRateYearUpdateAmfType } from './localRateYearUpdateAmfType';
 import type { LocalRateYearUpdateNeapType } from './localRateYearUpdateNeapType';
+import type { LocalRateYearUpdateUhealthType } from './localRateYearUpdateUhealthType';
+import type { LocalRateYearUpdateUosheType } from './localRateYearUpdateUosheType';
 import type { LocalRoleWage } from './localRoleWage';
 import type { OtConfig } from './otConfig';
 
 export interface LocalRateYearUpdate {
   year?: number;
-  hw?: number;
+  amfType?: LocalRateYearUpdateAmfType;
+  amfAmount?: number;
+  uhealthType?: LocalRateYearUpdateUhealthType;
+  uhealthAmount?: number;
   neapType?: LocalRateYearUpdateNeapType;
   neapAmount?: number;
+  uosheType?: LocalRateYearUpdateUosheType;
+  uosheAmount?: number;
   hra?: number;
-  ltd?: number;
+  lineco?: number;
+  ullmcc?: number;
+  nlmcc?: number;
+  uind?: number;
   jatc?: number;
-  otherFlat?: number;
-  otherPct?: number;
+  nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
   effectiveDate?: string;

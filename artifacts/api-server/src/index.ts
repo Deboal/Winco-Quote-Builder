@@ -43,6 +43,44 @@ async function ensureLocalsColumns(): Promise<void> {
   );
 }
 
+// Additive DDL for the fringe-categories overhaul. Adds the new named fringe
+// columns to both the locals and local_rate_years tables, then carries the
+// legacy `hw` (Health & Welfare) value into the new `lineco` column. The old
+// hw/ltd/other_flat/other_pct columns are intentionally left in place — the
+// Drizzle schema simply no longer selects them. Must run before any query
+// touches these tables (i.e. before syncLocals / backfillLocalRateYears).
+async function ensureLocalsFringeColumns(): Promise<void> {
+  const FRINGE_COLUMNS: { col: string; type: string; def: string }[] = [
+    { col: "amf_type", type: "text", def: "'flat'" },
+    { col: "amf_amount", type: "double precision", def: "0" },
+    { col: "uhealth_type", type: "text", def: "'flat'" },
+    { col: "uhealth_amount", type: "double precision", def: "0" },
+    { col: "uoshe_type", type: "text", def: "'flat'" },
+    { col: "uoshe_amount", type: "double precision", def: "0" },
+    { col: "lineco", type: "double precision", def: "0" },
+    { col: "ullmcc", type: "double precision", def: "0" },
+    { col: "nlmcc", type: "double precision", def: "0" },
+    { col: "uind", type: "double precision", def: "0" },
+    { col: "nebf", type: "double precision", def: "3" },
+  ];
+  for (const table of ["locals", "local_rate_years"]) {
+    for (const { col, type, def } of FRINGE_COLUMNS) {
+      await pool.query(
+        `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${col}" ${type} NOT NULL DEFAULT ${def};`,
+      );
+    }
+    await pool.query(`DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_name = '${table}' AND column_name = 'hw'
+  ) THEN
+    EXECUTE 'UPDATE ${table} SET lineco = hw WHERE lineco = 0 AND hw <> 0';
+  END IF;
+END $$;`);
+  }
+}
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
@@ -73,6 +111,11 @@ async function main(): Promise<void> {
     await ensureLocalsColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure locals columns");
+  }
+  try {
+    await ensureLocalsFringeColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure locals fringe columns");
   }
   try {
     await seedIfEmpty();

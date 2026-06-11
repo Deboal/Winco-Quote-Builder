@@ -37,26 +37,51 @@ export interface DraftYear {
   key: string;
   id?: number;
   year: number;
-  hw: number;
+  amfType: "flat" | "pct";
+  amfAmount: number;
+  uhealthType: "flat" | "pct";
+  uhealthAmount: number;
   neapType: "flat" | "pct";
   neapAmount: number;
+  uosheType: "flat" | "pct";
+  uosheAmount: number;
   hra: number;
-  ltd: number;
+  lineco: number;
+  ullmcc: number;
+  nlmcc: number;
+  uind: number;
   jatc: number;
-  otherFlat: number;
-  otherPct: number;
+  nebf: number;
   otConfig: OtConfig;
   roleWages: Record<number, number>;
   expanded: boolean;
 }
 
-const FRINGE_FIELDS: { name: keyof DraftYear; label: string; step?: string }[] = [
-  { name: "hw", label: "Health & Welfare ($/hr)", step: "0.01" },
-  { name: "hra", label: "HRA ($/hr)", step: "0.01" },
-  { name: "ltd", label: "LTD ($/hr)", step: "0.01" },
-  { name: "jatc", label: "JATC ($/hr)", step: "0.01" },
-  { name: "otherFlat", label: "Other Flat ($/hr)", step: "0.01" },
-  { name: "otherPct", label: "Other (%)", step: "0.0001" },
+// Toggle fringes can be entered as either $/hr or % of gross wages.
+const TOGGLE_FRINGES: {
+  typeKey: keyof DraftYear;
+  amountKey: keyof DraftYear;
+  label: string;
+}[] = [
+  { typeKey: "amfType", amountKey: "amfAmount", label: "AMF" },
+  { typeKey: "uhealthType", amountKey: "uhealthAmount", label: "UHEALTH" },
+  { typeKey: "neapType", amountKey: "neapAmount", label: "NEAP" },
+  { typeKey: "uosheType", amountKey: "uosheAmount", label: "UOSHE" },
+];
+
+// Always entered as $/hr worked.
+const FIXED_DOLLAR_FRINGES: { name: keyof DraftYear; label: string }[] = [
+  { name: "hra", label: "HRA ($/hr)" },
+  { name: "lineco", label: "LINECO / Health & Welfare ($/hr)" },
+  { name: "ullmcc", label: "ULLMCC ($/hr)" },
+  { name: "nlmcc", label: "NLMCC ($/hr)" },
+];
+
+// Always entered as % of gross wages.
+const FIXED_PCT_FRINGES: { name: keyof DraftYear; label: string }[] = [
+  { name: "uind", label: "UIND (%)" },
+  { name: "jatc", label: "JATC (%)" },
+  { name: "nebf", label: "NEBF (%)" },
 ];
 
 const OT_FIELDS: { name: keyof OtConfig; label: string; step?: string }[] = [
@@ -76,14 +101,21 @@ function toDraft(ry: LocalRateYear): DraftYear {
     key: `ry-${ry.id}`,
     id: ry.id,
     year: ry.year,
-    hw: ry.hw ?? 0,
+    amfType: ry.amfType ?? "flat",
+    amfAmount: ry.amfAmount ?? 0,
+    uhealthType: ry.uhealthType ?? "flat",
+    uhealthAmount: ry.uhealthAmount ?? 0,
     neapType: ry.neapType ?? "pct",
     neapAmount: ry.neapAmount ?? 0,
+    uosheType: ry.uosheType ?? "flat",
+    uosheAmount: ry.uosheAmount ?? 0,
     hra: ry.hra ?? 0,
-    ltd: ry.ltd ?? 0,
+    lineco: ry.lineco ?? 0,
+    ullmcc: ry.ullmcc ?? 0,
+    nlmcc: ry.nlmcc ?? 0,
+    uind: ry.uind ?? 0,
     jatc: ry.jatc ?? 0,
-    otherFlat: ry.otherFlat ?? 0,
-    otherPct: ry.otherPct ?? 0,
+    nebf: ry.nebf ?? 3,
     otConfig: { ...DEFAULT_OT_CONFIG, ...(ry.otConfig ?? {}) },
     roleWages,
     expanded: false,
@@ -93,14 +125,21 @@ function toDraft(ry: LocalRateYear): DraftYear {
 export function draftToRateYearInput(draft: DraftYear) {
   return {
     year: draft.year,
-    hw: draft.hw,
+    amfType: draft.amfType,
+    amfAmount: draft.amfAmount,
+    uhealthType: draft.uhealthType,
+    uhealthAmount: draft.uhealthAmount,
     neapType: draft.neapType,
     neapAmount: draft.neapAmount,
+    uosheType: draft.uosheType,
+    uosheAmount: draft.uosheAmount,
     hra: draft.hra,
-    ltd: draft.ltd,
+    lineco: draft.lineco,
+    ullmcc: draft.ullmcc,
+    nlmcc: draft.nlmcc,
+    uind: draft.uind,
     jatc: draft.jatc,
-    otherFlat: draft.otherFlat,
-    otherPct: draft.otherPct,
+    nebf: draft.nebf,
     otConfig: draft.otConfig,
     roleWages: Object.entries(draft.roleWages).map(([cid, wage]) => ({
       classificationId: Number(cid),
@@ -216,14 +255,21 @@ export function RateYearsSection({
       {
         key: `new-${Date.now()}`,
         year: nextYear,
-        hw: 0,
+        amfType: "flat",
+        amfAmount: 0,
+        uhealthType: "flat",
+        uhealthAmount: 0,
         neapType: "pct",
         neapAmount: 0,
+        uosheType: "flat",
+        uosheAmount: 0,
         hra: 0,
-        ltd: 0,
+        lineco: 0,
+        ullmcc: 0,
+        nlmcc: 0,
+        uind: 0,
         jatc: 0,
-        otherFlat: 0,
-        otherPct: 0,
+        nebf: 3,
         otConfig: { ...DEFAULT_OT_CONFIG },
         roleWages,
         expanded: true,
@@ -401,12 +447,50 @@ export function RateYearsSection({
                         Fringe Benefits
                       </h4>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                        {FRINGE_FIELDS.map((f) => (
+                        {TOGGLE_FRINGES.map((f) => {
+                          const type = draft[f.typeKey] as "flat" | "pct";
+                          return (
+                            <div key={f.typeKey} className="space-y-1">
+                              <Label className="text-xs">
+                                {f.label} {type === "pct" ? "(%)" : "($/hr)"}
+                              </Label>
+                              <div className="flex gap-1">
+                                <Select
+                                  value={type}
+                                  onValueChange={(v) =>
+                                    patchDraft(draft.key, {
+                                      [f.typeKey]: v as "flat" | "pct",
+                                    } as Partial<DraftYear>)
+                                  }
+                                >
+                                  <SelectTrigger className="w-20 shrink-0">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="flat">$/hr</SelectItem>
+                                    <SelectItem value="pct">%</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <Input
+                                  type="number"
+                                  step="0.0001"
+                                  value={draft[f.amountKey] as number}
+                                  onChange={(e) =>
+                                    patchDraft(draft.key, {
+                                      [f.amountKey]: num(e.target.value),
+                                    } as Partial<DraftYear>)
+                                  }
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {FIXED_DOLLAR_FRINGES.map((f) => (
                           <div key={f.name}>
                             <Label className="text-xs">{f.label}</Label>
                             <Input
                               type="number"
-                              step={f.step}
+                              step="0.01"
                               value={draft[f.name] as number}
                               onChange={(e) =>
                                 patchDraft(draft.key, {
@@ -416,40 +500,21 @@ export function RateYearsSection({
                             />
                           </div>
                         ))}
-                        <div>
-                          <Label className="text-xs">NEAP Type</Label>
-                          <Select
-                            value={draft.neapType}
-                            onValueChange={(v) =>
-                              patchDraft(draft.key, {
-                                neapType: v as "flat" | "pct",
-                              })
-                            }
-                          >
-                            <SelectTrigger>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="pct">Percentage</SelectItem>
-                              <SelectItem value="flat">Flat ($/hr)</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label className="text-xs">
-                            NEAP {draft.neapType === "pct" ? "(%)" : "($/hr)"}
-                          </Label>
-                          <Input
-                            type="number"
-                            step="0.0001"
-                            value={draft.neapAmount}
-                            onChange={(e) =>
-                              patchDraft(draft.key, {
-                                neapAmount: num(e.target.value),
-                              })
-                            }
-                          />
-                        </div>
+                        {FIXED_PCT_FRINGES.map((f) => (
+                          <div key={f.name}>
+                            <Label className="text-xs">{f.label}</Label>
+                            <Input
+                              type="number"
+                              step="0.0001"
+                              value={draft[f.name] as number}
+                              onChange={(e) =>
+                                patchDraft(draft.key, {
+                                  [f.name]: num(e.target.value),
+                                } as Partial<DraftYear>)
+                              }
+                            />
+                          </div>
+                        ))}
                       </div>
                     </div>
 

@@ -61,14 +61,21 @@ const localSchema = z.object({
   region: z.string(),
   agreement: z.string(),
   hourlyWage: z.coerce.number().min(0, "Must be 0 or greater"),
-  hw: z.coerce.number().min(0),
+  amfType: z.enum(["flat", "pct"]),
+  amfAmount: z.coerce.number().min(0),
+  uhealthType: z.enum(["flat", "pct"]),
+  uhealthAmount: z.coerce.number().min(0),
   neapType: z.enum(["flat", "pct"]),
   neapAmount: z.coerce.number().min(0),
+  uosheType: z.enum(["flat", "pct"]),
+  uosheAmount: z.coerce.number().min(0),
   hra: z.coerce.number().min(0),
-  ltd: z.coerce.number().min(0),
+  lineco: z.coerce.number().min(0),
+  ullmcc: z.coerce.number().min(0),
+  nlmcc: z.coerce.number().min(0),
+  uind: z.coerce.number().min(0),
   jatc: z.coerce.number().min(0),
-  otherFlat: z.coerce.number().min(0),
-  otherPct: z.coerce.number().min(0),
+  nebf: z.coerce.number().min(0),
   otConfig: otConfigSchema,
   verified: z.boolean(),
   effectiveDate: z.string(),
@@ -95,14 +102,21 @@ const EMPTY_VALUES: LocalFormValues = {
   region: "",
   agreement: "",
   hourlyWage: 0,
-  hw: 0,
+  amfType: "flat",
+  amfAmount: 0,
+  uhealthType: "flat",
+  uhealthAmount: 0,
   neapType: "pct",
   neapAmount: 0,
+  uosheType: "flat",
+  uosheAmount: 0,
   hra: 0,
-  ltd: 0,
+  lineco: 0,
+  ullmcc: 0,
+  nlmcc: 0,
+  uind: 0,
   jatc: 0,
-  otherFlat: 0,
-  otherPct: 0,
+  nebf: 3,
   otConfig: DEFAULT_OT_CONFIG,
   verified: false,
   effectiveDate: "",
@@ -117,14 +131,21 @@ function toFormValues(local: Local): LocalFormValues {
     region: local.region ?? "",
     agreement: local.agreement ?? "",
     hourlyWage: local.hourlyWage ?? 0,
-    hw: local.hw ?? 0,
+    amfType: local.amfType ?? "flat",
+    amfAmount: local.amfAmount ?? 0,
+    uhealthType: local.uhealthType ?? "flat",
+    uhealthAmount: local.uhealthAmount ?? 0,
     neapType: local.neapType ?? "pct",
     neapAmount: local.neapAmount ?? 0,
+    uosheType: local.uosheType ?? "flat",
+    uosheAmount: local.uosheAmount ?? 0,
     hra: local.hra ?? 0,
-    ltd: local.ltd ?? 0,
+    lineco: local.lineco ?? 0,
+    ullmcc: local.ullmcc ?? 0,
+    nlmcc: local.nlmcc ?? 0,
+    uind: local.uind ?? 0,
     jatc: local.jatc ?? 0,
-    otherFlat: local.otherFlat ?? 0,
-    otherPct: local.otherPct ?? 0,
+    nebf: local.nebf ?? 3,
     otConfig: { ...DEFAULT_OT_CONFIG, ...(local.otConfig ?? {}) },
     verified: local.verified ?? false,
     effectiveDate: local.effectiveDate ?? "",
@@ -150,12 +171,25 @@ interface LocalFormDialogProps {
 
 const NUMBER_FIELDS: { name: keyof LocalFormValues; label: string; step?: string }[] = [
   { name: "hourlyWage", label: "Base Wage ($/hr)", step: "0.01" },
-  { name: "hw", label: "Health & Welfare ($/hr)", step: "0.01" },
   { name: "hra", label: "HRA ($/hr)", step: "0.01" },
-  { name: "ltd", label: "LTD ($/hr)", step: "0.01" },
-  { name: "jatc", label: "JATC ($/hr)", step: "0.01" },
-  { name: "otherFlat", label: "Other Flat ($/hr)", step: "0.01" },
-  { name: "otherPct", label: "Other (%)", step: "0.0001" },
+  { name: "lineco", label: "LINECO / Health & Welfare ($/hr)", step: "0.01" },
+  { name: "ullmcc", label: "ULLMCC ($/hr)", step: "0.01" },
+  { name: "nlmcc", label: "NLMCC ($/hr)", step: "0.01" },
+  { name: "uind", label: "UIND (%)", step: "0.0001" },
+  { name: "jatc", label: "JATC (%)", step: "0.0001" },
+  { name: "nebf", label: "NEBF (%)", step: "0.0001" },
+];
+
+// Toggle fringes accept either $/hr or % of gross wages.
+const TOGGLE_FRINGES: {
+  typeKey: "amfType" | "uhealthType" | "neapType" | "uosheType";
+  amountKey: "amfAmount" | "uhealthAmount" | "neapAmount" | "uosheAmount";
+  label: string;
+}[] = [
+  { typeKey: "amfType", amountKey: "amfAmount", label: "AMF" },
+  { typeKey: "uhealthType", amountKey: "uhealthAmount", label: "UHEALTH" },
+  { typeKey: "neapType", amountKey: "neapAmount", label: "NEAP" },
+  { typeKey: "uosheType", amountKey: "uosheAmount", label: "UOSHE" },
 ];
 
 const OT_NUMBER_FIELDS: { name: keyof LocalFormValues["otConfig"]; label: string; step?: string }[] = [
@@ -324,44 +358,55 @@ export function LocalFormDialog({ open, onOpenChange, local }: LocalFormDialogPr
                   />
                 ))}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <FormField
-                  control={form.control}
-                  name="neapType"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>NEAP Type</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="pct">Percentage</SelectItem>
-                          <SelectItem value="flat">Flat ($/hr)</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="neapAmount"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>NEAP Amount</FormLabel>
-                      <FormControl>
-                        <Input type="number" step="0.0001" {...field} value={field.value as number} />
-                      </FormControl>
-                      <FormDescription>
-                        {form.watch("neapType") === "pct" ? "Decimal, e.g. 0.03 = 3%" : "Dollars per hour"}
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {TOGGLE_FRINGES.map((f) => {
+                  const type = form.watch(f.typeKey);
+                  return (
+                    <div key={f.typeKey} className="grid grid-cols-3 gap-2">
+                      <FormField
+                        control={form.control}
+                        name={f.typeKey}
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>{f.label} Type</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="flat">$/hr</SelectItem>
+                                <SelectItem value="pct">%</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={f.amountKey}
+                        render={({ field }) => (
+                          <FormItem className="col-span-2">
+                            <FormLabel>
+                              {f.label} {type === "pct" ? "(%)" : "($/hr)"}
+                            </FormLabel>
+                            <FormControl>
+                              <Input
+                                type="number"
+                                step="0.0001"
+                                {...field}
+                                value={field.value as number}
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

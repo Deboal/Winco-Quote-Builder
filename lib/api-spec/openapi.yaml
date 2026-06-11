@@ -1465,14 +1465,21 @@ components:
         agreement: { type: ["string", "null"] }
         region: { type: ["string", "null"] }
         hourlyWage: { type: number }
-        hw: { type: number }
+        amfType: { type: string, enum: [flat, pct] }
+        amfAmount: { type: number }
+        uhealthType: { type: string, enum: [flat, pct] }
+        uhealthAmount: { type: number }
         neapType: { type: string, enum: [flat, pct] }
         neapAmount: { type: number }
+        uosheType: { type: string, enum: [flat, pct] }
+        uosheAmount: { type: number }
         hra: { type: number }
-        ltd: { type: number }
+        lineco: { type: number }
+        ullmcc: { type: number }
+        nlmcc: { type: number }
+        uind: { type: number }
         jatc: { type: number }
-        otherFlat: { type: number }
-        otherPct: { type: number }
+        nebf: { type: number }
         otConfig: { $ref: "#/components/schemas/OtConfig" }
         verified: { type: boolean }
         archived: { type: boolean }
@@ -1490,14 +1497,21 @@ components:
         agreement: { type: string }
         region: { type: string }
         hourlyWage: { type: number }
-        hw: { type: number }
+        amfType: { type: string, enum: [flat, pct] }
+        amfAmount: { type: number }
+        uhealthType: { type: string, enum: [flat, pct] }
+        uhealthAmount: { type: number }
         neapType: { type: string, enum: [flat, pct] }
         neapAmount: { type: number }
+        uosheType: { type: string, enum: [flat, pct] }
+        uosheAmount: { type: number }
         hra: { type: number }
-        ltd: { type: number }
+        lineco: { type: number }
+        ullmcc: { type: number }
+        nlmcc: { type: number }
+        uind: { type: number }
         jatc: { type: number }
-        otherFlat: { type: number }
-        otherPct: { type: number }
+        nebf: { type: number }
         otConfig: { $ref: "#/components/schemas/OtConfig" }
         verified: { type: boolean }
         effectiveDate: { type: string }
@@ -1515,14 +1529,21 @@ components:
         agreement: { type: string }
         region: { type: string }
         hourlyWage: { type: number }
-        hw: { type: number }
+        amfType: { type: string, enum: [flat, pct] }
+        amfAmount: { type: number }
+        uhealthType: { type: string, enum: [flat, pct] }
+        uhealthAmount: { type: number }
         neapType: { type: string, enum: [flat, pct] }
         neapAmount: { type: number }
+        uosheType: { type: string, enum: [flat, pct] }
+        uosheAmount: { type: number }
         hra: { type: number }
-        ltd: { type: number }
+        lineco: { type: number }
+        ullmcc: { type: number }
+        nlmcc: { type: number }
+        uind: { type: number }
         jatc: { type: number }
-        otherFlat: { type: number }
-        otherPct: { type: number }
+        nebf: { type: number }
         otConfig: { $ref: "#/components/schemas/OtConfig" }
         verified: { type: boolean }
         archived: { type: boolean }
@@ -1543,14 +1564,21 @@ components:
         id: { type: integer }
         localId: { type: integer }
         year: { type: integer }
-        hw: { type: number }
+        amfType: { type: string, enum: [flat, pct] }
+        amfAmount: { type: number }
+        uhealthType: { type: string, enum: [flat, pct] }
+        uhealthAmount: { type: number }
         neapType: { type: string, enum: [flat, pct] }
         neapAmount: { type: number }
+        uosheType: { type: string, enum: [flat, pct] }
+        uosheAmount: { type: number }
         hra: { type: number }
-        ltd: { type: number }
+        lineco: { type: number }
+        ullmcc: { type: number }
+        nlmcc: { type: number }
+        uind: { type: number }
         jatc: { type: number }
-        otherFlat: { type: number }
-        otherPct: { type: number }
+        nebf: { type: number }
         otConfig: { $ref: "#/components/schemas/OtConfig" }
         verified: { type: boolean }
         effectiveDate: { type: ["string", "null"] }
@@ -1565,14 +1593,21 @@ components:
       required: [year]
       properties:
         year: { type: integer }
-        hw: { type: number }
+        amfType: { type: string, enum: [flat, pct] }
+        amfAmount: { type: number }
+        uhealthType: { type: string, enum: [flat, pct] }
+        uhealthAmount: { type: number }
         neapType: { type: string, enum: [flat, pct] }
         neapAmount: { type: number }
+        uosheType: { type: string, enum: [flat, pct] }
+        uosheAmount: { type: number }
         hra: { type: number }
-        ltd: { type: number }
+        lineco: { type: number }
+        ullmcc: { type: number }
+        nlmcc: { type: number }
+        uind: { type: number }
         jatc: { type: number }
-        otherFlat: { type: number }
-        otherPct: { type: number }
+        nebf: { type: number }
         otConfig: { $ref: "#/components/schemas/OtConfig" }
         verified: { type: boolean }
         effectiveDate: { type: string }
@@ -1586,14 +1621,21 @@ components:
       type: object
       properties:
         year: { type: integer }
-        hw: { type: number }
+        amfType: { type: string, enum: [flat, pct] }
+        amfAmount: { type: number }
+        uhealthType: { type: string, enum: [flat, pct] }
+        uhealthAmount: { type: number }
         neapType: { type: string, enum: [flat, pct] }
         neapAmount: { type: number }
+        uosheType: { type: string, enum: [flat, pct] }
+        uosheAmount: { type: number }
         hra: { type: number }
-        ltd: { type: number }
+        lineco: { type: number }
+        ullmcc: { type: number }
+        nlmcc: { type: number }
+        uind: { type: number }
         jatc: { type: number }
-        otherFlat: { type: number }
-        otherPct: { type: number }
+        nebf: { type: number }
         otConfig: { $ref: "#/components/schemas/OtConfig" }
         verified: { type: boolean }
         effectiveDate: { type: string }
