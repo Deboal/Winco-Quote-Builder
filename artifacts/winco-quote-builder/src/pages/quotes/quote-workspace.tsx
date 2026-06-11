@@ -19,7 +19,7 @@ import {
   getGetQuoteQueryKey,
   customFetch
 } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -36,6 +36,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
@@ -103,6 +109,34 @@ export default function QuoteWorkspace() {
       toast({ title: "Documents produced successfully" });
     } catch (e) {
       toast({ title: "Failed to produce documents", variant: "destructive" });
+    }
+  };
+
+  const [previewingDocId, setPreviewingDocId] = useState<number | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+
+  const closePreview = () => {
+    setPreviewUrl(prev => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  };
+
+  const handlePreviewDoc = async (doc: { id: number; type: string; downloadUrl?: string }) => {
+    const url = doc.downloadUrl ?? `/api/documents/${doc.id}/download`;
+    setPreviewingDocId(doc.id);
+    try {
+      const blob = await customFetch<Blob>(url, { responseType: "blob" });
+      const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
+      const objectUrl = URL.createObjectURL(pdfBlob);
+      setPreviewUrl(prev => {
+        if (prev) URL.revokeObjectURL(prev);
+        return objectUrl;
+      });
+    } catch (e) {
+      toast({ title: "Failed to preview document", description: "Please try again.", variant: "destructive" });
+    } finally {
+      setPreviewingDocId(null);
     }
   };
 
@@ -317,18 +351,36 @@ export default function QuoteWorkspace() {
                                 <FileText className={`h-4 w-4 ${doc.type === 'pdf' ? 'text-red-500' : 'text-green-600'}`} />
                                 <span className="text-sm font-medium uppercase">{doc.type}</span>
                               </div>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleDownloadDoc(doc)}
-                                disabled={downloadingDocId === doc.id}
-                              >
-                                {downloadingDocId === doc.id ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" />
-                                ) : (
-                                  <Download className="h-4 w-4" />
+                              <div className="flex items-center gap-1">
+                                {doc.type === 'pdf' && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handlePreviewDoc(doc)}
+                                    disabled={previewingDocId === doc.id}
+                                    title="Preview"
+                                  >
+                                    {previewingDocId === doc.id ? (
+                                      <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                      <Eye className="h-4 w-4" />
+                                    )}
+                                  </Button>
                                 )}
-                              </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDownloadDoc(doc)}
+                                  disabled={downloadingDocId === doc.id}
+                                  title="Download"
+                                >
+                                  {downloadingDocId === doc.id ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <Download className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              </div>
                             </li>
                           ))}
                         </ul>
@@ -348,6 +400,21 @@ export default function QuoteWorkspace() {
           </Tabs>
         </div>
       </div>
+
+      <Dialog open={previewUrl !== null} onOpenChange={(open) => { if (!open) closePreview(); }}>
+        <DialogContent className="max-w-5xl w-[90vw] h-[90vh] flex flex-col p-0 gap-0">
+          <DialogHeader className="px-6 py-4 border-b">
+            <DialogTitle>PDF Preview</DialogTitle>
+          </DialogHeader>
+          {previewUrl && (
+            <iframe
+              src={previewUrl}
+              title="PDF Preview"
+              className="w-full flex-1 border-0"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
