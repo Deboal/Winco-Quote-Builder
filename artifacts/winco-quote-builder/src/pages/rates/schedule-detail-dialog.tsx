@@ -3,7 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetRateSchedule,
   useUpdateRateScheduleValue,
+  useUpdateRateSchedule,
   useExtendRateScheduleYear,
+  type RateScheduleDetail,
   type RateScheduleItem,
   type RateScheduleValue,
 } from "@workspace/api-client-react";
@@ -11,12 +13,16 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, CalendarPlus, Copy } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Loader2, CalendarPlus, Copy, Pencil } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { CloneScheduleDialog } from "./clone-schedule-dialog";
@@ -124,6 +130,113 @@ function RateCell({ value, detailQueryKey, canEdit, derived }: RateCellProps) {
   );
 }
 
+interface EditSettingsDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  detail: RateScheduleDetail;
+  detailQueryKey: readonly unknown[];
+}
+
+function EditSettingsDialog({ open, onOpenChange, detail, detailQueryKey }: EditSettingsDialogProps) {
+  const queryClient = useQueryClient();
+  const updateMutation = useUpdateRateSchedule();
+  const [name, setName] = useState(detail.name);
+  const [description, setDescription] = useState(detail.description ?? "");
+  const [active, setActive] = useState(detail.active);
+  const [isDefault, setIsDefault] = useState(detail.isDefault);
+
+  useEffect(() => {
+    if (open) {
+      setName(detail.name);
+      setDescription(detail.description ?? "");
+      setActive(detail.active);
+      setIsDefault(detail.isDefault);
+    }
+  }, [open, detail]);
+
+  async function handleSave() {
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      toast({ title: "Name required", description: "Enter a name for the schedule.", variant: "destructive" });
+      return;
+    }
+    try {
+      await updateMutation.mutateAsync({
+        id: detail.id,
+        data: {
+          name: trimmedName,
+          description: description.trim(),
+          active,
+          isDefault,
+        },
+      });
+      await queryClient.invalidateQueries({ queryKey: detailQueryKey });
+      await queryClient.invalidateQueries({ queryKey: ["/api/rate-schedules"] });
+      toast({ title: "Schedule updated", description: `Saved changes to "${trimmedName}".` });
+      onOpenChange(false);
+    } catch (err) {
+      toast({ title: "Failed to save schedule", description: getErrorMessage(err), variant: "destructive" });
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Edit Schedule Settings</DialogTitle>
+          <DialogDescription>
+            Rename the schedule, edit its description, and control its status.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="settings-name">Name</Label>
+            <Input
+              id="settings-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Schedule name"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="settings-description">Description</Label>
+            <Textarea
+              id="settings-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Optional description"
+              rows={3}
+            />
+          </div>
+          <div className="flex items-center justify-between rounded-md border p-3">
+            <div>
+              <Label htmlFor="settings-active" className="font-medium">Active</Label>
+              <p className="text-xs text-muted-foreground">Inactive schedules can't be used on new quotes.</p>
+            </div>
+            <Switch id="settings-active" checked={active} onCheckedChange={setActive} />
+          </div>
+          <div className="flex items-center justify-between rounded-md border p-3">
+            <div>
+              <Label htmlFor="settings-default" className="font-medium">Default schedule</Label>
+              <p className="text-xs text-muted-foreground">Setting this clears the previous default.</p>
+            </div>
+            <Switch id="settings-default" checked={isDefault} onCheckedChange={setIsDefault} />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={updateMutation.isPending}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={updateMutation.isPending}>
+            {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 interface ScheduleDetailDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -134,6 +247,7 @@ interface ScheduleDetailDialogProps {
 export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }: ScheduleDetailDialogProps) {
   const queryClient = useQueryClient();
   const [cloneOpen, setCloneOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const detailQueryKey = ["/api/rate-schedules", scheduleId] as const;
   const {
@@ -190,6 +304,10 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
 
         {canEdit && (
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setSettingsOpen(true)} disabled={!detail}>
+              <Pencil className="mr-2 h-4 w-4" />
+              Edit Settings
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setCloneOpen(true)} disabled={!detail}>
               <Copy className="mr-2 h-4 w-4" />
               Clone Schedule
@@ -266,12 +384,20 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
         )}
 
         {canEdit && detail && (
-          <CloneScheduleDialog
-            open={cloneOpen}
-            onOpenChange={setCloneOpen}
-            sourceId={detail.id}
-            sourceName={detail.name}
-          />
+          <>
+            <EditSettingsDialog
+              open={settingsOpen}
+              onOpenChange={setSettingsOpen}
+              detail={detail}
+              detailQueryKey={detailQueryKey}
+            />
+            <CloneScheduleDialog
+              open={cloneOpen}
+              onOpenChange={setCloneOpen}
+              sourceId={detail.id}
+              sourceName={detail.name}
+            />
+          </>
         )}
       </DialogContent>
     </Dialog>
