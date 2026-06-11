@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
-import { LoginBody, ChangePasswordBody } from "@workspace/api-zod";
+import { LoginBody, ChangePasswordBody, validatePassword } from "@workspace/api-zod";
 import { verifyPassword, hashPassword, requireAuth } from "../lib/auth";
 import { parseBody } from "../lib/validate";
 import { writeAudit } from "../lib/audit";
@@ -49,14 +49,35 @@ router.post("/auth/change-password", requireAuth, async (req, res) => {
   const body = parseBody(ChangePasswordBody, req.body, res);
   if (!body) return;
 
-  if (verifyPassword(body.newPassword, req.currentUser!.passwordHash)) {
+  const user = req.currentUser!;
+
+  const policyError = validatePassword(body.newPassword);
+  if (policyError) {
+    res.status(400).json({ error: policyError });
+    return;
+  }
+
+  // First-login users (mustChangePassword) just authenticated with their
+  // temporary password, so they aren't required to re-enter it. Everyone else
+  // (self-service change from settings) must confirm their current password.
+  if (!user.mustChangePassword) {
+    if (
+      !body.currentPassword ||
+      !verifyPassword(body.currentPassword, user.passwordHash)
+    ) {
+      res.status(400).json({ error: "Current password is incorrect" });
+      return;
+    }
+  }
+
+  if (verifyPassword(body.newPassword, user.passwordHash)) {
     res.status(400).json({
       error: "New password must be different from your current password",
     });
     return;
   }
 
-  const userId = req.currentUser!.id;
+  const userId = user.id;
   const [updated] = await db
     .update(usersTable)
     .set({

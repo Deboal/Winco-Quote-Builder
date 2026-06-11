@@ -23,6 +23,7 @@ export interface LoginInput {
 }
 
 export interface ChangePasswordInput {
+  currentPassword?: string;
   /** @minLength 1 */
   newPassword: string;
 }

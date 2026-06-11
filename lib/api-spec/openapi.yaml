@@ -1097,6 +1097,7 @@ components:
       type: object
       required: [newPassword]
       properties:
+        currentPassword: { type: string }
         newPassword: { type: string, minLength: 1 }
 
     User:

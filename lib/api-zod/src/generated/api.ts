@@ -52,6 +52,7 @@ export const GetCurrentUserResponse = zod.object({
 
 
 export const ChangePasswordBody = zod.object({
+  "currentPassword": zod.string().optional(),
   "newPassword": zod.string().min(1)
 })
 
