@@ -135,6 +135,7 @@ export const mapLocal = (
   otherPct: r.otherPct,
   otConfig: r.otConfig,
   verified: r.verified,
+  archived: r.archived,
   effectiveDate: iso(r.effectiveDate),
   source: r.source ?? null,
   notes: r.notes ?? null,

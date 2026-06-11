@@ -472,6 +472,12 @@ paths:
     get:
       operationId: listLocals
       tags: [locals]
+      parameters:
+        - name: includeArchived
+          in: query
+          required: false
+          schema:
+            type: boolean
       responses:
         "200":
           description: Locals
@@ -1328,6 +1334,7 @@ components:
         otherPct: { type: number }
         otConfig: { $ref: "#/components/schemas/OtConfig" }
         verified: { type: boolean }
+        archived: { type: boolean }
         effectiveDate: { type: ["string", "null"] }
         source: { type: ["string", "null"] }
         notes: { type: ["string", "null"] }
@@ -1377,6 +1384,7 @@ components:
         otherPct: { type: number }
         otConfig: { $ref: "#/components/schemas/OtConfig" }
         verified: { type: boolean }
+        archived: { type: boolean }
         effectiveDate: { type: string }
         source: { type: string }
         notes: { type: string }

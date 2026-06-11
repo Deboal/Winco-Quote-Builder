@@ -24,6 +24,7 @@ export interface LocalUpdate {
   otherPct?: number;
   otConfig?: OtConfig;
   verified?: boolean;
+  archived?: boolean;
   effectiveDate?: string;
   source?: string;
   notes?: string;

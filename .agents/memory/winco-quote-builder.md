@@ -53,6 +53,11 @@ On `locals`, NEAP-% and `otherPct` are stored as percentage NUMBERS (e.g. `25`, 
 **Why:** the task's requirement was to keep the app's locals aligned to the calculator's rate library idempotently.
 **How to apply:** admin edits to a local's fringes (Task #3 UI) will be reverted on restart unless syncLocals is changed to a one-time/guarded load or to skip user-modified rows.
 
+# Locals support a soft-archive flag distinct from delete
+`locals.archived` (boolean, default false) soft-hides a local. `GET /locals` returns only active locals by default and includes archived ones only with `?includeArchived=true`; `GET /locals/:id` is unaffected so existing quotes stay readable. Archiving is done via the normal `PATCH /locals/:id` (`archived` in LocalUpdate), not a dedicated route. Use archive (not delete) to retire a local still referenced by old quotes — delete is blocked by the 409 quote-reference guard.
+**Why:** referenced locals can't be deleted but should drop out of quote/lineman pickers while remaining historically intact.
+**How to apply:** pickers (lineman/index.tsx) call `useListLocals(undefined, opts)` so they get active-only automatically; the Union Locals page passes `{includeArchived}` and includes it in the query key. Adding the `includeArchived` query param changed the hook to `useListLocals(params?, opts?)`, so every call site must pass params (or undefined) as the FIRST arg or it silently breaks.
+
 # Deleting a local must block on quote references, not cascade
 `DELETE /locals/:id` (requireEditor) returns 409 if any `quote_lineman_detail.localId` row points at it — locals referenced by a quote's lineman entries must never be silently removed. When unreferenced, it manually cascades: delete `local_role_wages` (by the local's rate-year ids) then `local_rate_years` then the local (no DB-level FK cascade exists). The customer-facing lineman line items link via `sourceNote=lineman-detail:${detailId}` (detail id, not local), so the only reference to guard is `quote_lineman_detail.localId`.
 **Why:** removing a local in active use would orphan quote pricing inputs; rate-years/role-wages are owned children and safe to remove with the local.

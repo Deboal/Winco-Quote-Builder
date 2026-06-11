@@ -111,8 +111,13 @@ async function loadLocalRateSummaries() {
 const router: IRouter = Router();
 
 // ---- Locals ----
-router.get("/locals", requireAuth, async (_req, res) => {
-  const rows = await db.select().from(localsTable).orderBy(localsTable.localNumber);
+router.get("/locals", requireAuth, async (req, res) => {
+  const includeArchived = req.query.includeArchived === "true";
+  const rows = await db
+    .select()
+    .from(localsTable)
+    .where(includeArchived ? undefined : eq(localsTable.archived, false))
+    .orderBy(localsTable.localNumber);
   const summaries = await loadLocalRateSummaries();
   res.json(
     rows.map((r) =>
@@ -294,6 +299,7 @@ router.patch("/locals/:id", requireEditor, async (req, res) => {
     "otherFlat",
     "otherPct",
     "verified",
+    "archived",
     "source",
     "notes",
   ] as const) {

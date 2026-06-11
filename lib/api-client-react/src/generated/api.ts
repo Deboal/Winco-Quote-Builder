@@ -47,6 +47,7 @@ import type {
   LinemanDetailInput,
   ListAuditLogsParams,
   ListConfigHistoryParams,
+  ListLocalsParams,
   Local,
   LocalInput,
   LocalRateYear,
@@ -1911,17 +1912,24 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateMarginTierMutationOptions(options));
     }
 
-export const getListLocalsUrl = () => {
+export const getListLocalsUrl = (params?: ListLocalsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/locals`
+  return stringifiedParams.length > 0 ? `/api/locals?${stringifiedParams}` : `/api/locals`
 }
 
-export const listLocals = async ( options?: RequestInit): Promise<Local[]> => {
+export const listLocals = async (params?: ListLocalsParams, options?: RequestInit): Promise<Local[]> => {
 
-  return customFetch<Local[]>(getListLocalsUrl(),
+  return customFetch<Local[]>(getListLocalsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1934,23 +1942,23 @@ export const listLocals = async ( options?: RequestInit): Promise<Local[]> => {
 
 
 
-export const getListLocalsQueryKey = () => {
+export const getListLocalsQueryKey = (params?: ListLocalsParams,) => {
     return [
-    `/api/locals`
+    `/api/locals`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListLocalsQueryOptions = <TData = Awaited<ReturnType<typeof listLocals>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLocals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListLocalsQueryOptions = <TData = Awaited<ReturnType<typeof listLocals>>, TError = ErrorType<unknown>>(params?: ListLocalsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLocals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListLocalsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListLocalsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLocals>>> = ({ signal }) => listLocals({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLocals>>> = ({ signal }) => listLocals(params, { signal, ...requestOptions });
 
 
 
@@ -1965,11 +1973,11 @@ export type ListLocalsQueryError = ErrorType<unknown>
 
 
 export function useListLocals<TData = Awaited<ReturnType<typeof listLocals>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLocals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: ListLocalsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLocals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getListLocalsQueryOptions(options)
+  const queryOptions = getListLocalsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

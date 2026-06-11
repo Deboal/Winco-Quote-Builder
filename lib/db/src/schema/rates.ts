@@ -103,6 +103,7 @@ export const localsTable = pgTable("locals", {
   otherPct: doublePrecision("other_pct").notNull().default(0),
   otConfig: jsonb("ot_config").$type<OtConfig>().notNull(),
   verified: boolean("verified").notNull().default(false),
+  archived: boolean("archived").notNull().default(false),
   effectiveDate: timestamp("effective_date"),
   source: text("source"),
   notes: text("notes"),

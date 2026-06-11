@@ -2,11 +2,14 @@ import { useState } from "react";
 import {
   useListLocals,
   useDeleteLocal,
+  useUpdateLocal,
   type Local,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Plus, MapPin, Pencil, Trash2, Layers, Percent } from "lucide-react";
+import { Loader2, Plus, MapPin, Pencil, Trash2, Layers, Percent, Archive, ArchiveRestore } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -37,7 +40,11 @@ function getErrorMessage(err: unknown): string {
 }
 
 export default function Locals() {
-  const { data: locals, isLoading } = useListLocals({ query: { queryKey: ["/api/locals"] } });
+  const [showArchived, setShowArchived] = useState(false);
+  const { data: locals, isLoading } = useListLocals(
+    { includeArchived: showArchived },
+    { query: { queryKey: ["/api/locals", { includeArchived: showArchived }] } },
+  );
   const { user } = useAuth();
   const canEdit = !!user && EDITOR_ROLES.includes(user.role);
   const queryClient = useQueryClient();
@@ -49,6 +56,29 @@ export default function Locals() {
   const [deletingLocal, setDeletingLocal] = useState<Local | null>(null);
 
   const deleteMutation = useDeleteLocal();
+  const updateMutation = useUpdateLocal();
+
+  async function toggleArchive(local: Local) {
+    try {
+      await updateMutation.mutateAsync({
+        id: local.id,
+        data: { archived: !local.archived },
+      });
+      await queryClient.invalidateQueries({ queryKey: ["/api/locals"] });
+      toast({
+        title: local.archived ? "Local restored" : "Local archived",
+        description: local.archived
+          ? `Local ${local.localNumber} is active again.`
+          : `Local ${local.localNumber} is hidden from quote pickers.`,
+      });
+    } catch (err) {
+      toast({
+        title: local.archived ? "Failed to restore local" : "Failed to archive local",
+        description: getErrorMessage(err),
+        variant: "destructive",
+      });
+    }
+  }
 
   function openCreate() {
     setEditingLocal(null);
@@ -91,6 +121,16 @@ export default function Locals() {
           <p className="text-muted-foreground mt-1">Manage local union rate agreements, wages, and fringe benefits.</p>
         </div>
         <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 mr-2">
+            <Switch
+              id="show-archived"
+              checked={showArchived}
+              onCheckedChange={setShowArchived}
+            />
+            <Label htmlFor="show-archived" className="text-sm text-muted-foreground cursor-pointer">
+              Show archived
+            </Label>
+          </div>
           <Button variant="outline" onClick={() => setClassificationsOpen(true)}>
             <Layers className="mr-2 h-4 w-4" />
             Classifications
@@ -113,7 +153,7 @@ export default function Locals() {
           <Card
             key={local.id}
             onClick={canEdit ? () => openEdit(local) : undefined}
-            className={`transition-colors group shadow-sm ${canEdit ? "hover:border-primary/50 cursor-pointer" : ""}`}
+            className={`transition-colors group shadow-sm ${canEdit ? "hover:border-primary/50 cursor-pointer" : ""} ${local.archived ? "opacity-60 bg-gray-50" : ""}`}
           >
             <CardHeader className="pb-3">
               <div className="flex justify-between items-start">
@@ -121,8 +161,27 @@ export default function Locals() {
                   Local {local.localNumber}
                 </CardTitle>
                 <div className="flex items-center gap-2">
+                  {local.archived && <span className="bg-gray-200 text-gray-700 text-xs px-2 py-0.5 rounded font-medium border border-gray-300">Archived</span>}
                   {local.verified && <span className="bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded font-medium border border-green-200">Verified</span>}
                   {canEdit && <Pencil className="h-3.5 w-3.5 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" />}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      aria-label={local.archived ? `Restore Local ${local.localNumber}` : `Archive Local ${local.localNumber}`}
+                      className="text-gray-400 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
+                      disabled={updateMutation.isPending}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleArchive(local);
+                      }}
+                    >
+                      {local.archived ? (
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                      ) : (
+                        <Archive className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  )}
                   {canEdit && (
                     <button
                       type="button"
@@ -196,7 +255,8 @@ export default function Locals() {
                 This permanently removes Local {deletingLocal?.localNumber}
                 {deletingLocal?.name ? ` (${deletingLocal.name})` : ""} along with
                 all of its rate years and role wages. This can't be undone. If the
-                local is used by an existing quote, deletion will be blocked.
+                local is used by an existing quote, deletion will be blocked — archive
+                it instead to hide it from quote pickers while keeping it readable.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

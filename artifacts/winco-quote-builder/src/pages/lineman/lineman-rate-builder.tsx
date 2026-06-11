@@ -148,7 +148,7 @@ export function LinemanRateBuilder({
   extraActions?: React.ReactNode;
   onConfigChange?: (cfg: FuseCrewConfig) => void;
 }) {
-  const { data: locals, isLoading: loadingLocals } = useListLocals({
+  const { data: locals, isLoading: loadingLocals } = useListLocals(undefined, {
     query: { queryKey: ["/api/locals"] },
   });
   const { data: classes, isLoading: loadingClasses } = useListClassifications({

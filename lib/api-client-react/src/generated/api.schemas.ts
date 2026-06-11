@@ -277,6 +277,7 @@ export interface Local {
   otherPct?: number;
   otConfig?: OtConfig;
   verified?: boolean;
+  archived?: boolean;
   /** @nullable */
   effectiveDate?: string | null;
   /** @nullable */
@@ -374,6 +375,7 @@ export interface LocalUpdate {
   otherPct?: number;
   otConfig?: OtConfig;
   verified?: boolean;
+  archived?: boolean;
   effectiveDate?: string;
   source?: string;
   notes?: string;
@@ -889,6 +891,10 @@ export interface DbTableRows {
   page: number;
   pageSize: number;
 }
+
+export type ListLocalsParams = {
+includeArchived?: boolean;
+};
 
 export type ListAuditLogsParams = {
 tableName?: string;

@@ -397,6 +397,10 @@ export const UpdateMarginTierResponse = zod.object({
 })
 
 
+export const ListLocalsQueryParams = zod.object({
+  "includeArchived": zod.coerce.boolean().optional()
+})
+
 export const ListLocalsResponseItem = zod.object({
   "id": zod.number(),
   "localNumber": zod.string(),
@@ -423,6 +427,7 @@ export const ListLocalsResponseItem = zod.object({
   "holMult": zod.number().optional()
 }).optional(),
   "verified": zod.boolean().optional(),
+  "archived": zod.boolean().optional(),
   "effectiveDate": zod.string().nullish(),
   "source": zod.string().nullish(),
   "notes": zod.string().nullish(),
@@ -522,6 +527,7 @@ export const GetLocalResponse = zod.object({
   "holMult": zod.number().optional()
 }).optional(),
   "verified": zod.boolean().optional(),
+  "archived": zod.boolean().optional(),
   "effectiveDate": zod.string().nullish(),
   "source": zod.string().nullish(),
   "notes": zod.string().nullish(),
@@ -559,6 +565,7 @@ export const UpdateLocalBody = zod.object({
   "holMult": zod.number().optional()
 }).optional(),
   "verified": zod.boolean().optional(),
+  "archived": zod.boolean().optional(),
   "effectiveDate": zod.string().optional(),
   "source": zod.string().optional(),
   "notes": zod.string().optional()
@@ -590,6 +597,7 @@ export const UpdateLocalResponse = zod.object({
   "holMult": zod.number().optional()
 }).optional(),
   "verified": zod.boolean().optional(),
+  "archived": zod.boolean().optional(),
   "effectiveDate": zod.string().nullish(),
   "source": zod.string().nullish(),
   "notes": zod.string().nullish(),

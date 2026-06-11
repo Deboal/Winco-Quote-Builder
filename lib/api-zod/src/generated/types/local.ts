@@ -27,6 +27,7 @@ export interface Local {
   otherPct?: number;
   otConfig?: OtConfig;
   verified?: boolean;
+  archived?: boolean;
   /** @nullable */
   effectiveDate?: string | null;
   /** @nullable */

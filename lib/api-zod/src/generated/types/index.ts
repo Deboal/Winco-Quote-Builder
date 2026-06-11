@@ -41,6 +41,7 @@ export * from './linemanPremiumHours';
 export * from './listAuditLogsParams';
 export * from './listConfigHistoryParams';
 export * from './listConfigHistoryTableName';
+export * from './listLocalsParams';
 export * from './local';
 export * from './localInput';
 export * from './localInputNeapType';
