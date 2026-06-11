@@ -808,7 +808,7 @@ function derivedWeeks(startDate: string, endDate: string): number | null {
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
   const days = Math.floor((e.getTime() - s.getTime()) / 86_400_000) + 1;
   if (days <= 0) return null;
-  return Math.round((days / 7) * 100) / 100;
+  return Math.round(days / 7);
 }
 
 function PricingConfigTab({
@@ -908,7 +908,7 @@ function PricingConfigTab({
               <Label>Derived Duration</Label>
               <p className="text-sm text-muted-foreground pt-2">
                 {weeks != null
-                  ? `≈ ${weeks.toFixed(2)} weeks; pricing years derived automatically.`
+                  ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"}; pricing years derived automatically.`
                   : "Set valid dates to derive project weeks."}
               </p>
             </div>

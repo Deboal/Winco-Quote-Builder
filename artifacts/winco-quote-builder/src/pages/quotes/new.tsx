@@ -41,7 +41,7 @@ function derivedWeeks(startDate: string, endDate: string): number | null {
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return null;
   const days = Math.floor((e.getTime() - s.getTime()) / 86_400_000) + 1;
   if (days <= 0) return null;
-  return Math.round((days / 7) * 100) / 100;
+  return Math.round(days / 7);
 }
 
 export default function NewQuote() {
@@ -145,7 +145,7 @@ export default function NewQuote() {
                       </FormControl>
                       <FormDescription>
                         {weeks != null
-                          ? `≈ ${weeks.toFixed(2)} weeks on project; pricing years are derived automatically.`
+                          ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"} on project; pricing years are derived automatically.`
                           : "Weeks on project and pricing years are derived from these dates."}
                       </FormDescription>
                       <FormMessage />

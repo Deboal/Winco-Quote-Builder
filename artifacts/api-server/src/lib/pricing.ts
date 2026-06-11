@@ -299,7 +299,7 @@ export function deriveSchedule(
   const numYears = Math.max(1, endYear - startYear + 1);
   const dayMs = 86_400_000;
   const daysInclusive = Math.floor((e.getTime() - s.getTime()) / dayMs) + 1;
-  const weeks = round2(Math.max(0, daysInclusive) / 7);
+  const weeks = Math.round(Math.max(0, daysInclusive) / 7);
   return { startYear, numYears, weeks: weeks > 0 ? weeks : undefined };
 }
 
