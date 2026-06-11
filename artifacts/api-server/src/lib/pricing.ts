@@ -6,6 +6,8 @@ import {
   largeProjectCostBasisTable,
   pricingConfigTable,
   localsTable,
+  localRateYearsTable,
+  localRoleWagesTable,
   burdenConfigTable,
   classificationsTable,
   marginTiersTable,
@@ -246,6 +248,7 @@ export async function computeLineman(
   targetMargin: number,
   toolingPerHour: number,
   otOverride?: OtConfig,
+  year?: number,
 ): Promise<LinemanComputeOutput> {
   const [local] = await db
     .select()
@@ -258,7 +261,40 @@ export async function computeLineman(
   for (const c of classes)
     classMap.set(c.id, { label: c.label, wageFactor: c.wageFactor });
 
-  const ot = otOverride ?? local?.otConfig ?? DEFAULT_OT_CONFIG;
+  // Select the applicable rate year: exact match for `year`, else the latest
+  // rate year on or before `year`, else the most recent rate year. When no
+  // rate years exist at all, fall back to the legacy fields on the local.
+  const rateYears = await db
+    .select()
+    .from(localRateYearsTable)
+    .where(eq(localRateYearsTable.localId, localId));
+  rateYears.sort((a, b) => a.year - b.year);
+  let rateYear: (typeof rateYears)[number] | undefined;
+  if (rateYears.length > 0) {
+    if (year != null) {
+      const onOrBefore = rateYears.filter((r) => r.year <= year);
+      rateYear =
+        onOrBefore.length > 0
+          ? onOrBefore[onOrBefore.length - 1]
+          : rateYears[rateYears.length - 1];
+    } else {
+      rateYear = rateYears[rateYears.length - 1];
+    }
+  }
+
+  // Per-role wages for the selected rate year.
+  const roleWageMap = new Map<number, number>();
+  if (rateYear) {
+    const wages = await db
+      .select()
+      .from(localRoleWagesTable)
+      .where(eq(localRoleWagesTable.rateYearId, rateYear.id));
+    for (const w of wages) roleWageMap.set(w.classificationId, w.hourlyWage);
+  }
+
+  // Effective fringe/OT source: the rate year when present, else legacy local.
+  const rates = rateYear ?? local;
+  const ot = otOverride ?? rates?.otConfig ?? local?.otConfig ?? DEFAULT_OT_CONFIG;
   const margin = targetMargin > 0 && targetMargin < 1 ? targetMargin : 0.25;
 
   const lines: LinemanClassResult[] = [];
@@ -267,7 +303,11 @@ export async function computeLineman(
 
   for (const line of crew) {
     const cls = classMap.get(line.classificationId);
-    const wage = (local?.hourlyWage ?? 0) * (cls?.wageFactor ?? 1);
+    // Prefer the explicit per-role wage from the rate year; otherwise fall back
+    // to the legacy base wage scaled by the classification wage factor.
+    const wage =
+      roleWageMap.get(line.classificationId) ??
+      (local?.hourlyWage ?? 0) * (cls?.wageFactor ?? 1);
     const hoursReg = line.hoursReg ?? DEFAULT_WEEK.hoursReg;
     const hoursOt = line.hoursOt ?? DEFAULT_WEEK.hoursOt;
     const hoursDt = line.hoursDt ?? DEFAULT_WEEK.hoursDt;
@@ -284,18 +324,18 @@ export async function computeLineman(
     // premium), matching the Winco Lineman Rate Calculator. NEAP-% and Other-%
     // are stored as percentage numbers (e.g. 25, 1.1), so divide by 100.
     const flatTotal =
-      ((local?.hw ?? 0) +
-        (local?.hra ?? 0) +
-        (local?.ltd ?? 0) +
-        (local?.jatc ?? 0) +
-        (local?.otherFlat ?? 0)) *
+      ((rates?.hw ?? 0) +
+        (rates?.hra ?? 0) +
+        (rates?.ltd ?? 0) +
+        (rates?.jatc ?? 0) +
+        (rates?.otherFlat ?? 0)) *
       totalHours;
     const neapTotal =
-      local?.neapType === "flat"
-        ? (local?.neapAmount ?? 0) * totalHours
-        : grossWage * ((local?.neapAmount ?? 0) / 100);
+      rates?.neapType === "flat"
+        ? (rates?.neapAmount ?? 0) * totalHours
+        : grossWage * ((rates?.neapAmount ?? 0) / 100);
     const nebfTotal = grossWage * NEBF_RATE;
-    const otherPctTotal = grossWage * ((local?.otherPct ?? 0) / 100);
+    const otherPctTotal = grossWage * ((rates?.otherPct ?? 0) / 100);
     const fringeTotal = flatTotal + neapTotal + nebfTotal + otherPctTotal;
 
     // Payroll burden on wages.

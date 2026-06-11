@@ -72,8 +72,14 @@ export default function Locals() {
                   <span className="font-medium text-gray-900 flex items-center"><MapPin className="h-3 w-3 mr-1 text-gray-400"/> {local.region || 'N/A'}</span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b border-gray-100">
-                  <span className="text-gray-500">Base Wage</span>
-                  <span className="font-mono font-medium">{formatCurrency(local.hourlyWage)}</span>
+                  <span className="text-gray-500">
+                    Journeyman{local.latestRateYear ? ` (${local.latestRateYear})` : ""}
+                  </span>
+                  <span className="font-mono font-medium">
+                    {local.latestJourneymanWage != null
+                      ? formatCurrency(local.latestJourneymanWage)
+                      : formatCurrency(local.hourlyWage)}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center py-1">
                   <span className="text-gray-500">Effective Date</span>

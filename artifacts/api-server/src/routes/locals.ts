@@ -1,8 +1,10 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, inArray, asc, and, ne } from "drizzle-orm";
 import {
   db,
   localsTable,
+  localRateYearsTable,
+  localRoleWagesTable,
   burdenConfigTable,
   classificationsTable,
 } from "@workspace/db";
@@ -11,6 +13,12 @@ import {
   UpdateLocalBody,
   UpdateLocalParams,
   GetLocalParams,
+  ListLocalRateYearsParams,
+  CreateLocalRateYearParams,
+  CreateLocalRateYearBody,
+  UpdateLocalRateYearParams,
+  UpdateLocalRateYearBody,
+  DeleteLocalRateYearParams,
   UpdateBurdenConfigBody,
   CreateClassificationBody,
   UpdateClassificationBody,
@@ -19,16 +27,100 @@ import {
 import { requireEditor, requireAuth } from "../lib/auth";
 import { parseBody } from "../lib/validate";
 import { writeAudit } from "../lib/audit";
-import { mapLocal, mapBurden, mapClassification } from "../lib/serializers";
+import {
+  mapLocal,
+  mapLocalRateYear,
+  mapBurden,
+  mapClassification,
+} from "../lib/serializers";
 import { DEFAULT_OT_CONFIG } from "../lib/pricing";
 import { coerceOt } from "./lineman";
+
+type RoleWageInput = { classificationId: number; hourlyWage: number };
+
+async function loadRoleWages(rateYearIds: number[]) {
+  if (rateYearIds.length === 0) return new Map<number, typeof localRoleWagesTable.$inferSelect[]>();
+  const rows = await db
+    .select()
+    .from(localRoleWagesTable)
+    .where(inArray(localRoleWagesTable.rateYearId, rateYearIds));
+  const byYear = new Map<number, typeof localRoleWagesTable.$inferSelect[]>();
+  for (const r of rows) {
+    const list = byYear.get(r.rateYearId) ?? [];
+    list.push(r);
+    byYear.set(r.rateYearId, list);
+  }
+  return byYear;
+}
+
+async function replaceRoleWages(rateYearId: number, roleWages: RoleWageInput[]) {
+  await db
+    .delete(localRoleWagesTable)
+    .where(eq(localRoleWagesTable.rateYearId, rateYearId));
+  if (roleWages.length > 0) {
+    await db.insert(localRoleWagesTable).values(
+      roleWages.map((w) => ({
+        rateYearId,
+        classificationId: w.classificationId,
+        hourlyWage: w.hourlyWage,
+      })),
+    );
+  }
+}
+
+const JOURNEYMAN_LABEL = "Journeyman Lineman";
+
+// For each local, find the latest rate year and the journeyman wage in that
+// year. Returns a map of localId -> { latestRateYear, latestJourneymanWage }.
+async function loadLocalRateSummaries() {
+  const summary = new Map<
+    number,
+    { latestRateYear: number | null; latestJourneymanWage: number | null }
+  >();
+  const years = await db.select().from(localRateYearsTable);
+  if (years.length === 0) return summary;
+
+  const latestByLocal = new Map<number, { id: number; year: number }>();
+  for (const y of years) {
+    const cur = latestByLocal.get(y.localId);
+    if (!cur || y.year > cur.year) latestByLocal.set(y.localId, { id: y.id, year: y.year });
+  }
+
+  const [journeyman] = await db
+    .select()
+    .from(classificationsTable)
+    .where(eq(classificationsTable.label, JOURNEYMAN_LABEL))
+    .limit(1);
+
+  const latestYearIds = [...latestByLocal.values()].map((v) => v.id);
+  const wagesByYear = await loadRoleWages(latestYearIds);
+
+  for (const [localId, latest] of latestByLocal) {
+    let wage: number | null = null;
+    if (journeyman) {
+      const wages = wagesByYear.get(latest.id) ?? [];
+      const match = wages.find((w) => w.classificationId === journeyman.id);
+      wage = match ? match.hourlyWage : null;
+    }
+    summary.set(localId, { latestRateYear: latest.year, latestJourneymanWage: wage });
+  }
+  return summary;
+}
 
 const router: IRouter = Router();
 
 // ---- Locals ----
 router.get("/locals", requireAuth, async (_req, res) => {
   const rows = await db.select().from(localsTable).orderBy(localsTable.localNumber);
-  res.json(rows.map(mapLocal));
+  const summaries = await loadLocalRateSummaries();
+  res.json(
+    rows.map((r) =>
+      mapLocal(
+        r,
+        summaries.get(r.id) ?? { latestRateYear: null, latestJourneymanWage: null },
+      ),
+    ),
+  );
 });
 
 router.get("/locals/:id", requireAuth, async (req, res) => {
@@ -139,6 +231,190 @@ router.patch("/locals/:id", requireEditor, async (req, res) => {
     newValue: mapLocal(row),
   });
   res.json(mapLocal(row));
+});
+
+// ---- Local rate years ----
+router.get("/locals/:id/rate-years", requireAuth, async (req, res) => {
+  const params = ListLocalRateYearsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const years = await db
+    .select()
+    .from(localRateYearsTable)
+    .where(eq(localRateYearsTable.localId, params.data.id))
+    .orderBy(asc(localRateYearsTable.year));
+  const wagesByYear = await loadRoleWages(years.map((y) => y.id));
+  res.json(years.map((y) => mapLocalRateYear(y, wagesByYear.get(y.id) ?? [])));
+});
+
+router.post("/locals/:id/rate-years", requireEditor, async (req, res) => {
+  const params = CreateLocalRateYearParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(CreateLocalRateYearBody, req.body, res);
+  if (!body) return;
+  const [local] = await db
+    .select()
+    .from(localsTable)
+    .where(eq(localsTable.id, params.data.id))
+    .limit(1);
+  if (!local) {
+    res.status(404).json({ error: "Local not found" });
+    return;
+  }
+  const [dup] = await db
+    .select({ id: localRateYearsTable.id })
+    .from(localRateYearsTable)
+    .where(
+      and(
+        eq(localRateYearsTable.localId, params.data.id),
+        eq(localRateYearsTable.year, body.year),
+      ),
+    )
+    .limit(1);
+  if (dup) {
+    res.status(409).json({ error: `Year ${body.year} already exists for this local.` });
+    return;
+  }
+  const [row] = await db
+    .insert(localRateYearsTable)
+    .values({
+      localId: params.data.id,
+      year: body.year,
+      hw: body.hw ?? 0,
+      neapType: body.neapType ?? "pct",
+      neapAmount: body.neapAmount ?? 0,
+      hra: body.hra ?? 0,
+      ltd: body.ltd ?? 0,
+      jatc: body.jatc ?? 0,
+      otherFlat: body.otherFlat ?? 0,
+      otherPct: body.otherPct ?? 0,
+      otConfig: coerceOt(body.otConfig) ?? local.otConfig ?? DEFAULT_OT_CONFIG,
+      verified: body.verified ?? false,
+      effectiveDate: body.effectiveDate ? new Date(body.effectiveDate) : null,
+      source: body.source ?? null,
+      notes: body.notes ?? null,
+    })
+    .returning();
+  const roleWages = (body.roleWages ?? []) as RoleWageInput[];
+  await replaceRoleWages(row.id, roleWages);
+  const wagesByYear = await loadRoleWages([row.id]);
+  const out = mapLocalRateYear(row, wagesByYear.get(row.id) ?? []);
+  await writeAudit(req, {
+    action: "INSERT",
+    tableName: "local_rate_years",
+    recordId: row.id,
+    newValue: out,
+  });
+  res.status(201).json(out);
+});
+
+router.patch("/rate-years/:id", requireEditor, async (req, res) => {
+  const params = UpdateLocalRateYearParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(UpdateLocalRateYearBody, req.body, res);
+  if (!body) return;
+  const [prev] = await db
+    .select()
+    .from(localRateYearsTable)
+    .where(eq(localRateYearsTable.id, params.data.id))
+    .limit(1);
+  if (!prev) {
+    res.status(404).json({ error: "Rate year not found" });
+    return;
+  }
+  if (body.year !== undefined && body.year !== prev.year) {
+    const [dup] = await db
+      .select({ id: localRateYearsTable.id })
+      .from(localRateYearsTable)
+      .where(
+        and(
+          eq(localRateYearsTable.localId, prev.localId),
+          eq(localRateYearsTable.year, body.year),
+          ne(localRateYearsTable.id, prev.id),
+        ),
+      )
+      .limit(1);
+    if (dup) {
+      res.status(409).json({ error: `Year ${body.year} already exists for this local.` });
+      return;
+    }
+  }
+  const update: Record<string, unknown> = { updatedAt: new Date() };
+  for (const k of [
+    "year",
+    "hw",
+    "neapType",
+    "neapAmount",
+    "hra",
+    "ltd",
+    "jatc",
+    "otherFlat",
+    "otherPct",
+    "verified",
+    "source",
+    "notes",
+  ] as const) {
+    if (body[k] !== undefined) update[k] = body[k];
+  }
+  if (body.otConfig !== undefined) update.otConfig = coerceOt(body.otConfig);
+  if (body.effectiveDate !== undefined)
+    update.effectiveDate = body.effectiveDate ? new Date(body.effectiveDate) : null;
+
+  const [row] = await db
+    .update(localRateYearsTable)
+    .set(update)
+    .where(eq(localRateYearsTable.id, params.data.id))
+    .returning();
+  if (body.roleWages !== undefined) {
+    await replaceRoleWages(row.id, (body.roleWages ?? []) as RoleWageInput[]);
+  }
+  const wagesByYear = await loadRoleWages([row.id]);
+  const out = mapLocalRateYear(row, wagesByYear.get(row.id) ?? []);
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "local_rate_years",
+    recordId: row.id,
+    newValue: out,
+  });
+  res.json(out);
+});
+
+router.delete("/rate-years/:id", requireEditor, async (req, res) => {
+  const params = DeleteLocalRateYearParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [prev] = await db
+    .select()
+    .from(localRateYearsTable)
+    .where(eq(localRateYearsTable.id, params.data.id))
+    .limit(1);
+  if (!prev) {
+    res.status(404).json({ error: "Rate year not found" });
+    return;
+  }
+  await db
+    .delete(localRoleWagesTable)
+    .where(eq(localRoleWagesTable.rateYearId, params.data.id));
+  await db
+    .delete(localRateYearsTable)
+    .where(eq(localRateYearsTable.id, params.data.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "local_rate_years",
+    recordId: params.data.id,
+    previousValue: { id: prev.id, localId: prev.localId, year: prev.year },
+  });
+  res.status(204).end();
 });
 
 // ---- Burden config ----

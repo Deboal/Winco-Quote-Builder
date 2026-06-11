@@ -21,6 +21,7 @@ router.post("/lineman/compute", requireAuth, async (req, res) => {
     body.targetMargin ?? 0.25,
     body.toolingPerHour ?? 0,
     coerceOt(body.otConfigOverride),
+    body.year,
   );
   res.json(result);
 });

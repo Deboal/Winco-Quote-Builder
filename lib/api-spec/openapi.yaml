@@ -488,6 +488,67 @@ paths:
               schema:
                 $ref: "#/components/schemas/Local"
 
+  /locals/{id}/rate-years:
+    get:
+      operationId: listLocalRateYears
+      tags: [locals]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Rate years
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LocalRateYear"
+    post:
+      operationId: createLocalRateYear
+      tags: [locals]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocalRateYearInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalRateYear"
+  /rate-years/{id}:
+    patch:
+      operationId: updateLocalRateYear
+      tags: [locals]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocalRateYearUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocalRateYear"
+    delete:
+      operationId: deleteLocalRateYear
+      tags: [locals]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Deleted
+
   /burden-config:
     get:
       operationId: getBurdenConfig
@@ -1132,6 +1193,8 @@ components:
         effectiveDate: { type: ["string", "null"] }
         source: { type: ["string", "null"] }
         notes: { type: ["string", "null"] }
+        latestRateYear: { type: ["integer", "null"] }
+        latestJourneymanWage: { type: ["number", "null"] }
     LocalInput:
       type: object
       required: [localNumber, name]
@@ -1175,6 +1238,80 @@ components:
         effectiveDate: { type: string }
         source: { type: string }
         notes: { type: string }
+
+    LocalRoleWage:
+      type: object
+      required: [classificationId, hourlyWage]
+      properties:
+        classificationId: { type: integer }
+        hourlyWage: { type: number }
+    LocalRateYear:
+      type: object
+      required: [id, localId, year, roleWages]
+      properties:
+        id: { type: integer }
+        localId: { type: integer }
+        year: { type: integer }
+        hw: { type: number }
+        neapType: { type: string, enum: [flat, pct] }
+        neapAmount: { type: number }
+        hra: { type: number }
+        ltd: { type: number }
+        jatc: { type: number }
+        otherFlat: { type: number }
+        otherPct: { type: number }
+        otConfig: { $ref: "#/components/schemas/OtConfig" }
+        verified: { type: boolean }
+        effectiveDate: { type: ["string", "null"] }
+        source: { type: ["string", "null"] }
+        notes: { type: ["string", "null"] }
+        roleWages:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalRoleWage"
+    LocalRateYearInput:
+      type: object
+      required: [year]
+      properties:
+        year: { type: integer }
+        hw: { type: number }
+        neapType: { type: string, enum: [flat, pct] }
+        neapAmount: { type: number }
+        hra: { type: number }
+        ltd: { type: number }
+        jatc: { type: number }
+        otherFlat: { type: number }
+        otherPct: { type: number }
+        otConfig: { $ref: "#/components/schemas/OtConfig" }
+        verified: { type: boolean }
+        effectiveDate: { type: string }
+        source: { type: string }
+        notes: { type: string }
+        roleWages:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalRoleWage"
+    LocalRateYearUpdate:
+      type: object
+      properties:
+        year: { type: integer }
+        hw: { type: number }
+        neapType: { type: string, enum: [flat, pct] }
+        neapAmount: { type: number }
+        hra: { type: number }
+        ltd: { type: number }
+        jatc: { type: number }
+        otherFlat: { type: number }
+        otherPct: { type: number }
+        otConfig: { $ref: "#/components/schemas/OtConfig" }
+        verified: { type: boolean }
+        effectiveDate: { type: string }
+        source: { type: string }
+        notes: { type: string }
+        roleWages:
+          type: array
+          items:
+            $ref: "#/components/schemas/LocalRoleWage"
 
     BurdenConfig:
       type: object
@@ -1236,6 +1373,7 @@ components:
       required: [localId, crew]
       properties:
         localId: { type: integer }
+        year: { type: integer }
         targetMargin: { type: number }
         toolingPerHour: { type: number }
         otConfigOverride: { $ref: "#/components/schemas/OtConfig" }

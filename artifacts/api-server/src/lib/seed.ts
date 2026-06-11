@@ -9,6 +9,8 @@ import {
   largeProjectCostBasisTable,
   marginTiersTable,
   localsTable,
+  localRateYearsTable,
+  localRoleWagesTable,
   burdenConfigTable,
   classificationsTable,
 } from "@workspace/db";
@@ -406,4 +408,60 @@ export async function syncLocals(): Promise<void> {
     }
   }
   logger.info({ inserted, updated }, "Union local library synced.");
+}
+
+// Seed per-year rate data for locals that predate the rate-year feature. For
+// any local with no rate years yet, create a single rate year (derived from the
+// local's effective-date year, else the current year) copying the legacy fringe
+// and OT fields, with one role wage per active classification computed as the
+// legacy base wage scaled by the classification's wage factor. Idempotent: a
+// local that already has any rate year is left untouched.
+export async function backfillLocalRateYears(): Promise<void> {
+  const locals = await db.select().from(localsTable);
+  if (locals.length === 0) return;
+  const existingYears = await db.select().from(localRateYearsTable);
+  const localsWithYears = new Set(existingYears.map((y) => y.localId));
+  const classifications = await db
+    .select()
+    .from(classificationsTable)
+    .where(eq(classificationsTable.active, true));
+
+  let created = 0;
+  for (const local of locals) {
+    if (localsWithYears.has(local.id)) continue;
+    const year = local.effectiveDate
+      ? new Date(local.effectiveDate).getFullYear()
+      : new Date().getFullYear();
+    const [rateYear] = await db
+      .insert(localRateYearsTable)
+      .values({
+        localId: local.id,
+        year,
+        hw: local.hw,
+        neapType: local.neapType,
+        neapAmount: local.neapAmount,
+        hra: local.hra,
+        ltd: local.ltd,
+        jatc: local.jatc,
+        otherFlat: local.otherFlat,
+        otherPct: local.otherPct,
+        otConfig: local.otConfig ?? DEFAULT_OT_CONFIG,
+        verified: local.verified,
+        effectiveDate: local.effectiveDate,
+        source: local.source,
+        notes: local.notes,
+      })
+      .returning();
+    if (classifications.length > 0) {
+      await db.insert(localRoleWagesTable).values(
+        classifications.map((c) => ({
+          rateYearId: rateYear.id,
+          classificationId: c.id,
+          hourlyWage: local.hourlyWage * c.wageFactor,
+        })),
+      );
+    }
+    created++;
+  }
+  logger.info({ created }, "Local rate years backfilled.");
 }

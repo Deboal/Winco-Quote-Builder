@@ -7,6 +7,7 @@ import {
   doublePrecision,
   timestamp,
   jsonb,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export interface OtConfig {
@@ -109,6 +110,39 @@ export const localsTable = pgTable("locals", {
   updatedBy: integer("updated_by"),
 });
 
+export const localRateYearsTable = pgTable("local_rate_years", {
+  id: serial("id").primaryKey(),
+  localId: integer("local_id").notNull(),
+  year: integer("year").notNull(),
+  hw: doublePrecision("hw").notNull().default(0),
+  neapType: text("neap_type").notNull().default("pct"),
+  neapAmount: doublePrecision("neap_amount").notNull().default(0),
+  hra: doublePrecision("hra").notNull().default(0),
+  ltd: doublePrecision("ltd").notNull().default(0),
+  jatc: doublePrecision("jatc").notNull().default(0),
+  otherFlat: doublePrecision("other_flat").notNull().default(0),
+  otherPct: doublePrecision("other_pct").notNull().default(0),
+  otConfig: jsonb("ot_config").$type<OtConfig>().notNull(),
+  verified: boolean("verified").notNull().default(false),
+  effectiveDate: timestamp("effective_date"),
+  source: text("source"),
+  notes: text("notes"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  updatedBy: integer("updated_by"),
+}, (t) => ({
+  localYearUnique: uniqueIndex("local_rate_years_local_year_idx").on(
+    t.localId,
+    t.year,
+  ),
+}));
+
+export const localRoleWagesTable = pgTable("local_role_wages", {
+  id: serial("id").primaryKey(),
+  rateYearId: integer("rate_year_id").notNull(),
+  classificationId: integer("classification_id").notNull(),
+  hourlyWage: doublePrecision("hourly_wage").notNull().default(0),
+});
+
 export const burdenConfigTable = pgTable("burden_config", {
   id: serial("id").primaryKey(),
   ficaSs: doublePrecision("fica_ss").notNull().default(0.062),
@@ -141,5 +175,7 @@ export type LargeProjectCostBasisRow =
   typeof largeProjectCostBasisTable.$inferSelect;
 export type MarginTierRow = typeof marginTiersTable.$inferSelect;
 export type LocalRow = typeof localsTable.$inferSelect;
+export type LocalRateYearRow = typeof localRateYearsTable.$inferSelect;
+export type LocalRoleWageRow = typeof localRoleWagesTable.$inferSelect;
 export type BurdenConfigRow = typeof burdenConfigTable.$inferSelect;
 export type ClassificationRow = typeof classificationsTable.$inferSelect;

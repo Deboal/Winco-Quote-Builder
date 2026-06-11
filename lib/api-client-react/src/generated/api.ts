@@ -47,6 +47,9 @@ import type {
   ListAuditLogsParams,
   Local,
   LocalInput,
+  LocalRateYear,
+  LocalRateYearInput,
+  LocalRateYearUpdate,
   LocalUpdate,
   LoginInput,
   MarginTier,
@@ -2046,6 +2049,273 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateLocalMutationOptions(options));
+    }
+
+export const getListLocalRateYearsUrl = (id: number,) => {
+
+
+
+
+  return `/api/locals/${id}/rate-years`
+}
+
+export const listLocalRateYears = async (id: number, options?: RequestInit): Promise<LocalRateYear[]> => {
+
+  return customFetch<LocalRateYear[]>(getListLocalRateYearsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLocalRateYearsQueryKey = (id: number,) => {
+    return [
+    `/api/locals/${id}/rate-years`
+    ] as const;
+    }
+
+
+export const getListLocalRateYearsQueryOptions = <TData = Awaited<ReturnType<typeof listLocalRateYears>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLocalRateYears>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLocalRateYearsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLocalRateYears>>> = ({ signal }) => listLocalRateYears(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLocalRateYears>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLocalRateYearsQueryResult = NonNullable<Awaited<ReturnType<typeof listLocalRateYears>>>
+export type ListLocalRateYearsQueryError = ErrorType<unknown>
+
+
+
+export function useListLocalRateYears<TData = Awaited<ReturnType<typeof listLocalRateYears>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLocalRateYears>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLocalRateYearsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateLocalRateYearUrl = (id: number,) => {
+
+
+
+
+  return `/api/locals/${id}/rate-years`
+}
+
+export const createLocalRateYear = async (id: number,
+    localRateYearInput: LocalRateYearInput, options?: RequestInit): Promise<LocalRateYear> => {
+
+  return customFetch<LocalRateYear>(getCreateLocalRateYearUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      localRateYearInput,)
+  }
+);}
+
+
+
+
+export const getCreateLocalRateYearMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLocalRateYear>>, TError,{id: number;data: BodyType<LocalRateYearInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLocalRateYear>>, TError,{id: number;data: BodyType<LocalRateYearInput>}, TContext> => {
+
+const mutationKey = ['createLocalRateYear'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLocalRateYear>>, {id: number;data: BodyType<LocalRateYearInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createLocalRateYear(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLocalRateYearMutationResult = NonNullable<Awaited<ReturnType<typeof createLocalRateYear>>>
+    export type CreateLocalRateYearMutationBody = BodyType<LocalRateYearInput>
+    export type CreateLocalRateYearMutationError = ErrorType<unknown>
+
+    export const useCreateLocalRateYear = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLocalRateYear>>, TError,{id: number;data: BodyType<LocalRateYearInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createLocalRateYear>>,
+        TError,
+        {id: number;data: BodyType<LocalRateYearInput>},
+        TContext
+      > => {
+      return useMutation(getCreateLocalRateYearMutationOptions(options));
+    }
+
+export const getUpdateLocalRateYearUrl = (id: number,) => {
+
+
+
+
+  return `/api/rate-years/${id}`
+}
+
+export const updateLocalRateYear = async (id: number,
+    localRateYearUpdate: LocalRateYearUpdate, options?: RequestInit): Promise<LocalRateYear> => {
+
+  return customFetch<LocalRateYear>(getUpdateLocalRateYearUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      localRateYearUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateLocalRateYearMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLocalRateYear>>, TError,{id: number;data: BodyType<LocalRateYearUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLocalRateYear>>, TError,{id: number;data: BodyType<LocalRateYearUpdate>}, TContext> => {
+
+const mutationKey = ['updateLocalRateYear'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLocalRateYear>>, {id: number;data: BodyType<LocalRateYearUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateLocalRateYear(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLocalRateYearMutationResult = NonNullable<Awaited<ReturnType<typeof updateLocalRateYear>>>
+    export type UpdateLocalRateYearMutationBody = BodyType<LocalRateYearUpdate>
+    export type UpdateLocalRateYearMutationError = ErrorType<unknown>
+
+    export const useUpdateLocalRateYear = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLocalRateYear>>, TError,{id: number;data: BodyType<LocalRateYearUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateLocalRateYear>>,
+        TError,
+        {id: number;data: BodyType<LocalRateYearUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateLocalRateYearMutationOptions(options));
+    }
+
+export const getDeleteLocalRateYearUrl = (id: number,) => {
+
+
+
+
+  return `/api/rate-years/${id}`
+}
+
+export const deleteLocalRateYear = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteLocalRateYearUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteLocalRateYearMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLocalRateYear>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteLocalRateYear>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteLocalRateYear'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteLocalRateYear>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteLocalRateYear(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteLocalRateYearMutationResult = NonNullable<Awaited<ReturnType<typeof deleteLocalRateYear>>>
+
+    export type DeleteLocalRateYearMutationError = ErrorType<unknown>
+
+    export const useDeleteLocalRateYear = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLocalRateYear>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteLocalRateYear>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteLocalRateYearMutationOptions(options));
     }
 
 export const getGetBurdenConfigUrl = () => {

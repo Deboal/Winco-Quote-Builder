@@ -2,7 +2,12 @@ import app from "./app";
 import { pool } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureStorage } from "./lib/storage";
-import { seedIfEmpty, migrateFleetToMd500530, syncLocals } from "./lib/seed";
+import {
+  seedIfEmpty,
+  migrateFleetToMd500530,
+  syncLocals,
+  backfillLocalRateYears,
+} from "./lib/seed";
 
 async function ensureSessionTable(): Promise<void> {
   await pool.query(`
@@ -52,6 +57,11 @@ async function main(): Promise<void> {
     await syncLocals();
   } catch (err) {
     logger.error({ err }, "Union local sync failed");
+  }
+  try {
+    await backfillLocalRateYears();
+  } catch (err) {
+    logger.error({ err }, "Local rate-year backfill failed");
   }
 
   app.listen(port, (err) => {

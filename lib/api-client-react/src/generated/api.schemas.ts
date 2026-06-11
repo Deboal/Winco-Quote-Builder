@@ -274,6 +274,10 @@ export interface Local {
   source?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  latestRateYear?: number | null;
+  /** @nullable */
+  latestJourneymanWage?: number | null;
 }
 
 export type LocalInputNeapType = typeof LocalInputNeapType[keyof typeof LocalInputNeapType];
@@ -332,6 +336,94 @@ export interface LocalUpdate {
   effectiveDate?: string;
   source?: string;
   notes?: string;
+}
+
+export interface LocalRoleWage {
+  classificationId: number;
+  hourlyWage: number;
+}
+
+export type LocalRateYearNeapType = typeof LocalRateYearNeapType[keyof typeof LocalRateYearNeapType];
+
+
+export const LocalRateYearNeapType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export interface LocalRateYear {
+  id: number;
+  localId: number;
+  year: number;
+  hw?: number;
+  neapType?: LocalRateYearNeapType;
+  neapAmount?: number;
+  hra?: number;
+  ltd?: number;
+  jatc?: number;
+  otherFlat?: number;
+  otherPct?: number;
+  otConfig?: OtConfig;
+  verified?: boolean;
+  /** @nullable */
+  effectiveDate?: string | null;
+  /** @nullable */
+  source?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  roleWages: LocalRoleWage[];
+}
+
+export type LocalRateYearInputNeapType = typeof LocalRateYearInputNeapType[keyof typeof LocalRateYearInputNeapType];
+
+
+export const LocalRateYearInputNeapType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export interface LocalRateYearInput {
+  year: number;
+  hw?: number;
+  neapType?: LocalRateYearInputNeapType;
+  neapAmount?: number;
+  hra?: number;
+  ltd?: number;
+  jatc?: number;
+  otherFlat?: number;
+  otherPct?: number;
+  otConfig?: OtConfig;
+  verified?: boolean;
+  effectiveDate?: string;
+  source?: string;
+  notes?: string;
+  roleWages?: LocalRoleWage[];
+}
+
+export type LocalRateYearUpdateNeapType = typeof LocalRateYearUpdateNeapType[keyof typeof LocalRateYearUpdateNeapType];
+
+
+export const LocalRateYearUpdateNeapType = {
+  flat: 'flat',
+  pct: 'pct',
+} as const;
+
+export interface LocalRateYearUpdate {
+  year?: number;
+  hw?: number;
+  neapType?: LocalRateYearUpdateNeapType;
+  neapAmount?: number;
+  hra?: number;
+  ltd?: number;
+  jatc?: number;
+  otherFlat?: number;
+  otherPct?: number;
+  otConfig?: OtConfig;
+  verified?: boolean;
+  effectiveDate?: string;
+  source?: string;
+  notes?: string;
+  roleWages?: LocalRoleWage[];
 }
 
 export type BurdenConfigWcBasis = typeof BurdenConfigWcBasis[keyof typeof BurdenConfigWcBasis];
@@ -402,6 +494,7 @@ export interface LinemanCrewLine {
 
 export interface LinemanComputeInput {
   localId: number;
+  year?: number;
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;

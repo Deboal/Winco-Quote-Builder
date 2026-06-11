@@ -33,4 +33,8 @@ export interface Local {
   source?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  latestRateYear?: number | null;
+  /** @nullable */
+  latestJourneymanWage?: number | null;
 }

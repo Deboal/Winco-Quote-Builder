@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { RateYearsSection } from "./rate-years-section";
 
 const otConfigSchema = z.object({
   mode: z.enum(["daily", "weekly40"]),
@@ -452,6 +453,12 @@ export function LocalFormDialog({ open, onOpenChange, local }: LocalFormDialogPr
                 )}
               />
             </div>
+
+            {isEdit && local && (
+              <div className="border-t pt-4">
+                <RateYearsSection localId={local.id} />
+              </div>
+            )}
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>

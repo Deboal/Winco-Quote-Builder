@@ -10,6 +10,7 @@ import type { OtConfig } from './otConfig';
 
 export interface LinemanComputeInput {
   localId: number;
+  year?: number;
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;

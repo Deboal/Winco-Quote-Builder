@@ -432,6 +432,7 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
     body.targetMargin ?? 0.25,
     body.toolingPerHour ?? 0,
     coerceOt(body.otConfigOverride),
+    body.year,
   );
   const [local] = await db
     .select()

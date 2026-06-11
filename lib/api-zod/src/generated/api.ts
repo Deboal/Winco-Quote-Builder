@@ -393,7 +393,9 @@ export const ListLocalsResponseItem = zod.object({
   "verified": zod.boolean().optional(),
   "effectiveDate": zod.string().nullish(),
   "source": zod.string().nullish(),
-  "notes": zod.string().nullish()
+  "notes": zod.string().nullish(),
+  "latestRateYear": zod.number().nullish(),
+  "latestJourneymanWage": zod.number().nullish()
 })
 export const ListLocalsResponse = zod.array(ListLocalsResponseItem)
 
@@ -461,7 +463,9 @@ export const GetLocalResponse = zod.object({
   "verified": zod.boolean().optional(),
   "effectiveDate": zod.string().nullish(),
   "source": zod.string().nullish(),
-  "notes": zod.string().nullish()
+  "notes": zod.string().nullish(),
+  "latestRateYear": zod.number().nullish(),
+  "latestJourneymanWage": zod.number().nullish()
 })
 
 
@@ -527,7 +531,154 @@ export const UpdateLocalResponse = zod.object({
   "verified": zod.boolean().optional(),
   "effectiveDate": zod.string().nullish(),
   "source": zod.string().nullish(),
-  "notes": zod.string().nullish()
+  "notes": zod.string().nullish(),
+  "latestRateYear": zod.number().nullish(),
+  "latestJourneymanWage": zod.number().nullish()
+})
+
+
+export const ListLocalRateYearsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListLocalRateYearsResponseItem = zod.object({
+  "id": zod.number(),
+  "localId": zod.number(),
+  "year": zod.number(),
+  "hw": zod.number().optional(),
+  "neapType": zod.enum(['flat', 'pct']).optional(),
+  "neapAmount": zod.number().optional(),
+  "hra": zod.number().optional(),
+  "ltd": zod.number().optional(),
+  "jatc": zod.number().optional(),
+  "otherFlat": zod.number().optional(),
+  "otherPct": zod.number().optional(),
+  "otConfig": zod.object({
+  "mode": zod.enum(['daily', 'weekly40']).optional(),
+  "dailyReg": zod.number().optional(),
+  "otMult": zod.number().optional(),
+  "dailyDT": zod.number().optional(),
+  "dtMult": zod.number().optional(),
+  "satMult": zod.number().optional(),
+  "sunMult": zod.number().optional(),
+  "holMult": zod.number().optional()
+}).optional(),
+  "verified": zod.boolean().optional(),
+  "effectiveDate": zod.string().nullish(),
+  "source": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "roleWages": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "hourlyWage": zod.number()
+}))
+})
+export const ListLocalRateYearsResponse = zod.array(ListLocalRateYearsResponseItem)
+
+
+export const CreateLocalRateYearParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const CreateLocalRateYearBody = zod.object({
+  "year": zod.number(),
+  "hw": zod.number().optional(),
+  "neapType": zod.enum(['flat', 'pct']).optional(),
+  "neapAmount": zod.number().optional(),
+  "hra": zod.number().optional(),
+  "ltd": zod.number().optional(),
+  "jatc": zod.number().optional(),
+  "otherFlat": zod.number().optional(),
+  "otherPct": zod.number().optional(),
+  "otConfig": zod.object({
+  "mode": zod.enum(['daily', 'weekly40']).optional(),
+  "dailyReg": zod.number().optional(),
+  "otMult": zod.number().optional(),
+  "dailyDT": zod.number().optional(),
+  "dtMult": zod.number().optional(),
+  "satMult": zod.number().optional(),
+  "sunMult": zod.number().optional(),
+  "holMult": zod.number().optional()
+}).optional(),
+  "verified": zod.boolean().optional(),
+  "effectiveDate": zod.string().optional(),
+  "source": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "roleWages": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "hourlyWage": zod.number()
+})).optional()
+})
+
+
+export const UpdateLocalRateYearParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateLocalRateYearBody = zod.object({
+  "year": zod.number().optional(),
+  "hw": zod.number().optional(),
+  "neapType": zod.enum(['flat', 'pct']).optional(),
+  "neapAmount": zod.number().optional(),
+  "hra": zod.number().optional(),
+  "ltd": zod.number().optional(),
+  "jatc": zod.number().optional(),
+  "otherFlat": zod.number().optional(),
+  "otherPct": zod.number().optional(),
+  "otConfig": zod.object({
+  "mode": zod.enum(['daily', 'weekly40']).optional(),
+  "dailyReg": zod.number().optional(),
+  "otMult": zod.number().optional(),
+  "dailyDT": zod.number().optional(),
+  "dtMult": zod.number().optional(),
+  "satMult": zod.number().optional(),
+  "sunMult": zod.number().optional(),
+  "holMult": zod.number().optional()
+}).optional(),
+  "verified": zod.boolean().optional(),
+  "effectiveDate": zod.string().optional(),
+  "source": zod.string().optional(),
+  "notes": zod.string().optional(),
+  "roleWages": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "hourlyWage": zod.number()
+})).optional()
+})
+
+export const UpdateLocalRateYearResponse = zod.object({
+  "id": zod.number(),
+  "localId": zod.number(),
+  "year": zod.number(),
+  "hw": zod.number().optional(),
+  "neapType": zod.enum(['flat', 'pct']).optional(),
+  "neapAmount": zod.number().optional(),
+  "hra": zod.number().optional(),
+  "ltd": zod.number().optional(),
+  "jatc": zod.number().optional(),
+  "otherFlat": zod.number().optional(),
+  "otherPct": zod.number().optional(),
+  "otConfig": zod.object({
+  "mode": zod.enum(['daily', 'weekly40']).optional(),
+  "dailyReg": zod.number().optional(),
+  "otMult": zod.number().optional(),
+  "dailyDT": zod.number().optional(),
+  "dtMult": zod.number().optional(),
+  "satMult": zod.number().optional(),
+  "sunMult": zod.number().optional(),
+  "holMult": zod.number().optional()
+}).optional(),
+  "verified": zod.boolean().optional(),
+  "effectiveDate": zod.string().nullish(),
+  "source": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "roleWages": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "hourlyWage": zod.number()
+}))
+})
+
+
+export const DeleteLocalRateYearParams = zod.object({
+  "id": zod.coerce.number()
 })
 
 
@@ -613,6 +764,7 @@ export const UpdateClassificationResponse = zod.object({
 
 export const ComputeLinemanRateBody = zod.object({
   "localId": zod.number(),
+  "year": zod.number().optional(),
   "targetMargin": zod.number().optional(),
   "toolingPerHour": zod.number().optional(),
   "otConfigOverride": zod.object({

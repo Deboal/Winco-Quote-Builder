@@ -8,6 +8,8 @@ import type {
   LargeProjectCostBasisRow,
   MarginTierRow,
   LocalRow,
+  LocalRateYearRow,
+  LocalRoleWageRow,
   BurdenConfigRow,
   ClassificationRow,
   QuoteRow,
@@ -111,7 +113,10 @@ export const mapMarginTier = (r: MarginTierRow) => ({
   isDefault: r.isDefault,
 });
 
-export const mapLocal = (r: LocalRow) => ({
+export const mapLocal = (
+  r: LocalRow,
+  summary?: { latestRateYear: number | null; latestJourneymanWage: number | null },
+) => ({
   id: r.id,
   localNumber: r.localNumber,
   name: r.name,
@@ -131,6 +136,34 @@ export const mapLocal = (r: LocalRow) => ({
   effectiveDate: iso(r.effectiveDate),
   source: r.source ?? null,
   notes: r.notes ?? null,
+  latestRateYear: summary?.latestRateYear ?? null,
+  latestJourneymanWage: summary?.latestJourneymanWage ?? null,
+});
+
+export const mapLocalRateYear = (
+  r: LocalRateYearRow,
+  roleWages: LocalRoleWageRow[],
+) => ({
+  id: r.id,
+  localId: r.localId,
+  year: r.year,
+  hw: r.hw,
+  neapType: r.neapType,
+  neapAmount: r.neapAmount,
+  hra: r.hra,
+  ltd: r.ltd,
+  jatc: r.jatc,
+  otherFlat: r.otherFlat,
+  otherPct: r.otherPct,
+  otConfig: r.otConfig,
+  verified: r.verified,
+  effectiveDate: iso(r.effectiveDate),
+  source: r.source ?? null,
+  notes: r.notes ?? null,
+  roleWages: roleWages.map((w) => ({
+    classificationId: w.classificationId,
+    hourlyWage: w.hourlyWage,
+  })),
 });
 
 export const mapBurden = (r: BurdenConfigRow) => ({

@@ -32,3 +32,12 @@ On `locals`, NEAP-% and `otherPct` are stored as percentage NUMBERS (e.g. `25`, 
 `syncLocals()` runs on every server start and upserts the full calculator library keyed by `localNumber`, overwriting all fringe/OT/verified/notes fields. It preserves only an already-set (`> 0`) `hourlyWage`.
 **Why:** the task's requirement was to keep the app's locals aligned to the calculator's rate library idempotently.
 **How to apply:** admin edits to a local's fringes (Task #3 UI) will be reverted on restart unless syncLocals is changed to a one-time/guarded load or to skip user-modified rows.
+
+# Per-year local rates: selection contract + uniqueness
+Locals hold open-ended rate years (`local_rate_years`) each with their own fringe/OT and a wage per global classification (`local_role_wages`); legacy `locals.*` columns remain a fallback. `computeLineman(year?)` selects: exact year → latest year ≤ year → **latest overall** → legacy. A year *before* the earliest rate year must resolve to the latest, NOT the earliest.
+**Why:** an old-year quote should price at the most current schedule, matching the agreed contract; picking the earliest under/over-prices.
+**How to apply:** enforce one rate year per (localId, year) — there is a unique index `local_rate_years_local_year_idx`; POST/PATCH rate-year routes also pre-check and return 409. Duplicates make both year-selection and the list summary ambiguous.
+
+# drizzle-kit push fails on TTY; apply additive DDL with raw SQL
+`pnpm --filter @workspace/db run push` (even `--force`) aborts with "Interactive prompts require a TTY" because drizzle tries to reconcile the raw-SQL `session` table (not in the Drizzle schema) and prompts. 
+**How to apply:** for purely additive schema changes, still edit the Drizzle schema (source of truth) but apply the DDL to the dev DB directly via `psql "$DATABASE_URL"` with `CREATE TABLE/INDEX IF NOT EXISTS`. Do not rely on `push` in this repo.
