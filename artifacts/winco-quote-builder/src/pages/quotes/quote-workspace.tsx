@@ -1717,6 +1717,49 @@ function PricingConfigTab({
   );
 }
 
+function FlightHoursInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const bump = (delta: number) => {
+    const current = parseFloat(value) || 0;
+    const next = Math.max(0, current + delta);
+    onChange(String(next));
+  };
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-8 px-2 shrink-0"
+        onClick={() => bump(-10)}
+      >
+        −10
+      </Button>
+      <Input
+        type="number"
+        step="0.01"
+        className="h-8 text-right"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-8 px-2 shrink-0"
+        onClick={() => bump(10)}
+      >
+        +10
+      </Button>
+    </div>
+  );
+}
+
 function AircraftManager({
   quoteId,
   quoteAircraft,
@@ -1850,12 +1893,7 @@ function AircraftManager({
             </div>
             <div className="space-y-2">
               <Label>Avg Hrs / Week</Label>
-              <Input
-                type="number"
-                step="0.01"
-                value={avgHours}
-                onChange={(e) => setAvgHours(e.target.value)}
-              />
+              <FlightHoursInput value={avgHours} onChange={setAvgHours} />
             </div>
             <div className="col-span-4 flex gap-2">
               <Button size="sm" onClick={handleAdd} disabled={addAircraft.isPending}>
@@ -1943,13 +1981,7 @@ function AircraftRow({
         />
       </td>
       <td className="px-2 py-2 text-right">
-        <Input
-          type="number"
-          step="0.01"
-          className="h-8 text-right"
-          value={avgHours}
-          onChange={(e) => setAvgHours(e.target.value)}
-        />
+        <FlightHoursInput value={avgHours} onChange={setAvgHours} />
       </td>
       <td className="px-2 py-2 text-right">
         <div className="flex justify-end gap-1">
