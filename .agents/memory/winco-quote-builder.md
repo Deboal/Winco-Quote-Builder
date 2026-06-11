@@ -53,6 +53,11 @@ On `locals`, NEAP-% and `otherPct` are stored as percentage NUMBERS (e.g. `25`, 
 **Why:** the task's requirement was to keep the app's locals aligned to the calculator's rate library idempotently.
 **How to apply:** admin edits to a local's fringes (Task #3 UI) will be reverted on restart unless syncLocals is changed to a one-time/guarded load or to skip user-modified rows.
 
+# Deleting a local must block on quote references, not cascade
+`DELETE /locals/:id` (requireEditor) returns 409 if any `quote_lineman_detail.localId` row points at it — locals referenced by a quote's lineman entries must never be silently removed. When unreferenced, it manually cascades: delete `local_role_wages` (by the local's rate-year ids) then `local_rate_years` then the local (no DB-level FK cascade exists). The customer-facing lineman line items link via `sourceNote=lineman-detail:${detailId}` (detail id, not local), so the only reference to guard is `quote_lineman_detail.localId`.
+**Why:** removing a local in active use would orphan quote pricing inputs; rate-years/role-wages are owned children and safe to remove with the local.
+**How to apply:** keep the reference check before any delete; if more tables ever reference `localId`, add them to the 409 guard.
+
 # Per-year local rates: selection contract + uniqueness
 Locals hold open-ended rate years (`local_rate_years`) each with their own fringe/OT and a wage per global classification (`local_role_wages`); legacy `locals.*` columns remain a fallback. `computeLineman(year?)` selects: exact year → latest year ≤ year → **latest overall** → legacy. A year *before* the earliest rate year must resolve to the latest, NOT the earliest.
 **Why:** an old-year quote should price at the most current schedule, matching the agreed contract; picking the earliest under/over-prices.

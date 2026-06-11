@@ -7,6 +7,7 @@ import {
   localRoleWagesTable,
   burdenConfigTable,
   classificationsTable,
+  quoteLinemanDetailTable,
 } from "@workspace/db";
 import {
   CreateLocalBody,
@@ -315,6 +316,56 @@ router.patch("/locals/:id", requireEditor, async (req, res) => {
     newValue: mapLocal(row),
   });
   res.json(mapLocal(row));
+});
+
+router.delete("/locals/:id", requireEditor, async (req, res) => {
+  const params = GetLocalParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [prev] = await db
+    .select()
+    .from(localsTable)
+    .where(eq(localsTable.id, params.data.id))
+    .limit(1);
+  if (!prev) {
+    res.status(404).json({ error: "Local not found" });
+    return;
+  }
+  const [referencing] = await db
+    .select({ id: quoteLinemanDetailTable.id })
+    .from(quoteLinemanDetailTable)
+    .where(eq(quoteLinemanDetailTable.localId, params.data.id))
+    .limit(1);
+  if (referencing) {
+    res.status(409).json({
+      error:
+        "This local is used by existing quotes' lineman entries and cannot be deleted.",
+    });
+    return;
+  }
+  const rateYears = await db
+    .select({ id: localRateYearsTable.id })
+    .from(localRateYearsTable)
+    .where(eq(localRateYearsTable.localId, params.data.id));
+  const rateYearIds = rateYears.map((y) => y.id);
+  if (rateYearIds.length > 0) {
+    await db
+      .delete(localRoleWagesTable)
+      .where(inArray(localRoleWagesTable.rateYearId, rateYearIds));
+    await db
+      .delete(localRateYearsTable)
+      .where(eq(localRateYearsTable.localId, params.data.id));
+  }
+  await db.delete(localsTable).where(eq(localsTable.id, params.data.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "locals",
+    recordId: params.data.id,
+    previousValue: mapLocal(prev),
+  });
+  res.status(204).end();
 });
 
 // ---- Local rate years ----

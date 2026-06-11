@@ -1,25 +1,54 @@
 import { useState } from "react";
-import { useListLocals, type Local } from "@workspace/api-client-react";
+import {
+  useListLocals,
+  useDeleteLocal,
+  type Local,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Plus, MapPin, Pencil, Layers, Percent } from "lucide-react";
+import { Loader2, Plus, MapPin, Pencil, Trash2, Layers, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatCurrency } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
+import { toast } from "@/hooks/use-toast";
 import { LocalFormDialog } from "./local-form-dialog";
 import { ClassificationsDialog } from "./classifications-dialog";
 import { BurdenConfigDialog } from "./burden-config-dialog";
 
 const EDITOR_ROLES = ["Administrator", "Estimator"];
 
+function getErrorMessage(err: unknown): string {
+  if (err && typeof err === "object") {
+    const maybe = err as { error?: unknown; message?: unknown };
+    if (typeof maybe.error === "string") return maybe.error;
+    if (typeof maybe.message === "string") return maybe.message;
+  }
+  return "Something went wrong. Please try again.";
+}
+
 export default function Locals() {
   const { data: locals, isLoading } = useListLocals({ query: { queryKey: ["/api/locals"] } });
   const { user } = useAuth();
   const canEdit = !!user && EDITOR_ROLES.includes(user.role);
+  const queryClient = useQueryClient();
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingLocal, setEditingLocal] = useState<Local | null>(null);
   const [classificationsOpen, setClassificationsOpen] = useState(false);
   const [burdenOpen, setBurdenOpen] = useState(false);
+  const [deletingLocal, setDeletingLocal] = useState<Local | null>(null);
+
+  const deleteMutation = useDeleteLocal();
 
   function openCreate() {
     setEditingLocal(null);
@@ -29,6 +58,25 @@ export default function Locals() {
   function openEdit(local: Local) {
     setEditingLocal(local);
     setDialogOpen(true);
+  }
+
+  async function confirmDelete() {
+    if (!deletingLocal) return;
+    try {
+      await deleteMutation.mutateAsync({ id: deletingLocal.id });
+      await queryClient.invalidateQueries({ queryKey: ["/api/locals"] });
+      toast({
+        title: "Local removed",
+        description: `Local ${deletingLocal.localNumber} deleted.`,
+      });
+      setDeletingLocal(null);
+    } catch (err) {
+      toast({
+        title: "Failed to remove local",
+        description: getErrorMessage(err),
+        variant: "destructive",
+      });
+    }
   }
 
   if (isLoading) {
@@ -75,6 +123,19 @@ export default function Locals() {
                 <div className="flex items-center gap-2">
                   {local.verified && <span className="bg-green-100 text-green-800 text-xs px-2 py-0.5 rounded font-medium border border-green-200">Verified</span>}
                   {canEdit && <Pencil className="h-3.5 w-3.5 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity" />}
+                  {canEdit && (
+                    <button
+                      type="button"
+                      aria-label={`Delete Local ${local.localNumber}`}
+                      className="text-gray-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeletingLocal(local);
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
               <p className="text-sm text-gray-500 line-clamp-1">{local.name}</p>
@@ -118,6 +179,47 @@ export default function Locals() {
         onOpenChange={setBurdenOpen}
         canEdit={canEdit}
       />
+
+      {canEdit && (
+        <AlertDialog
+          open={!!deletingLocal}
+          onOpenChange={(open) => {
+            if (!open && !deleteMutation.isPending) setDeletingLocal(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                Delete Local {deletingLocal?.localNumber}?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently removes Local {deletingLocal?.localNumber}
+                {deletingLocal?.name ? ` (${deletingLocal.name})` : ""} along with
+                all of its rate years and role wages. This can't be undone. If the
+                local is used by an existing quote, deletion will be blocked.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleteMutation.isPending}>
+                Cancel
+              </AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+                disabled={deleteMutation.isPending}
+                onClick={(e) => {
+                  e.preventDefault();
+                  confirmDelete();
+                }}
+              >
+                {deleteMutation.isPending && (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                )}
+                Delete Local
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }

@@ -2120,6 +2120,70 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateLocalMutationOptions(options));
     }
 
+export const getDeleteLocalUrl = (id: number,) => {
+
+
+
+
+  return `/api/locals/${id}`
+}
+
+export const deleteLocal = async (id: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteLocalUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteLocalMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLocal>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteLocal>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteLocal'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteLocal>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteLocal(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteLocalMutationResult = NonNullable<Awaited<ReturnType<typeof deleteLocal>>>
+
+    export type DeleteLocalMutationError = ErrorType<void>
+
+    export const useDeleteLocal = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteLocal>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteLocal>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteLocalMutationOptions(options));
+    }
+
 export const getListLocalRateYearsUrl = (id: number,) => {
 
 

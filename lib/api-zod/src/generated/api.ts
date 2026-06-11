@@ -588,6 +588,11 @@ export const UpdateLocalResponse = zod.object({
 })
 
 
+export const DeleteLocalParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
 export const ListLocalRateYearsParams = zod.object({
   "id": zod.coerce.number()
 })

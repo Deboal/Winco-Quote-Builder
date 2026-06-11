@@ -516,6 +516,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Local"
+    delete:
+      operationId: deleteLocal
+      tags: [locals]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "204":
+          description: Deleted
+        "409":
+          description: Local is referenced by existing quotes and cannot be deleted
 
   /locals/{id}/rate-years:
     get:
