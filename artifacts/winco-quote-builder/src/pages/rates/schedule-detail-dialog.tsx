@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { MutableRefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useGetRateSchedule,
@@ -18,11 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,6 +29,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import { Loader2, CalendarPlus, Copy, Pencil, Trash2 } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
@@ -52,17 +53,29 @@ interface RateCellProps {
   detailQueryKey: readonly unknown[];
   canEdit: boolean;
   derived: boolean;
+  onDirtyChange?: (id: number, dirty: boolean) => void;
+  closeGuardRef?: MutableRefObject<boolean>;
 }
 
-function RateCell({ value, detailQueryKey, canEdit, derived }: RateCellProps) {
+function RateCell({ value, detailQueryKey, canEdit, derived, onDirtyChange, closeGuardRef }: RateCellProps) {
   const queryClient = useQueryClient();
   const updateMutation = useUpdateRateScheduleValue();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(String(value.rate));
 
+  const dirty = editing && draft.trim() !== String(value.rate);
+
   useEffect(() => {
     if (!editing) setDraft(String(value.rate));
   }, [value.rate, editing]);
+
+  useEffect(() => {
+    onDirtyChange?.(value.id, dirty);
+  }, [dirty, value.id, onDirtyChange]);
+
+  useEffect(() => {
+    return () => onDirtyChange?.(value.id, false);
+  }, [value.id, onDirtyChange]);
 
   async function commit() {
     setEditing(false);
@@ -103,25 +116,47 @@ function RateCell({ value, detailQueryKey, canEdit, derived }: RateCellProps) {
   if (editing) {
     return (
       <td className="px-1 py-1">
-        <Input
-          autoFocus
-          type="number"
-          step="0.01"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
+        <div className="relative">
+          <Input
+            autoFocus
+            type="number"
+            step="0.01"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={(e) => {
+              if (closeGuardRef?.current) {
+                closeGuardRef.current = false;
+                return;
+              }
+              const related = e.relatedTarget as HTMLElement | null;
+              if (related && related.closest("button")?.textContent?.trim() === "Close") {
+                return;
+              }
               commit();
-            } else if (e.key === "Escape") {
-              setDraft(String(value.rate));
-              setEditing(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                commit();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setDraft(String(value.rate));
+                setEditing(false);
+              }
+            }}
+            disabled={updateMutation.isPending}
+            className={
+              dirty
+                ? "h-8 text-right font-mono text-sm ring-2 ring-amber-400 border-amber-400 focus-visible:ring-amber-400"
+                : "h-8 text-right font-mono text-sm"
             }
-          }}
-          disabled={updateMutation.isPending}
-          className="h-8 text-right font-mono text-sm"
-        />
+            title={dirty ? "Unsaved change — press Enter to save or Escape to cancel" : undefined}
+          />
+          {dirty && (
+            <span className="pointer-events-none absolute -top-1.5 -right-1.5 inline-flex h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-white" />
+          )}
+        </div>
       </td>
     );
   }
@@ -260,6 +295,45 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
   const [cloneOpen, setCloneOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [dirtyIds, setDirtyIds] = useState<Set<number>>(new Set());
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const closeGuardRef = useRef(false);
+
+  const handleDirtyChange = useCallback((id: number, dirty: boolean) => {
+    setDirtyIds((prev) => {
+      const has = prev.has(id);
+      if (dirty === has) return prev;
+      const next = new Set(prev);
+      if (dirty) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+
+  function requestClose() {
+    closeGuardRef.current = true;
+    setConfirmCloseOpen(true);
+  }
+
+  function handleOpenChange(next: boolean) {
+    if (!next && dirtyIds.size > 0) {
+      requestClose();
+      return;
+    }
+    onOpenChange(next);
+  }
+
+  function cancelClose() {
+    closeGuardRef.current = false;
+    setConfirmCloseOpen(false);
+  }
+
+  function discardAndClose() {
+    closeGuardRef.current = false;
+    setConfirmCloseOpen(false);
+    setDirtyIds(new Set());
+    onOpenChange(false);
+  }
 
   const detailQueryKey = ["/api/rate-schedules", scheduleId] as const;
   const {
@@ -310,8 +384,16 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[95vw] xl:max-w-[1200px] max-h-[90vh] overflow-y-auto">
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogContent
+        className="max-w-[95vw] xl:max-w-[1200px] max-h-[90vh] overflow-y-auto"
+        onInteractOutside={(e) => {
+          if (dirtyIds.size > 0) {
+            e.preventDefault();
+            requestClose();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-3">
             {detail?.name ?? "Rate Schedule"}
@@ -409,6 +491,8 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
                             detailQueryKey={detailQueryKey}
                             canEdit={canEdit}
                             derived={derived}
+                            onDirtyChange={handleDirtyChange}
+                            closeGuardRef={closeGuardRef}
                           />
                         );
                       })}
@@ -463,6 +547,32 @@ export function ScheduleDetailDialog({ open, onOpenChange, scheduleId, canEdit }
           </>
         )}
       </DialogContent>
+
+      <AlertDialog
+        open={confirmCloseOpen}
+        onOpenChange={(o) => {
+          if (!o) cancelClose();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard unsaved rate edit?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have a rate cell with an unsaved change. Closing now will discard it. Go back and
+              press Enter to save, or Escape to cancel the edit.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={cancelClose}>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={discardAndClose}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Discard &amp; close
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }
