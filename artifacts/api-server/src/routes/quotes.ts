@@ -57,8 +57,11 @@ import { coerceOt } from "./lineman";
 import { round2 } from "../lib/money";
 import { generatePdf, generateExcel } from "../lib/documents";
 import { sendEmail, emailConfigured } from "../lib/email";
+import { ObjectStorageService } from "../lib/objectStorage";
+import { readFileSync } from "node:fs";
 
 const router: IRouter = Router();
+const objectStorageService = new ObjectStorageService();
 
 // ---- List / create ----
 router.get("/quotes", requireAuth, async (_req, res) => {
@@ -791,14 +794,22 @@ router.post("/quotes/:id/email", requireEditor, async (req, res) => {
   const message =
     body.message ??
     `Please find attached the project estimate for ${quote.project}.`;
+  const attachments = await Promise.all(
+    docs.map(async (d) => {
+      const bytes = d.filePath.startsWith("/objects/")
+        ? await objectStorageService.readObjectBytes(d.filePath)
+        : readFileSync(d.filePath);
+      return {
+        filename: `${quote.quoteNumber}.${d.type}`,
+        content: bytes.toString("base64"),
+      };
+    }),
+  );
   await sendEmail({
     to: body.to,
     subject,
     html: `<p>${message}</p><p>Winco Powerline Services</p>`,
-    attachments: docs.map((d) => ({
-      filename: `${quote.quoteNumber}.${d.type}`,
-      path: d.filePath,
-    })),
+    attachments,
   });
   await writeAudit(req, {
     action: "UPDATE",

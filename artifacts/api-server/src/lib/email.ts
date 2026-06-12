@@ -3,7 +3,8 @@ import path from "node:path";
 
 interface Attachment {
   filename: string;
-  path: string;
+  path?: string;
+  content?: string;
 }
 
 interface SendArgs {
@@ -26,7 +27,7 @@ export async function sendEmail(args: SendArgs): Promise<void> {
 
   const attachments = (args.attachments ?? []).map((a) => ({
     filename: a.filename,
-    content: readFileSync(a.path).toString("base64"),
+    content: a.content ?? readFileSync(a.path!).toString("base64"),
   }));
 
   const res = await fetch("https://api.resend.com/emails", {

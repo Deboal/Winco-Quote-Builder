@@ -4,7 +4,6 @@ import path from "node:path";
 import ExcelJS from "exceljs";
 import puppeteer from "puppeteer";
 import type { QuoteRow } from "@workspace/db";
-import { DOCS_DIR } from "./storage";
 import { round2 } from "./money";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 
@@ -359,14 +358,16 @@ export async function generatePdf(
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "load" });
     const fileName = `quote-${quote.id}-${Date.now()}.pdf`;
-    const filePath = path.join(DOCS_DIR, fileName);
-    await page.pdf({
-      path: filePath,
+    const pdf = await page.pdf({
       format: "Letter",
       printBackground: true,
       margin: { top: "0", bottom: "0", left: "0", right: "0" },
     });
-    return filePath;
+    return objectStorageService.uploadObjectBytes(
+      `documents/${fileName}`,
+      Buffer.from(pdf),
+      "application/pdf",
+    );
   } finally {
     await browser.close();
   }
@@ -531,7 +532,10 @@ export async function generateExcel(
   }
 
   const fileName = `quote-${quote.id}-${Date.now()}.xlsx`;
-  const filePath = path.join(DOCS_DIR, fileName);
-  await wb.xlsx.writeFile(filePath);
-  return filePath;
+  const buf = await wb.xlsx.writeBuffer();
+  return objectStorageService.uploadObjectBytes(
+    `documents/${fileName}`,
+    Buffer.from(buf as ArrayBuffer),
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  );
 }

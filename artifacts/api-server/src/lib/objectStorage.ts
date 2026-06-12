@@ -204,6 +204,31 @@ export class ObjectStorageService {
       requestedPermission: requestedPermission ?? ObjectPermission.READ,
     });
   }
+
+  // Upload raw bytes into the private object dir and return the normalized
+  // `/objects/<relName>` entity path (suitable for getObjectEntityFile).
+  async uploadObjectBytes(
+    relName: string,
+    data: Buffer,
+    contentType: string,
+  ): Promise<string> {
+    let dir = this.getPrivateObjectDir();
+    if (!dir.endsWith("/")) {
+      dir = `${dir}/`;
+    }
+    const fullPath = `${dir}${relName}`;
+    const { bucketName, objectName } = parseObjectPath(fullPath);
+    const file = objectStorageClient.bucket(bucketName).file(objectName);
+    await file.save(data, { contentType, resumable: false });
+    return `/objects/${relName}`;
+  }
+
+  // Read the full bytes of a stored object entity (`/objects/...`).
+  async readObjectBytes(objectPath: string): Promise<Buffer> {
+    const file = await this.getObjectEntityFile(objectPath);
+    const [buf] = await file.download();
+    return buf;
+  }
 }
 
 function parseObjectPath(path: string): {
