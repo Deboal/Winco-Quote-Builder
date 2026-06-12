@@ -78,16 +78,14 @@ export async function buildQuotePreview(quoteId: number) {
     );
     grandTotal += projectTotal;
 
-    // Per-year weeks shown to the customer = the largest non-mob line weeks in
-    // the year (aircraft may run different durations); fall back to project weeks.
-    const nonMobWeeks = yearItems
-      .filter((i) => i.section !== "mobdemob")
-      .map((i) => normWeeks(i.weeks));
-    const yearWeeks = nonMobWeeks.length ? Math.max(...nonMobWeeks) : projectWeeks;
+    // Canonical project duration for the banner and project-total label is
+    // always the quote's own weeksOnProject.  Per-aircraft weeks may differ in
+    // multi-aircraft jobs, but they are used only for each aircraft line's
+    // contribution to projectTotal (via effExt), not for the displayed duration.
 
     return {
       year,
-      weeks: yearWeeks,
+      weeks: projectWeeks,
       mobTotal,
       weeklyTotal,
       linemanTotal,
