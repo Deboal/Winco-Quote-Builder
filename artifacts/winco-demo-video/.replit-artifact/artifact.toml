@@ -1,0 +1,31 @@
+kind = "video"
+previewPath = "/winco-demo-video/"
+title = "Winco Quote Builder Demo"
+version = "1.0.0"
+id = "artifacts/winco-demo-video"
+router = "path"
+
+[[integratedSkills]]
+name = "video-js"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/winco-demo-video/" ]
+localPort = 20778
+
+[services.development]
+run = "pnpm --filter @workspace/winco-demo-video run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/winco-demo-video", "run", "build" ]
+publicDir = "artifacts/winco-demo-video/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20778"
+BASE_PATH = "/winco-demo-video/"
