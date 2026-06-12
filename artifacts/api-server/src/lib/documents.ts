@@ -26,18 +26,38 @@ interface PreviewSectionItem {
   noun?: string | null;
 }
 
-// Unit display map: unit code → { quantityWord (singular), quantityWordPlural, rateSuffix, noun }
-// noun is appended to the label as "(x{units} {noun})" when units > 1.
-const UNIT_DISPLAY: Record<string, { word: string; plural: string; suffix: string; noun?: string }> = {
-  hr:              { word: "hour",  plural: "hours",  suffix: "/hr" },
-  mi:              { word: "mile",  plural: "miles",  suffix: "/mi",      noun: "Truck" },
+// Unit display map: unit code → { word, plural, suffix, noun, nounPlural }
+// noun/nounPlural label the second multiplier in the Estimated Time / Distance column.
+// noun is also appended to the label via itemLabel() when units > 1.
+const UNIT_DISPLAY: Record<string, { word: string; plural: string; suffix: string; noun?: string; nounPlural?: string }> = {
+  hr:              { word: "hour",  plural: "hours",  suffix: "/hr",     noun: "Aircraft", nounPlural: "Aircraft" },
+  mi:              { word: "mile",  plural: "miles",  suffix: "/mi",     noun: "Truck",    nounPlural: "Trucks" },
   day:             { word: "day",   plural: "days",   suffix: "/day" },
-  day_per_crew:    { word: "day",   plural: "days",   suffix: "/day/ea",  noun: "Crew" },
+  day_per_crew:    { word: "day",   plural: "days",   suffix: "/day/ea", noun: "Crew",     nounPlural: "Crew" },
   week:            { word: "week",  plural: "weeks",  suffix: "/wk" },
-  week_per_lineman:{ word: "week",  plural: "weeks",  suffix: "/wk/ea",   noun: "Lineman" },
+  week_per_lineman:{ word: "week",  plural: "weeks",  suffix: "/wk/ea",  noun: "Lineman",  nounPlural: "Linemen" },
   each:            { word: "ea",    plural: "ea",     suffix: "/ea" },
   lump:            { word: "",      plural: "",       suffix: "" },
 };
+
+// Known irregular / invariant plurals for nouns that appear on line items.
+const NOUN_PLURALS: Record<string, string> = {
+  Aircraft: "Aircraft",
+  Truck: "Trucks",
+  Crew: "Crew",
+  Lineman: "Linemen",
+};
+
+function pluralizeNoun(noun: string, n: number): string {
+  if (n === 1) return noun;
+  return NOUN_PLURALS[noun] ?? (noun.toLowerCase().endsWith("s") ? noun : `${noun}s`);
+}
+
+// Format a count (units) as an integer when whole, otherwise 2 decimal places.
+function fmtCount(n: number): string {
+  if (Number.isInteger(n)) return n.toLocaleString("en-US");
+  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 function qtyWord(unit: string, n: number): string {
   const d = UNIT_DISPLAY[unit];
@@ -60,7 +80,16 @@ function fmtTimeDistance(it: PreviewSectionItem): string {
   if (!it.unit || !UNIT_DISPLAY[it.unit]) {
     return `${money(it.timeDistance)} \u00d7 ${money(it.units)}`;
   }
-  return qtyWord(it.unit, it.timeDistance);
+  const d = UNIT_DISPLAY[it.unit];
+  if (!d.word) {
+    return `${money(it.timeDistance)} \u00d7 ${money(it.units)}`;
+  }
+  const tdStr = qtyWord(it.unit, it.timeDistance);
+  const nounRaw = it.noun ?? d.noun;
+  if (!nounRaw) {
+    return `${tdStr} \u00d7 ${fmtCount(it.units)}`;
+  }
+  return `${tdStr} \u00d7 ${fmtCount(it.units)} ${pluralizeNoun(nounRaw, it.units)}`;
 }
 
 function fmtRate(it: PreviewSectionItem): string {
@@ -538,9 +567,7 @@ export async function generateExcel(
 
       for (const it of sec.items) {
         ws.getCell(r, 1).value = itemLabel(it);
-        ws.getCell(r, 2).value = it.unit && UNIT_DISPLAY[it.unit]
-          ? qtyWord(it.unit, it.timeDistance)
-          : `${it.timeDistance} × ${it.units}`;
+        ws.getCell(r, 2).value = fmtTimeDistance(it);
         ws.getCell(r, 3).value = it.unit
           ? `$${money(it.rate)}${rateSuffix(it.unit)}`
           : it.rate;

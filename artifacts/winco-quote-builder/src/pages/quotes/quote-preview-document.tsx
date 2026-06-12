@@ -3,6 +3,53 @@ import { formatCurrency } from "@/lib/utils";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+const UNIT_DISPLAY: Record<string, { word: string; plural: string; noun?: string; nounPlural?: string }> = {
+  hr:              { word: "hour",  plural: "hours",  noun: "Aircraft", nounPlural: "Aircraft" },
+  mi:              { word: "mile",  plural: "miles",  noun: "Truck",    nounPlural: "Trucks" },
+  day:             { word: "day",   plural: "days" },
+  day_per_crew:    { word: "day",   plural: "days",   noun: "Crew",     nounPlural: "Crew" },
+  week:            { word: "week",  plural: "weeks" },
+  week_per_lineman:{ word: "week",  plural: "weeks",  noun: "Lineman",  nounPlural: "Linemen" },
+  each:            { word: "ea",    plural: "ea" },
+  lump:            { word: "",      plural: "" },
+};
+
+const NOUN_PLURALS: Record<string, string> = {
+  Aircraft: "Aircraft",
+  Truck: "Trucks",
+  Crew: "Crew",
+  Lineman: "Linemen",
+};
+
+function pluralizeNoun(noun: string, n: number): string {
+  if (n === 1) return noun;
+  return NOUN_PLURALS[noun] ?? (noun.toLowerCase().endsWith("s") ? noun : `${noun}s`);
+}
+
+function fmtNum(n: number): string {
+  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtCount(n: number): string {
+  if (Number.isInteger(n)) return n.toLocaleString("en-US");
+  return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function fmtTimeDistance(it: { timeDistance?: number | null; units: number; unit?: string | null; noun?: string | null }): string {
+  const td = it.timeDistance ?? 0;
+  const unit = it.unit;
+  const d = unit ? UNIT_DISPLAY[unit] : undefined;
+  if (!d || !d.word) {
+    return `${fmtNum(td)} \u00d7 ${fmtNum(it.units)}`;
+  }
+  const tdStr = `${fmtNum(td)} ${td === 1 ? d.word : d.plural}`;
+  const nounRaw = it.noun ?? d.noun;
+  if (!nounRaw) {
+    return `${tdStr} \u00d7 ${fmtCount(it.units)}`;
+  }
+  return `${tdStr} \u00d7 ${fmtCount(it.units)} ${pluralizeNoun(nounRaw, it.units)}`;
+}
+
 const DEFAULT_DETAILS = [
   "Estimate is based on the scope, aircraft, and schedule described above.",
   "Rates assume six 10-hour days per week unless otherwise noted.",
@@ -185,8 +232,7 @@ export function QuotePreviewDocument({
                       <tr key={it.id}>
                         <td className="px-3 py-1.5 border border-gray-300">{it.label}</td>
                         <td className="px-3 py-1.5 border border-gray-300 text-right">
-                          {(it.timeDistance ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ×{" "}
-                          {it.units.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {fmtTimeDistance(it)}
                         </td>
                         <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(it.rate)}</td>
                         <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(it.extension)}</td>
