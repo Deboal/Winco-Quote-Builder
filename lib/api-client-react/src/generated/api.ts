@@ -4120,6 +4120,70 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getEmailQuoteMutationOptions(options));
     }
 
+export const getDuplicateQuoteUrl = (id: number,) => {
+
+
+
+
+  return `/api/quotes/${id}/duplicate`
+}
+
+export const duplicateQuote = async (id: number, options?: RequestInit): Promise<QuoteDetail> => {
+
+  return customFetch<QuoteDetail>(getDuplicateQuoteUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getDuplicateQuoteMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof duplicateQuote>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof duplicateQuote>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['duplicateQuote'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof duplicateQuote>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  duplicateQuote(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DuplicateQuoteMutationResult = NonNullable<Awaited<ReturnType<typeof duplicateQuote>>>
+
+    export type DuplicateQuoteMutationError = ErrorType<unknown>
+
+    export const useDuplicateQuote = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof duplicateQuote>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof duplicateQuote>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDuplicateQuoteMutationOptions(options));
+    }
+
 export const getGetDashboardSummaryUrl = () => {
 
 

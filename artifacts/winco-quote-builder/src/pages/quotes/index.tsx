@@ -1,17 +1,39 @@
-import { useListQuotes } from "@workspace/api-client-react";
-import { Link } from "wouter";
+import { useListQuotes, useDuplicateQuote } from "@workspace/api-client-react";
+import { Link, useLocation } from "wouter";
 import { format } from "date-fns";
 import { useState } from "react";
-import { Plus, Search, FileText, Filter, ArrowUpDown } from "lucide-react";
+import { Plus, Search, FileText, Filter, ArrowUpDown, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/hooks/use-toast";
 
 export default function QuotesList() {
   const { user } = useAuth();
+  const [, navigate] = useLocation();
+  const queryClient = useQueryClient();
   const { data: quotes = [], isLoading } = useListQuotes({ query: { queryKey: ["/api/quotes"] } });
   const [search, setSearch] = useState("");
+  const [duplicatingId, setDuplicatingId] = useState<number | null>(null);
+  const duplicateQuote = useDuplicateQuote();
+
+  const handleDuplicate = async (id: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDuplicatingId(id);
+    try {
+      const result = await duplicateQuote.mutateAsync({ id });
+      await queryClient.invalidateQueries({ queryKey: ["/api/quotes"] });
+      toast({ title: "Quote duplicated", description: `Created ${result.quote.quoteNumber}` });
+      navigate(`/quotes/${result.quote.id}`);
+    } catch {
+      toast({ title: "Failed to duplicate quote", variant: "destructive" });
+    } finally {
+      setDuplicatingId(null);
+    }
+  };
 
   const filteredQuotes = quotes.filter(q => 
     q.quoteNumber.toLowerCase().includes(search.toLowerCase()) ||
@@ -105,11 +127,25 @@ export default function QuotesList() {
                       {quote.updatedAt ? format(new Date(quote.updatedAt), 'MMM d, yyyy') : 'N/A'}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      <Link href={`/quotes/${quote.id}`}>
-                        <Button variant="ghost" size="sm" className="opacity-0 group-hover:opacity-100 transition-opacity">
-                          Open
-                        </Button>
-                      </Link>
+                      <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        {user?.role !== 'Viewer' && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={duplicatingId === quote.id}
+                            onClick={(e) => handleDuplicate(quote.id, e)}
+                            title="Duplicate quote"
+                          >
+                            <Copy className="h-4 w-4 mr-1" />
+                            Duplicate
+                          </Button>
+                        )}
+                        <Link href={`/quotes/${quote.id}`}>
+                          <Button variant="ghost" size="sm">
+                            Open
+                          </Button>
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))

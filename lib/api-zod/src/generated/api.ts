@@ -1934,6 +1934,11 @@ export const EmailQuoteResponse = zod.object({
 })
 
 
+export const DuplicateQuoteParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
 export const GetDashboardSummaryResponse = zod.object({
   "totalQuotes": zod.number(),
   "draftCount": zod.number(),

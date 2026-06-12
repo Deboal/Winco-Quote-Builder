@@ -39,6 +39,7 @@ import {
   ProduceQuoteDocumentsParams,
   EmailQuoteBody,
   EmailQuoteParams,
+  DuplicateQuoteParams,
 } from "@workspace/api-zod";
 import { requireAuth, requireEditor } from "../lib/auth";
 import { parseBody } from "../lib/validate";
@@ -859,6 +860,160 @@ router.post("/quotes/:id/produce", requireEditor, async (req, res) => {
   });
   const envelope = await buildQuoteEnvelope(quote.id);
   res.json(envelope);
+});
+
+// ---- Duplicate ----
+router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
+  const params = DuplicateQuoteParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [source] = await db
+    .select()
+    .from(quotesTable)
+    .where(eq(quotesTable.id, params.data.id))
+    .limit(1);
+  if (!source) {
+    res.status(404).json({ error: "Quote not found" });
+    return;
+  }
+  const [inserted] = await db
+    .insert(quotesTable)
+    .values({
+      quoteNumber: "PENDING",
+      customer: source.customer,
+      contactName: source.contactName,
+      contactEmail: source.contactEmail,
+      contactPhone: source.contactPhone,
+      project: source.project,
+      owner: source.owner,
+      aircraftRequested: source.aircraftRequested,
+      dateRange: source.dateRange,
+      duration: source.duration,
+      startDate: source.startDate,
+      endDate: source.endDate,
+      workProcedure: source.workProcedure,
+      issuedBy: source.issuedBy,
+      wincoContactEmail: source.wincoContactEmail,
+      wincoContactPhone: source.wincoContactPhone,
+      dateIssued: null,
+      startYear: source.startYear,
+      numYears: source.numYears,
+      pricingPath: source.pricingPath,
+      rateScheduleId: source.rateScheduleId,
+      marginTierId: source.marginTierId,
+      weeksOnProject: source.weeksOnProject,
+      crewSize: source.crewSize,
+      linemanCount: source.linemanCount,
+      truckCount: source.truckCount,
+      showProjectTotal: source.showProjectTotal,
+      status: "draft",
+      rateVersionNote: source.rateVersionNote,
+      customerLogoPath: source.customerLogoPath,
+      estimateDetails: source.estimateDetails,
+      termsThreshold: source.termsThreshold,
+      termsOverride: source.termsOverride,
+      signatoryName: source.signatoryName,
+      signatoryTitle: source.signatoryTitle,
+      signatoryEntity: source.signatoryEntity,
+      createdBy: req.currentUser?.id ?? null,
+    })
+    .returning();
+  const quoteNumber = `WQ-${inserted.startYear}-${String(inserted.id).padStart(4, "0")}`;
+  const [newQuote] = await db
+    .update(quotesTable)
+    .set({ quoteNumber })
+    .where(eq(quotesTable.id, inserted.id))
+    .returning();
+
+  // Copy aircraft
+  const sourceAircraft = await db
+    .select()
+    .from(quoteAircraftTable)
+    .where(eq(quoteAircraftTable.quoteId, source.id));
+  if (sourceAircraft.length > 0) {
+    await db.insert(quoteAircraftTable).values(
+      sourceAircraft.map((a) => ({
+        quoteId: newQuote.id,
+        aircraftId: a.aircraftId,
+        aircraftName: a.aircraftName,
+        weeksOnProject: a.weeksOnProject,
+        avgHoursPerWeek: a.avgHoursPerWeek,
+        sortOrder: a.sortOrder,
+      })),
+    );
+  }
+
+  // Copy line items; remap lineman-detail sourceNotes after copying details
+  const sourceItems = await db
+    .select()
+    .from(quoteLineItemsTable)
+    .where(eq(quoteLineItemsTable.quoteId, source.id));
+  const sourceDetails = await db
+    .select()
+    .from(quoteLinemanDetailTable)
+    .where(eq(quoteLinemanDetailTable.quoteId, source.id));
+
+  // Map old detail id → new detail id
+  const detailIdMap = new Map<number, number>();
+  for (const d of sourceDetails) {
+    const [newDetail] = await db
+      .insert(quoteLinemanDetailTable)
+      .values({
+        quoteId: newQuote.id,
+        localId: d.localId,
+        classificationId: d.classificationId,
+        qty: d.qty,
+        otConfigSnapshot: d.otConfigSnapshot,
+        costPerHr: d.costPerHr,
+        sellPerHr: d.sellPerHr,
+        weeklyCost: d.weeklyCost,
+        weeklySell: d.weeklySell,
+        realizedMargin: d.realizedMargin,
+      })
+      .returning();
+    detailIdMap.set(d.id, newDetail.id);
+  }
+
+  if (sourceItems.length > 0) {
+    await db.insert(quoteLineItemsTable).values(
+      sourceItems.map((li) => {
+        let sourceNote = li.sourceNote;
+        if (sourceNote?.startsWith("lineman-detail:")) {
+          const oldId = parseInt(sourceNote.split(":")[1], 10);
+          const newId = detailIdMap.get(oldId);
+          if (newId !== undefined) sourceNote = `lineman-detail:${newId}`;
+        }
+        return {
+          quoteId: newQuote.id,
+          year: li.year,
+          section: li.section,
+          label: li.label,
+          timeDistance: li.timeDistance,
+          units: li.units,
+          rate: li.rate,
+          extension: li.extension,
+          sourceNote,
+          sortOrder: li.sortOrder,
+          weeksApplied: li.weeksApplied,
+          weeks: li.weeks,
+          isCustom: li.isCustom,
+          unit: li.unit,
+          noun: li.noun,
+        };
+      }),
+    );
+  }
+
+  await writeAudit(req, {
+    action: "INSERT",
+    tableName: "quotes",
+    recordId: newQuote.id,
+    newValue: { duplicatedFrom: source.id, quoteNumber },
+  });
+  const envelope = await buildQuoteEnvelope(newQuote.id);
+  res.status(201).json(envelope);
 });
 
 // ---- Email ----

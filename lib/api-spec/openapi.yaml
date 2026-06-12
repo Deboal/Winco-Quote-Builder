@@ -984,6 +984,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Ok"
+  /quotes/{id}/duplicate:
+    post:
+      operationId: duplicateQuote
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "201":
+          description: Duplicated quote envelope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
 
   /dashboard/summary:
     get:

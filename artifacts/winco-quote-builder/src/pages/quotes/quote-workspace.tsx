@@ -1,4 +1,4 @@
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import { 
   useGetQuote, 
   useUpdateQuote, 
@@ -12,6 +12,7 @@ import {
   useGetQuotePreview, 
   useProduceQuoteDocuments, 
   useEmailQuote, 
+  useDuplicateQuote,
   useListRateSchedules, 
   useListMarginTiers, 
   useListAircraft,
@@ -24,7 +25,7 @@ import {
   getGetQuoteQueryKey,
   customFetch
 } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle, GripVertical } from "lucide-react";
+import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle, GripVertical, Copy } from "lucide-react";
 import { Reorder, useDragControls } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -62,6 +63,7 @@ import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate
 
 export default function QuoteWorkspace() {
   const { id } = useParams<{ id: string }>();
+  const [, navigate] = useLocation();
   const quoteId = parseInt(id || "0", 10);
   const queryClient = useQueryClient();
 
@@ -81,6 +83,7 @@ export default function QuoteWorkspace() {
   const generateLines = useGenerateQuoteLineItems();
   const produceDocs = useProduceQuoteDocuments();
   const emailQuote = useEmailQuote();
+  const duplicateQuote = useDuplicateQuote();
 
   const [activeTab, setActiveTab] = useState("info");
   const [generateWarnings, setGenerateWarnings] = useState<string[]>([]);
@@ -260,6 +263,17 @@ export default function QuoteWorkspace() {
     }
   };
 
+  const handleDuplicate = async () => {
+    try {
+      const result = await duplicateQuote.mutateAsync({ id: quoteId });
+      await queryClient.invalidateQueries({ queryKey: ["/api/quotes"] });
+      toast({ title: "Quote duplicated", description: `Created ${result.quote.quoteNumber}` });
+      navigate(`/quotes/${result.quote.id}`);
+    } catch {
+      toast({ title: "Failed to duplicate quote", variant: "destructive" });
+    }
+  };
+
   const closePreview = () => {
     setPreviewUrl(prev => {
       if (prev) URL.revokeObjectURL(prev);
@@ -360,6 +374,10 @@ export default function QuoteWorkspace() {
             <Button variant="outline" onClick={() => handleStatusChange('confirmed')}>Mark Confirmed</Button>
           )}
           <Button variant="outline" onClick={() => setActiveTab('preview')}>Preview</Button>
+          <Button variant="outline" onClick={handleDuplicate} disabled={duplicateQuote.isPending} title="Duplicate this quote into a new draft">
+            {duplicateQuote.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Copy className="h-4 w-4 mr-2" />}
+            Duplicate
+          </Button>
           <Button onClick={handleProduceDocs} disabled={produceDocs.isPending}>
             {produceDocs.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileText className="h-4 w-4 mr-2" />}
             Produce Documents
