@@ -344,7 +344,7 @@ function buildHtml(
       <div class="title">${quote.startYear} PROJECT ESTIMATE</div>
       <div class="top">
         <table class="meta-table">
-          ${metaRow("Prepared For", quote.customer)}
+          ${metaRow("Prepared For", quote.contactName || quote.customer)}
           ${metaRow("Contact Email", quote.contactEmail ?? "")}
           ${metaRow("Contact Phone", quote.contactPhone ?? "")}
           ${metaRow("Issued By", quote.issuedBy ?? "")}
@@ -362,8 +362,9 @@ function buildHtml(
       <table class="meta-table" style="width:100%;">
         ${metaRow("Project", quote.project)}
         ${metaRow("Owner", quote.owner ?? "")}
-        ${metaRow("Aircraft", aircraftSummary(aircraft) || quote.aircraftRequested || "")}
+        ${metaRow("Aircraft", quote.aircraftRequested || "")}
         ${metaRow("Date Range", dateRangeText(quote))}
+        ${metaRow("Duration", quote.duration ?? "")}
         ${metaRow("Work Procedure", quote.workProcedure ?? "")}
       </table>
 
@@ -475,7 +476,7 @@ export async function generateExcel(
   r += 2;
 
   const meta: [string, string][] = [
-    ["Prepared For", quote.customer],
+    ["Prepared For", quote.contactName || quote.customer],
     ["Contact Email", quote.contactEmail ?? ""],
     ["Contact Phone", quote.contactPhone ?? ""],
     ["Issued By", quote.issuedBy ?? ""],
@@ -484,8 +485,9 @@ export async function generateExcel(
     ["Date Issued", quote.dateIssued ?? ""],
     ["Project", quote.project],
     ["Owner", quote.owner ?? ""],
-    ["Aircraft", aircraftSummary(aircraft) || quote.aircraftRequested || ""],
+    ["Aircraft", quote.aircraftRequested || ""],
     ["Date Range", dateRangeText(quote)],
+    ["Duration", quote.duration ?? ""],
     ["Work Procedure", quote.workProcedure ?? ""],
   ];
   for (const [k, v] of meta) {
