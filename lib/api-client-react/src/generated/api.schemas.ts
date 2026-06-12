@@ -1118,6 +1118,16 @@ export interface DashboardSummary {
   recentQuotes: Quote[];
 }
 
+export interface QuoteCustomer {
+  customer: string;
+  /** @nullable */
+  contactName?: string | null;
+  /** @nullable */
+  contactEmail?: string | null;
+  /** @nullable */
+  contactPhone?: string | null;
+}
+
 export interface AuditLog {
   id: number;
   /** @nullable */

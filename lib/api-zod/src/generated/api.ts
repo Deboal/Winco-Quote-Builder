@@ -948,6 +948,18 @@ export const ComputeLinemanRateResponse = zod.object({
 })
 
 
+/**
+ * @summary Distinct customers from past quotes
+ */
+export const ListQuoteCustomersResponseItem = zod.object({
+  "customer": zod.string(),
+  "contactName": zod.string().nullish(),
+  "contactEmail": zod.string().nullish(),
+  "contactPhone": zod.string().nullish()
+})
+export const ListQuoteCustomersResponse = zod.array(ListQuoteCustomersResponseItem)
+
+
 export const ListQuotesResponseItem = zod.object({
   "id": zod.number(),
   "quoteNumber": zod.string(),

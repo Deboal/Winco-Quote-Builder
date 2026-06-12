@@ -65,6 +65,7 @@ import type {
   Quote,
   QuoteAircraftInput,
   QuoteAircraftUpdate,
+  QuoteCustomer,
   QuoteDetail,
   QuoteInput,
   QuoteLineItem,
@@ -2929,6 +2930,83 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getComputeLinemanRateMutationOptions(options));
     }
+
+export const getListQuoteCustomersUrl = () => {
+
+
+
+
+  return `/api/quotes/customers`
+}
+
+/**
+ * @summary Distinct customers from past quotes
+ */
+export const listQuoteCustomers = async ( options?: RequestInit): Promise<QuoteCustomer[]> => {
+
+  return customFetch<QuoteCustomer[]>(getListQuoteCustomersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListQuoteCustomersQueryKey = () => {
+    return [
+    `/api/quotes/customers`
+    ] as const;
+    }
+
+
+export const getListQuoteCustomersQueryOptions = <TData = Awaited<ReturnType<typeof listQuoteCustomers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listQuoteCustomers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListQuoteCustomersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listQuoteCustomers>>> = ({ signal }) => listQuoteCustomers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listQuoteCustomers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListQuoteCustomersQueryResult = NonNullable<Awaited<ReturnType<typeof listQuoteCustomers>>>
+export type ListQuoteCustomersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Distinct customers from past quotes
+ */
+
+export function useListQuoteCustomers<TData = Awaited<ReturnType<typeof listQuoteCustomers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listQuoteCustomers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListQuoteCustomersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListQuotesUrl = () => {
 

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import {
   db,
   quotesTable,
@@ -147,6 +147,42 @@ router.post("/quotes", requireEditor, async (req, res) => {
   });
   const envelope = await buildQuoteEnvelope(row.id);
   res.status(201).json(envelope);
+});
+
+// ---- Distinct customers from past quotes (must be before /quotes/:id) ----
+router.get("/quotes/customers", requireAuth, async (_req, res) => {
+  const rows = await db
+    .select({
+      customer: quotesTable.customer,
+      contactName: quotesTable.contactName,
+      contactEmail: quotesTable.contactEmail,
+      contactPhone: quotesTable.contactPhone,
+      updatedAt: quotesTable.updatedAt,
+    })
+    .from(quotesTable)
+    .orderBy(desc(quotesTable.updatedAt));
+  // De-duplicate distinct (customer, contactName, contactEmail, contactPhone) tuples
+  // while preserving most-recent-first ordering across the full set.
+  const seen = new Set<string>();
+  const distinct: Array<{
+    customer: string;
+    contactName: string | null;
+    contactEmail: string | null;
+    contactPhone: string | null;
+  }> = [];
+  for (const row of rows) {
+    const key = JSON.stringify([row.customer, row.contactName, row.contactEmail, row.contactPhone]);
+    if (!seen.has(key)) {
+      seen.add(key);
+      distinct.push({
+        customer: row.customer,
+        contactName: row.contactName,
+        contactEmail: row.contactEmail,
+        contactPhone: row.contactPhone,
+      });
+    }
+  }
+  res.json(distinct);
 });
 
 // ---- Get / update / delete ----

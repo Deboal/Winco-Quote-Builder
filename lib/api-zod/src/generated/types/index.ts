@@ -87,6 +87,7 @@ export * from './quote';
 export * from './quoteAircraft';
 export * from './quoteAircraftInput';
 export * from './quoteAircraftUpdate';
+export * from './quoteCustomer';
 export * from './quoteDetail';
 export * from './quoteDocument';
 export * from './quoteDocumentType';

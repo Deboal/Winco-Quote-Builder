@@ -1,10 +1,14 @@
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useLocation } from "wouter";
-import { useCreateQuote } from "@workspace/api-client-react";
-import { QuoteInputPricingPath } from "@workspace/api-client-react";
-import type { QuoteInput } from "@workspace/api-client-react";
+import {
+  useCreateQuote,
+  useListQuoteCustomers,
+  QuoteInputPricingPath,
+} from "@workspace/api-client-react";
+import type { QuoteInput, QuoteCustomer } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,16 +18,39 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-  FormDescription
+  FormDescription,
 } from "@/components/ui/form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Loader2, Save } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { ArrowLeft, Loader2, Save, ChevronsUpDown } from "lucide-react";
 import { Link } from "wouter";
+import { cn } from "@/lib/utils";
 
 const newQuoteSchema = z
   .object({
     customer: z.string().min(1, "Customer name is required"),
+    contactName: z.string().optional(),
+    contactEmail: z.string().optional(),
+    contactPhone: z.string().optional(),
     project: z.string().min(1, "Project name is required"),
     startDate: z.string().min(1, "Start date is required"),
     endDate: z.string().min(1, "End date is required"),
@@ -47,14 +74,101 @@ function derivedWeeks(startDate: string, endDate: string): number | null {
   return Math.round(days / 7);
 }
 
+function customerKey(c: QuoteCustomer) {
+  return JSON.stringify([c.customer, c.contactName, c.contactEmail, c.contactPhone]);
+}
+
+function CustomerAutocomplete({
+  value,
+  onChange,
+  customers,
+  onSelectCustomer,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  customers: QuoteCustomer[];
+  onSelectCustomer: (c: QuoteCustomer) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const filtered = customers.filter((c) =>
+    c.customer.toLowerCase().includes(value.toLowerCase()),
+  );
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <div className="relative">
+          <Input
+            ref={inputRef}
+            placeholder="e.g. Pacific Gas & Electric"
+            value={value}
+            onChange={(e) => {
+              onChange(e.target.value);
+              if (!open) setOpen(true);
+            }}
+            onFocus={() => {
+              if (customers.length > 0) setOpen(true);
+            }}
+            autoComplete="off"
+            className="pr-8"
+          />
+          {customers.length > 0 && (
+            <ChevronsUpDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          )}
+        </div>
+      </PopoverTrigger>
+      {filtered.length > 0 && (
+        <PopoverContent
+          className="p-0 w-[var(--radix-popover-trigger-width)]"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          align="start"
+        >
+          <Command shouldFilter={false}>
+            <CommandList>
+              <CommandGroup>
+                {filtered.map((c) => (
+                  <CommandItem
+                    key={customerKey(c)}
+                    value={customerKey(c)}
+                    onSelect={() => {
+                      onSelectCustomer(c);
+                      setOpen(false);
+                      inputRef.current?.blur();
+                    }}
+                    className="cursor-pointer flex flex-col items-start gap-0.5 py-2"
+                  >
+                    <span className="font-medium">{c.customer}</span>
+                    {c.contactName && (
+                      <span className="text-muted-foreground text-xs">
+                        {c.contactName}
+                        {c.contactEmail ? ` · ${c.contactEmail}` : ""}
+                      </span>
+                    )}
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      )}
+    </Popover>
+  );
+}
+
 export default function NewQuote() {
   const [_, setLocation] = useLocation();
   const createQuote = useCreateQuote();
+  const { data: customers = [] } = useListQuoteCustomers();
 
   const form = useForm<z.infer<typeof newQuoteSchema>>({
     resolver: zodResolver(newQuoteSchema),
     defaultValues: {
       customer: "",
+      contactName: "",
+      contactEmail: "",
+      contactPhone: "",
       project: "",
       startDate: "",
       endDate: "",
@@ -69,11 +183,18 @@ export default function NewQuote() {
   const endDate = form.watch("endDate");
   const weeks = derivedWeeks(startDate, endDate);
 
+  function handleSelectCustomer(c: QuoteCustomer) {
+    form.setValue("customer", c.customer, { shouldValidate: true });
+    form.setValue("contactName", c.contactName ?? "", { shouldDirty: true });
+    form.setValue("contactEmail", c.contactEmail ?? "", { shouldDirty: true });
+    form.setValue("contactPhone", c.contactPhone ?? "", { shouldDirty: true });
+  }
+
   async function onSubmit(values: z.infer<typeof newQuoteSchema>) {
     try {
       const result = await createQuote.mutateAsync({ data: values as QuoteInput });
       setLocation(`/quotes/${result.quote.id}`);
-    } catch (error) {
+    } catch {
       // Error handled by global query client
     }
   }
@@ -100,6 +221,7 @@ export default function NewQuote() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+
                 <FormField
                   control={form.control}
                   name="customer"
@@ -107,12 +229,18 @@ export default function NewQuote() {
                     <FormItem>
                       <FormLabel>Customer / Utility</FormLabel>
                       <FormControl>
-                        <Input placeholder="e.g. Pacific Gas & Electric" {...field} />
+                        <CustomerAutocomplete
+                          value={field.value}
+                          onChange={field.onChange}
+                          customers={customers}
+                          onSelectCustomer={handleSelectCustomer}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
                 <FormField
                   control={form.control}
                   name="project"
@@ -126,7 +254,49 @@ export default function NewQuote() {
                     </FormItem>
                   )}
                 />
-                
+
+                <FormField
+                  control={form.control}
+                  name="contactName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Contact Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. Jane Smith" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="contactEmail"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Contact Email</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="e.g. jane@utility.com" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="contactPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Contact Phone</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. 503-555-0100" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <FormField
                   control={form.control}
                   name="startDate"
@@ -140,6 +310,7 @@ export default function NewQuote() {
                     </FormItem>
                   )}
                 />
+
                 <FormField
                   control={form.control}
                   name="endDate"
@@ -173,6 +344,7 @@ export default function NewQuote() {
                     </FormItem>
                   )}
                 />
+
                 <FormField
                   control={form.control}
                   name="linemanCount"
@@ -187,6 +359,7 @@ export default function NewQuote() {
                     </FormItem>
                   )}
                 />
+
                 <FormField
                   control={form.control}
                   name="truckCount"

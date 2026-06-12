@@ -703,6 +703,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/LinemanComputeResult"
 
+  /quotes/customers:
+    get:
+      operationId: listQuoteCustomers
+      tags: [quotes]
+      summary: Distinct customers from past quotes
+      responses:
+        "200":
+          description: Customer list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuoteCustomer"
+
   /quotes:
     get:
       operationId: listQuotes
@@ -2099,6 +2114,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Quote"
+
+    QuoteCustomer:
+      type: object
+      required: [customer]
+      properties:
+        customer: { type: string }
+        contactName: { type: ["string", "null"] }
+        contactEmail: { type: ["string", "null"] }
+        contactPhone: { type: ["string", "null"] }
 
     AuditLog:
       type: object
