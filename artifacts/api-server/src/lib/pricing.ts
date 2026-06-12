@@ -42,6 +42,9 @@ export interface StandardLineDef {
   minNote?: string;
   unit?: string;
   noun?: string;
+  // Distinguishes lines that share an itemKey (e.g. the split mobilization vs
+  // demobilization lines) so their generated sourceNote stays unique.
+  noteSuffix?: string;
 }
 
 // Shared outline for the standard pricing path (mob + non-aircraft weekly
@@ -49,10 +52,14 @@ export interface StandardLineDef {
 // (weekly_ac, ac_hourly) are generated per-aircraft separately so each
 // aircraft can carry its own weeks-on-project and average flight hours.
 export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
-  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization / Demobilization", section: "mobdemob", timeDistance: 20, units: 1, unit: "hr" },
-  { itemKey: "mileage", label: "Truck Mobilization / Demobilization", section: "mobdemob", timeDistance: 2000, units: 3, unit: "mi", noun: "Truck" },
-  { itemKey: "per_diem", label: "Per Diem / Lodging (mob)", section: "mobdemob", timeDistance: 4, units: 6, unit: "day_per_crew", noun: "Crew" },
-  { itemKey: "lineman_st", label: "Lineman Travel Wages (mob)", section: "mobdemob", timeDistance: 32, units: 4, unit: "hr", noun: "Lineman" },
+  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization", section: "mobdemob", timeDistance: 10, units: 1, unit: "hr", noteSuffix: "mob" },
+  { itemKey: "ac_hourly_mob", label: "Aircraft Demobilization", section: "mobdemob", timeDistance: 10, units: 1, unit: "hr", noteSuffix: "demob" },
+  { itemKey: "mileage", label: "Truck Mobilization", section: "mobdemob", timeDistance: 1000, units: 3, unit: "mi", noun: "Truck", noteSuffix: "mob" },
+  { itemKey: "mileage", label: "Truck Demobilization", section: "mobdemob", timeDistance: 1000, units: 3, unit: "mi", noun: "Truck", noteSuffix: "demob" },
+  { itemKey: "per_diem", label: "Per Diem / Lodging (mob)", section: "mobdemob", timeDistance: 2, units: 6, unit: "day_per_crew", noun: "Crew", noteSuffix: "mob" },
+  { itemKey: "per_diem", label: "Per Diem / Lodging (demob)", section: "mobdemob", timeDistance: 2, units: 6, unit: "day_per_crew", noun: "Crew", noteSuffix: "demob" },
+  { itemKey: "lineman_st", label: "Lineman Travel Wages (mob)", section: "mobdemob", timeDistance: 16, units: 4, unit: "hr", noun: "Lineman", noteSuffix: "mob" },
+  { itemKey: "lineman_st", label: "Lineman Travel Wages (demob)", section: "mobdemob", timeDistance: 16, units: 4, unit: "hr", noun: "Lineman", noteSuffix: "demob" },
   { itemKey: "per_diem", label: "Per Diem / Lodging", section: "weekly", timeDistance: 7, units: 6, unit: "day_per_crew", noun: "Crew" },
   { itemKey: "mileage", label: "Onsite Truck Expense", section: "weekly", timeDistance: 100, units: 3, unit: "mi", noun: "Truck" },
   { itemKey: "linemen_6_10", label: "Linemen Rate (6 days/week)", section: "weekly", timeDistance: 1, units: 4, unit: "week_per_lineman", noun: "Lineman" },
@@ -166,7 +173,7 @@ export async function generateStandardLines(
         units,
         rate,
         extension,
-        sourceNote: `${scheduleName} ${year} · ${def.itemKey}`,
+        sourceNote: `${scheduleName} ${year} · ${def.itemKey}${def.noteSuffix ? ` · ${def.noteSuffix}` : ""}`,
         sortOrder: sort++,
         weeksApplied: false,
         weeks: def.section === "mobdemob" ? 1 : projWeeks,

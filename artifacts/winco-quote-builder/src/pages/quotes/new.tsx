@@ -52,16 +52,46 @@ const newQuoteSchema = z
     contactEmail: z.string().optional(),
     contactPhone: z.string().optional(),
     project: z.string().min(1, "Project name is required"),
-    startDate: z.string().min(1, "Start date is required"),
-    endDate: z.string().min(1, "End date is required"),
+    scheduleMode: z.enum(["dates", "weeks"]).default("dates"),
+    startDate: z.string().optional(),
+    endDate: z.string().optional(),
+    estimatedWeeks: z.coerce.number().optional(),
     pricingPath: z.nativeEnum(QuoteInputPricingPath),
     crewSize: z.coerce.number().int().min(1).default(6),
     linemanCount: z.coerce.number().int().min(0).default(4),
     truckCount: z.coerce.number().int().min(0).default(3),
   })
-  .refine((v) => v.endDate >= v.startDate, {
-    message: "End date must be on or after the start date",
-    path: ["endDate"],
+  .superRefine((v, ctx) => {
+    if (v.scheduleMode === "dates") {
+      if (!v.startDate)
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Start date is required",
+          path: ["startDate"],
+        });
+      if (!v.endDate)
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "End date is required",
+          path: ["endDate"],
+        });
+      if (v.startDate && v.endDate && v.endDate < v.startDate)
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "End date must be on or after the start date",
+          path: ["endDate"],
+        });
+    } else if (
+      v.estimatedWeeks == null ||
+      Number.isNaN(v.estimatedWeeks) ||
+      v.estimatedWeeks <= 0
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Enter an estimated number of weeks (greater than 0)",
+        path: ["estimatedWeeks"],
+      });
+    }
   });
 
 function derivedWeeks(startDate: string, endDate: string): number | null {
@@ -170,8 +200,10 @@ export default function NewQuote() {
       contactEmail: "",
       contactPhone: "",
       project: "",
+      scheduleMode: "dates",
       startDate: "",
       endDate: "",
+      estimatedWeeks: undefined,
       pricingPath: QuoteInputPricingPath.standard,
       crewSize: 6,
       linemanCount: 4,
@@ -179,8 +211,9 @@ export default function NewQuote() {
     },
   });
 
-  const startDate = form.watch("startDate");
-  const endDate = form.watch("endDate");
+  const scheduleMode = form.watch("scheduleMode");
+  const startDate = form.watch("startDate") ?? "";
+  const endDate = form.watch("endDate") ?? "";
   const weeks = derivedWeeks(startDate, endDate);
 
   function handleSelectCustomer(c: QuoteCustomer) {
@@ -191,8 +224,22 @@ export default function NewQuote() {
   }
 
   async function onSubmit(values: z.infer<typeof newQuoteSchema>) {
+    const {
+      scheduleMode: mode,
+      startDate: sd,
+      endDate: ed,
+      estimatedWeeks,
+      ...rest
+    } = values;
+    // Dates mode: server derives weeks + pricing years from the dates.
+    // Weeks mode: send weeksOnProject directly and omit dates so the server
+    // prices off the estimate (defaulting pricing year to the current year).
+    const data: QuoteInput =
+      mode === "dates"
+        ? { ...rest, startDate: sd, endDate: ed }
+        : { ...rest, weeksOnProject: estimatedWeeks };
     try {
-      const result = await createQuote.mutateAsync({ data: values as QuoteInput });
+      const result = await createQuote.mutateAsync({ data });
       setLocation(`/quotes/${result.quote.id}`);
     } catch {
       // Error handled by global query client
@@ -299,36 +346,91 @@ export default function NewQuote() {
 
                 <FormField
                   control={form.control}
-                  name="startDate"
+                  name="scheduleMode"
                   render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Project Start Date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="endDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Project End Date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
+                    <FormItem className="col-span-1 md:col-span-2">
+                      <FormLabel>Project Schedule</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="dates">Set start &amp; end dates</SelectItem>
+                          <SelectItem value="weeks">Estimate duration (weeks, no dates)</SelectItem>
+                        </SelectContent>
+                      </Select>
                       <FormDescription>
-                        {weeks != null
-                          ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"} on project; pricing years are derived automatically.`
-                          : "Weeks on project and pricing years are derived from these dates."}
+                        {field.value === "dates"
+                          ? "Weeks on project and pricing years are derived from the dates."
+                          : "Enter an estimated number of weeks; pricing uses the current year."}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
+                {scheduleMode === "dates" ? (
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="startDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Project Start Date</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} value={field.value ?? ""} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="endDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Project End Date</FormLabel>
+                          <FormControl>
+                            <Input type="date" {...field} value={field.value ?? ""} />
+                          </FormControl>
+                          <FormDescription>
+                            {weeks != null
+                              ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"} on project; pricing years are derived automatically.`
+                              : "Weeks on project and pricing years are derived from these dates."}
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </>
+                ) : (
+                  <FormField
+                    control={form.control}
+                    name="estimatedWeeks"
+                    render={({ field }) => (
+                      <FormItem className="col-span-1 md:col-span-2">
+                        <FormLabel>Estimated Weeks on Project</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="number"
+                            min={1}
+                            step="1"
+                            placeholder="e.g. 12"
+                            {...field}
+                            value={field.value ?? ""}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Used to price the project without a set start or end date.
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
 
                 <FormField
                   control={form.control}
