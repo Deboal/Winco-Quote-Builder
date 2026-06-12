@@ -1798,6 +1798,9 @@ components:
         showProjectTotal: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: ["string", "null"] }
+        signatoryName: { type: ["string", "null"] }
+        signatoryTitle: { type: ["string", "null"] }
+        signatoryEntity: { type: ["string", "null"] }
         updatedAt: { type: ["string", "null"] }
     QuoteInput:
       type: object
@@ -1861,6 +1864,9 @@ components:
         termsOverride:
           type: array
           items: { type: string }
+        signatoryName: { type: ["string", "null"] }
+        signatoryTitle: { type: ["string", "null"] }
+        signatoryEntity: { type: ["string", "null"] }
     QuoteAircraft:
       type: object
       required: [id, quoteId, aircraftName, weeksOnProject, avgHoursPerWeek, sortOrder]

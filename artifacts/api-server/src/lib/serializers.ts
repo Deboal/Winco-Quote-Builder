@@ -233,6 +233,9 @@ export const mapQuote = (r: QuoteRow) => ({
   showProjectTotal: r.showProjectTotal,
   status: r.status,
   rateVersionNote: r.rateVersionNote ?? null,
+  signatoryName: r.signatoryName ?? null,
+  signatoryTitle: r.signatoryTitle ?? null,
+  signatoryEntity: r.signatoryEntity ?? null,
   updatedAt: iso(r.updatedAt),
 });
 

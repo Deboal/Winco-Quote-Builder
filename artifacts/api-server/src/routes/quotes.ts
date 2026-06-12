@@ -81,6 +81,12 @@ router.post("/quotes", requireEditor, async (req, res) => {
     derived.startYear ?? body.startYear ?? new Date().getFullYear();
   const numYears = derived.numYears ?? body.numYears ?? 1;
   const weeksOnProject = derived.weeks ?? body.weeksOnProject ?? null;
+  const workProcedureText = body.workProcedure?.trim() || "the project";
+  const defaultEstimateDetails = [
+    "Customer is responsible for selecting and seeking necessary approval for all landing zones for use by the helicopter and required aviation crew.",
+    "Customer is also responsible for ensuring that the landing zone is free of dirt and debris that could cause damage to aviation equipment.",
+    `Winco to provide one helicopter, pilot, mechanic, linemen if requested, and necessary support vehicles to support ${workProcedureText}.`,
+  ];
   const [inserted] = await db
     .insert(quotesTable)
     .values({
@@ -109,6 +115,7 @@ router.post("/quotes", requireEditor, async (req, res) => {
       weeksOnProject,
       showProjectTotal: weeksOnProject != null && weeksOnProject > 0,
       status: "draft",
+      estimateDetails: defaultEstimateDetails,
       createdBy: req.currentUser?.id ?? null,
     })
     .returning();
@@ -201,6 +208,9 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "estimateDetails",
     "termsThreshold",
     "termsOverride",
+    "signatoryName",
+    "signatoryTitle",
+    "signatoryEntity",
   ] as const) {
     if (body[k] !== undefined) update[k] = body[k];
   }

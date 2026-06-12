@@ -98,6 +98,15 @@ async function ensureQuoteColumns(): Promise<void> {
   await pool.query(
     `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "show_project_total" boolean NOT NULL DEFAULT true;`,
   );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory_name" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory_title" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory_entity" text;`,
+  );
 }
 
 async function ensureLineItemColumns(): Promise<void> {

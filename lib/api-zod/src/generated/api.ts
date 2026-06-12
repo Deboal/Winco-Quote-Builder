@@ -977,6 +977,9 @@ export const ListQuotesResponseItem = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 })
 export const ListQuotesResponse = zod.array(ListQuotesResponseItem)
@@ -1042,6 +1045,9 @@ export const GetQuoteResponse = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
@@ -1133,7 +1139,10 @@ export const UpdateQuoteBody = zod.object({
   "customerLogoPath": zod.string().nullish(),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
-  "termsOverride": zod.array(zod.string()).optional()
+  "termsOverride": zod.array(zod.string()).optional(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish()
 })
 
 export const UpdateQuoteResponse = zod.object({
@@ -1166,6 +1175,9 @@ export const UpdateQuoteResponse = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
@@ -1267,6 +1279,9 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
@@ -1381,6 +1396,9 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
@@ -1578,6 +1596,9 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
@@ -1670,6 +1691,9 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
@@ -1804,6 +1828,9 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
@@ -1912,6 +1939,9 @@ export const GetDashboardSummaryResponse = zod.object({
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
 }))
 })

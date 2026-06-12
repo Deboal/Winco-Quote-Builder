@@ -100,6 +100,10 @@ export default function QuoteWorkspace() {
     wincoContactPhone: string;
     dateIssued: string;
     customerLogoPath: string;
+    signatoryName: string;
+    signatoryTitle: string;
+    signatoryEntity: string;
+    signatoryPreset: "none" | "trever" | "seth" | "custom";
   } | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
@@ -118,6 +122,13 @@ export default function QuoteWorkspace() {
 
   const { quote, lineItems, lineman, documents, aircraft } = quoteDetail;
 
+  function deriveSignatoryPreset(name: string | null | undefined, title: string | null | undefined, entity: string | null | undefined): "none" | "trever" | "seth" | "custom" {
+    if (!name && !title && !entity) return "none";
+    if (name === "Trever Walker" && title === "President" && entity === "Winco, Inc.") return "trever";
+    if (name === "Seth Gunsauls" && title === "President" && entity === "Quanta Aviation Services") return "seth";
+    return "custom";
+  }
+
   const info = infoForm ?? {
     customer: quote.customer,
     project: quote.project,
@@ -134,6 +145,10 @@ export default function QuoteWorkspace() {
     wincoContactPhone: quote.wincoContactPhone || "",
     dateIssued: quote.dateIssued || "",
     customerLogoPath: quote.customerLogoPath || "",
+    signatoryName: quote.signatoryName || "",
+    signatoryTitle: quote.signatoryTitle || "",
+    signatoryEntity: quote.signatoryEntity || "",
+    signatoryPreset: deriveSignatoryPreset(quote.signatoryName, quote.signatoryTitle, quote.signatoryEntity),
   };
 
   const handleSaveInfo = async () => {
@@ -156,6 +171,9 @@ export default function QuoteWorkspace() {
           wincoContactPhone: info.wincoContactPhone,
           dateIssued: info.dateIssued,
           customerLogoPath: info.customerLogoPath ? info.customerLogoPath : null,
+          signatoryName: info.signatoryName || null,
+          signatoryTitle: info.signatoryTitle || null,
+          signatoryEntity: info.signatoryEntity || null,
         },
       });
       queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
@@ -526,6 +544,67 @@ export default function QuoteWorkspace() {
                       <Input value={info.wincoContactPhone} onChange={(e) => setInfoForm({ ...info, wincoContactPhone: e.target.value })} />
                     </div>
                   </div>
+                  <div className="space-y-3 pt-2 border-t">
+                    <div>
+                      <Label>Signatory</Label>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Name shown in the signature block of the produced PDF.
+                      </p>
+                    </div>
+                    <Select
+                      value={info.signatoryPreset}
+                      onValueChange={(val) => {
+                        const preset = val as "none" | "trever" | "seth" | "custom";
+                        if (preset === "trever") {
+                          setInfoForm({ ...info, signatoryPreset: "trever", signatoryName: "Trever Walker", signatoryTitle: "President", signatoryEntity: "Winco, Inc." });
+                        } else if (preset === "seth") {
+                          setInfoForm({ ...info, signatoryPreset: "seth", signatoryName: "Seth Gunsauls", signatoryTitle: "President", signatoryEntity: "Quanta Aviation Services" });
+                        } else if (preset === "none") {
+                          setInfoForm({ ...info, signatoryPreset: "none", signatoryName: "", signatoryTitle: "", signatoryEntity: "" });
+                        } else {
+                          setInfoForm({ ...info, signatoryPreset: "custom" });
+                        }
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select signatory…" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">— None (generic) —</SelectItem>
+                        <SelectItem value="trever">Trever Walker — President, Winco, Inc.</SelectItem>
+                        <SelectItem value="seth">Seth Gunsauls — President, Quanta Aviation Services</SelectItem>
+                        <SelectItem value="custom">Custom…</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {info.signatoryPreset !== "none" && (
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Name</Label>
+                          <Input
+                            value={info.signatoryName}
+                            onChange={(e) => setInfoForm({ ...info, signatoryName: e.target.value })}
+                            placeholder="Full name"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Title</Label>
+                          <Input
+                            value={info.signatoryTitle}
+                            onChange={(e) => setInfoForm({ ...info, signatoryTitle: e.target.value })}
+                            placeholder="President"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Entity</Label>
+                          <Input
+                            value={info.signatoryEntity}
+                            onChange={(e) => setInfoForm({ ...info, signatoryEntity: e.target.value })}
+                            placeholder="Winco, Inc."
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
                   <Button onClick={handleSaveInfo} disabled={updateQuote.isPending}>
                     {updateQuote.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />} Save Info
                   </Button>
@@ -766,9 +845,9 @@ export default function QuoteWorkspace() {
 }
 
 const DEFAULT_ESTIMATE_DETAILS = [
-  "Estimate is based on the scope, aircraft, and schedule described above.",
-  "Rates assume six 10-hour days per week unless otherwise noted.",
-  "Mobilization and demobilization are billed once per project unless re-mobilization is required.",
+  "Customer is responsible for selecting and seeking necessary approval for all landing zones for use by the helicopter and required aviation crew.",
+  "Customer is also responsible for ensuring that the landing zone is free of dirt and debris that could cause damage to aviation equipment.",
+  "Winco to provide one helicopter, pilot, mechanic, linemen if requested, and necessary support vehicles to support the project.",
 ];
 const DEFAULT_PER_DIEM_THRESHOLD = 350;
 

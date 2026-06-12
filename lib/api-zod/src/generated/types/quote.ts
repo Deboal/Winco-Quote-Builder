@@ -57,5 +57,11 @@ export interface Quote {
   /** @nullable */
   rateVersionNote?: string | null;
   /** @nullable */
+  signatoryName?: string | null;
+  /** @nullable */
+  signatoryTitle?: string | null;
+  /** @nullable */
+  signatoryEntity?: string | null;
+  /** @nullable */
   updatedAt?: string | null;
 }

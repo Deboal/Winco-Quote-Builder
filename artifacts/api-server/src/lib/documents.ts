@@ -89,9 +89,9 @@ interface PreviewData {
 }
 
 const DEFAULT_DETAILS = [
-  "Estimate is based on the scope, aircraft, and schedule described above.",
-  "Rates assume six 10-hour days per week unless otherwise noted.",
-  "Mobilization and demobilization are billed once per project unless re-mobilization is required.",
+  "Customer is responsible for selecting and seeking necessary approval for all landing zones for use by the helicopter and required aviation crew.",
+  "Customer is also responsible for ensuring that the landing zone is free of dirt and debris that could cause damage to aviation equipment.",
+  "Winco to provide one helicopter, pilot, mechanic, linemen if requested, and necessary support vehicles to support the project.",
 ];
 
 const TERMS = (threshold: number): string[] => [
@@ -378,7 +378,7 @@ function buildHtml(
       <ul class="terms">${termsList}</ul>
       <div class="sig">
         <div class="line">Issued By: ${escapeHtml(quote.issuedBy ?? "")}</div>
-        <div class="line">Winco / QASG President</div>
+        <div class="line">${quote.signatoryName ? `${escapeHtml(quote.signatoryName)}<br/>${escapeHtml(quote.signatoryTitle ?? "President")}<br/>${escapeHtml(quote.signatoryEntity ?? "")}` : "Winco / QASG President"}</div>
       </div>
     </div>
     <div class="footer-band">Winco Powerline Services &mdash; A Quanta Services Company</div>
