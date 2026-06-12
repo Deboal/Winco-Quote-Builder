@@ -1938,7 +1938,8 @@ export const EmailQuoteParams = zod.object({
 export const EmailQuoteBody = zod.object({
   "to": zod.string(),
   "subject": zod.string().optional(),
-  "message": zod.string().optional()
+  "message": zod.string().optional(),
+  "attachments": zod.array(zod.enum(['pdf', 'xlsx'])).default([`pdf`])
 })
 
 export const EmailQuoteResponse = zod.object({

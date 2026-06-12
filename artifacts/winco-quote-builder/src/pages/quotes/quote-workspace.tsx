@@ -34,6 +34,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -114,6 +115,8 @@ export default function QuoteWorkspace() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [sendOpen, setSendOpen] = useState(false);
   const [sendTo, setSendTo] = useState("");
+  const [attachPdf, setAttachPdf] = useState(true);
+  const [attachXlsx, setAttachXlsx] = useState(false);
 
   if (isLoading) {
     return <div className="p-8 flex items-center justify-center min-h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
@@ -283,6 +286,8 @@ export default function QuoteWorkspace() {
 
   const openSendDialog = () => {
     setSendTo(quote.contactEmail || "");
+    setAttachPdf(true);
+    setAttachXlsx(false);
     setSendOpen(true);
   };
 
@@ -292,8 +297,16 @@ export default function QuoteWorkspace() {
       toast({ title: "Recipient email required", description: "Enter the customer's email address.", variant: "destructive" });
       return;
     }
+    if (!attachPdf && !attachXlsx) {
+      toast({ title: "Select at least one attachment", variant: "destructive" });
+      return;
+    }
+    const attachments: ("pdf" | "xlsx")[] = [
+      ...(attachPdf ? ["pdf" as const] : []),
+      ...(attachXlsx ? ["xlsx" as const] : []),
+    ];
     try {
-      await emailQuote.mutateAsync({ id: quoteId, data: { to } });
+      await emailQuote.mutateAsync({ id: quoteId, data: { to, attachments } });
       toast({ title: "Quote sent", description: `Estimate emailed to ${to}.` });
       setSendOpen(false);
     } catch (e) {
@@ -842,11 +855,36 @@ export default function QuoteWorkspace() {
                 onChange={(e) => setSendTo(e.target.value)}
               />
             </div>
+            <div className="space-y-2">
+              <Label>Attachments</Label>
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="attach-pdf"
+                    checked={attachPdf}
+                    onCheckedChange={(v) => setAttachPdf(!!v)}
+                  />
+                  <label htmlFor="attach-pdf" className="text-sm cursor-pointer select-none">
+                    PDF (quote estimate)
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="attach-xlsx"
+                    checked={attachXlsx}
+                    onCheckedChange={(v) => setAttachXlsx(!!v)}
+                  />
+                  <label htmlFor="attach-xlsx" className="text-sm cursor-pointer select-none">
+                    Excel spreadsheet (.xlsx)
+                  </label>
+                </div>
+              </div>
+            </div>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setSendOpen(false)} disabled={emailQuote.isPending}>
                 Cancel
               </Button>
-              <Button onClick={handleSendToCustomer} disabled={emailQuote.isPending}>
+              <Button onClick={handleSendToCustomer} disabled={emailQuote.isPending || (!attachPdf && !attachXlsx)}>
                 {emailQuote.isPending ? (
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 ) : (

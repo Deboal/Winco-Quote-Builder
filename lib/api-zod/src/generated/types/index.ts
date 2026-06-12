@@ -22,6 +22,7 @@ export * from './dbTableInfo';
 export * from './dbTableRows';
 export * from './dbTableRowsRowsItem';
 export * from './emailQuoteInput';
+export * from './emailQuoteInputAttachmentsItem';
 export * from './error';
 export * from './errorEnvelope';
 export * from './getDbTableRowsParams';

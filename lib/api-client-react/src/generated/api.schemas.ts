@@ -1103,10 +1103,19 @@ export interface QuotePreview {
   years: QuoteYearPreview[];
 }
 
+export type EmailQuoteInputAttachmentsItem = typeof EmailQuoteInputAttachmentsItem[keyof typeof EmailQuoteInputAttachmentsItem];
+
+
+export const EmailQuoteInputAttachmentsItem = {
+  pdf: 'pdf',
+  xlsx: 'xlsx',
+} as const;
+
 export interface EmailQuoteInput {
   to: string;
   subject?: string;
   message?: string;
+  attachments?: EmailQuoteInputAttachmentsItem[];
 }
 
 export interface DashboardSummary {

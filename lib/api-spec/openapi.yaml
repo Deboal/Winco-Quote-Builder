@@ -2100,6 +2100,12 @@ components:
         to: { type: string }
         subject: { type: string }
         message: { type: string }
+        attachments:
+          type: array
+          items:
+            type: string
+            enum: [pdf, xlsx]
+          default: [pdf]
 
     DashboardSummary:
       type: object

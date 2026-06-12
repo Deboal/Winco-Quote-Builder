@@ -5,9 +5,11 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { EmailQuoteInputAttachmentsItem } from './emailQuoteInputAttachmentsItem';
 
 export interface EmailQuoteInput {
   to: string;
   subject?: string;
   message?: string;
+  attachments?: EmailQuoteInputAttachmentsItem[];
 }

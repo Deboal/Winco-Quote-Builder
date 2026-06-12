@@ -1084,8 +1084,12 @@ router.post("/quotes/:id/email", requireEditor, async (req, res) => {
   const message =
     body.message ??
     `Please find attached the project estimate for ${quote.project}.`;
+  const requestedTypes = body.attachments && body.attachments.length > 0
+    ? body.attachments
+    : ["pdf"];
+  const filteredDocs = docs.filter((d) => requestedTypes.includes(d.type));
   const attachments = await Promise.all(
-    docs.map(async (d) => {
+    filteredDocs.map(async (d) => {
       const bytes = d.filePath.startsWith("/objects/")
         ? await objectStorageService.readObjectBytes(d.filePath)
         : readFileSync(d.filePath);
