@@ -516,7 +516,7 @@ export async function computeLineman(
   // Effective fringe/OT source: the rate year when present, else legacy local.
   const rates = rateYear ?? local;
   const ot = otOverride ?? rates?.otConfig ?? local?.otConfig ?? DEFAULT_OT_CONFIG;
-  const margin = targetMargin > 0 && targetMargin < 1 ? targetMargin : 0.25;
+  const margin = targetMargin >= 0 && targetMargin < 1 ? targetMargin : 0.25;
 
   const lines: LinemanClassResult[] = [];
   let crewWeeklyCost = 0;
