@@ -31,6 +31,9 @@ export interface QuoteUpdate {
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
+  crewSize?: number;
+  linemanCount?: number;
+  truckCount?: number;
   showProjectTotal?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;

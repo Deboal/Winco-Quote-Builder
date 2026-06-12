@@ -1871,6 +1871,9 @@ function PricingConfigTab({
   const [startDate, setStartDate] = useState(quote.startDate ?? "");
   const [endDate, setEndDate] = useState(quote.endDate ?? "");
   const [marginTierId, setMarginTierId] = useState<number | null>(quote.marginTierId ?? null);
+  const [crewSize, setCrewSize] = useState(String(quote.crewSize ?? 6));
+  const [linemanCount, setLinemanCount] = useState(String(quote.linemanCount ?? 4));
+  const [truckCount, setTruckCount] = useState(String(quote.truckCount ?? 3));
 
   const isLargeProject = pricingPath === "large_project";
   const effectiveTierId = marginTierId ?? defaultTier?.id ?? null;
@@ -1892,6 +1895,9 @@ function PricingConfigTab({
           pricingPath,
           startDate,
           endDate,
+          crewSize: Math.max(1, parseInt(crewSize, 10) || 6),
+          linemanCount: Math.max(0, parseInt(linemanCount, 10) || 0),
+          truckCount: Math.max(0, parseInt(truckCount, 10) || 0),
           ...(isLargeProject && effectiveTierId != null
             ? { marginTierId: effectiveTierId }
             : {}),
@@ -1949,6 +1955,53 @@ function PricingConfigTab({
                   ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"}; pricing years derived automatically.`
                   : "Set valid dates to derive project weeks."}
               </p>
+            </div>
+          </div>
+
+          <div className="rounded-md border bg-gray-50 p-4 space-y-3">
+            <div>
+              <p className="text-sm font-medium">Crew &amp; Equipment Counts</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                These drive the units on per diem, lineman travel, and truck mileage lines when you auto-generate.
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="crew-size-input">Crew Size</Label>
+                <Input
+                  id="crew-size-input"
+                  type="number"
+                  min={1}
+                  value={crewSize}
+                  onChange={(e) => setCrewSize(e.target.value)}
+                  className="h-8"
+                />
+                <p className="text-xs text-muted-foreground">Per diem</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="lineman-count-input">Lineman Count</Label>
+                <Input
+                  id="lineman-count-input"
+                  type="number"
+                  min={0}
+                  value={linemanCount}
+                  onChange={(e) => setLinemanCount(e.target.value)}
+                  className="h-8"
+                />
+                <p className="text-xs text-muted-foreground">Travel &amp; weekly wages</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="truck-count-input">Truck Count</Label>
+                <Input
+                  id="truck-count-input"
+                  type="number"
+                  min={0}
+                  value={truckCount}
+                  onChange={(e) => setTruckCount(e.target.value)}
+                  className="h-8"
+                />
+                <p className="text-xs text-muted-foreground">Mob/demob &amp; onsite mileage</p>
+              </div>
             </div>
           </div>
 

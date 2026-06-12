@@ -813,6 +813,9 @@ export interface Quote {
   marginTierId?: number | null;
   /** @nullable */
   weeksOnProject?: number | null;
+  crewSize?: number;
+  linemanCount?: number;
+  truckCount?: number;
   showProjectTotal?: boolean;
   status: QuoteStatus;
   /** @nullable */
@@ -858,6 +861,9 @@ export interface QuoteInput {
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
+  crewSize?: number;
+  linemanCount?: number;
+  truckCount?: number;
 }
 
 export type QuoteUpdatePricingPath = typeof QuoteUpdatePricingPath[keyof typeof QuoteUpdatePricingPath];
@@ -900,6 +906,9 @@ export interface QuoteUpdate {
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
+  crewSize?: number;
+  linemanCount?: number;
+  truckCount?: number;
   showProjectTotal?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;

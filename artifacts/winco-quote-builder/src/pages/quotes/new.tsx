@@ -28,6 +28,9 @@ const newQuoteSchema = z
     startDate: z.string().min(1, "Start date is required"),
     endDate: z.string().min(1, "End date is required"),
     pricingPath: z.nativeEnum(QuoteInputPricingPath),
+    crewSize: z.coerce.number().int().min(1).default(6),
+    linemanCount: z.coerce.number().int().min(0).default(4),
+    truckCount: z.coerce.number().int().min(0).default(3),
   })
   .refine((v) => v.endDate >= v.startDate, {
     message: "End date must be on or after the start date",
@@ -56,6 +59,9 @@ export default function NewQuote() {
       startDate: "",
       endDate: "",
       pricingPath: QuoteInputPricingPath.standard,
+      crewSize: 6,
+      linemanCount: 4,
+      truckCount: 3,
     },
   });
 
@@ -148,6 +154,49 @@ export default function NewQuote() {
                           ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"} on project; pricing years are derived automatically.`
                           : "Weeks on project and pricing years are derived from these dates."}
                       </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="crewSize"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Crew Size</FormLabel>
+                      <FormControl>
+                        <Input type="number" min={1} {...field} />
+                      </FormControl>
+                      <FormDescription>Total crew members for per diem lines.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="linemanCount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Lineman Count</FormLabel>
+                      <FormControl>
+                        <Input type="number" min={0} {...field} />
+                      </FormControl>
+                      <FormDescription>Linemen for travel and weekly wage lines.</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="truckCount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Truck Count</FormLabel>
+                      <FormControl>
+                        <Input type="number" min={0} {...field} />
+                      </FormControl>
+                      <FormDescription>Trucks for mob/demob mileage and onsite expense lines.</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

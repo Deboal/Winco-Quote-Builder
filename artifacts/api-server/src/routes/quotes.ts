@@ -113,6 +113,9 @@ router.post("/quotes", requireEditor, async (req, res) => {
       rateScheduleId: body.rateScheduleId ?? null,
       marginTierId: body.marginTierId ?? null,
       weeksOnProject,
+      crewSize: body.crewSize ?? 6,
+      linemanCount: body.linemanCount ?? 4,
+      truckCount: body.truckCount ?? 3,
       showProjectTotal: weeksOnProject != null && weeksOnProject > 0,
       status: "draft",
       estimateDetails: defaultEstimateDetails,
@@ -201,6 +204,9 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "rateScheduleId",
     "marginTierId",
     "weeksOnProject",
+    "crewSize",
+    "linemanCount",
+    "truckCount",
     "showProjectTotal",
     "status",
     "rateVersionNote",
@@ -319,6 +325,9 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       quote.numYears,
       specs,
       quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1,
+      quote.crewSize,
+      quote.linemanCount,
+      quote.truckCount,
     );
   } else {
     let marginTierId = quote.marginTierId;

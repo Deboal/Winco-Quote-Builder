@@ -130,7 +130,21 @@ export async function generateStandardLines(
   numYears: number,
   aircraft: QuoteAircraftSpec[],
   projectWeeks: number,
+  crewSize?: number | null,
+  linemanCount?: number | null,
+  truckCount?: number | null,
 ): Promise<GeneratedLine[]> {
+  const effectiveCrew = (crewSize != null && crewSize > 0) ? crewSize : 6;
+  const effectiveLineman = (linemanCount != null && linemanCount > 0) ? linemanCount : 4;
+  const effectiveTruck = (truckCount != null && truckCount > 0) ? truckCount : 3;
+
+  function resolveUnits(def: StandardLineDef): number {
+    if (def.noun === "Crew") return effectiveCrew;
+    if (def.noun === "Lineman") return effectiveLineman;
+    if (def.noun === "Truck") return effectiveTruck;
+    return def.units;
+  }
+
   const { scheduleName, rates } = await getScheduleRateMap(scheduleId);
   const projWeeks = normWeeks(projectWeeks);
   const lines: GeneratedLine[] = [];
@@ -141,14 +155,15 @@ export async function generateStandardLines(
     // one-time, for mob) base amount; the project/year totals apply each line's
     // own `weeks` factor exactly once. Mob lines are never multiplied by weeks.
     for (const def of STANDARD_SHARED_OUTLINE) {
+      const units = resolveUnits(def);
       const rate = rates.get(def.itemKey)?.get(year) ?? 0;
-      const extension = round2(def.timeDistance * def.units * rate);
+      const extension = round2(def.timeDistance * units * rate);
       lines.push({
         year,
         section: def.section,
         label: def.minNote ? `${def.label} (${def.minNote})` : def.label,
         timeDistance: def.timeDistance,
-        units: def.units,
+        units,
         rate,
         extension,
         sourceNote: `${scheduleName} ${year} · ${def.itemKey}`,

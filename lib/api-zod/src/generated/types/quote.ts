@@ -52,6 +52,9 @@ export interface Quote {
   marginTierId?: number | null;
   /** @nullable */
   weeksOnProject?: number | null;
+  crewSize?: number;
+  linemanCount?: number;
+  truckCount?: number;
   showProjectTotal?: boolean;
   status: QuoteStatus;
   /** @nullable */

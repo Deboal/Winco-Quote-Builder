@@ -94,6 +94,18 @@ END $$;`);
 // Additive DDL for the show_project_total flag on quotes. Defaults to true
 // for existing rows (preserves prior behaviour); the value is then auto-set
 // on save based on weeksOnProject, or can be overridden manually via the toggle.
+async function ensureQuoteCountColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "crew_size" integer NOT NULL DEFAULT 6;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "lineman_count" integer NOT NULL DEFAULT 4;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "truck_count" integer NOT NULL DEFAULT 3;`,
+  );
+}
+
 async function ensureQuoteColumns(): Promise<void> {
   await pool.query(
     `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "show_project_total" boolean NOT NULL DEFAULT true;`,
@@ -170,6 +182,11 @@ async function main(): Promise<void> {
     await ensureLocalsFringeColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure locals fringe columns");
+  }
+  try {
+    await ensureQuoteCountColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure quote count columns");
   }
   try {
     await ensureQuoteColumns();
