@@ -22,6 +22,50 @@ interface PreviewSectionItem {
   units: number;
   rate: number;
   extension: number;
+  unit?: string | null;
+  noun?: string | null;
+}
+
+// Unit display map: unit code → { quantityWord (singular), quantityWordPlural, rateSuffix, noun }
+// noun is appended to the label as "(x{units} {noun})" when units > 1.
+const UNIT_DISPLAY: Record<string, { word: string; plural: string; suffix: string; noun?: string }> = {
+  hr:              { word: "hour",  plural: "hours",  suffix: "/hr" },
+  mi:              { word: "mile",  plural: "miles",  suffix: "/mi",      noun: "Truck" },
+  day:             { word: "day",   plural: "days",   suffix: "/day" },
+  day_per_crew:    { word: "day",   plural: "days",   suffix: "/day/ea",  noun: "Crew" },
+  week:            { word: "week",  plural: "weeks",  suffix: "/wk" },
+  week_per_lineman:{ word: "week",  plural: "weeks",  suffix: "/wk/ea",   noun: "Lineman" },
+  each:            { word: "ea",    plural: "ea",     suffix: "/ea" },
+  lump:            { word: "",      plural: "",       suffix: "" },
+};
+
+function qtyWord(unit: string, n: number): string {
+  const d = UNIT_DISPLAY[unit];
+  if (!d) return String(n);
+  if (!d.word) return String(n);
+  return `${money(n)} ${n === 1 ? d.word : d.plural}`;
+}
+
+function rateSuffix(unit: string): string {
+  return UNIT_DISPLAY[unit]?.suffix ?? "";
+}
+
+function itemLabel(it: PreviewSectionItem): string {
+  const noun = it.noun ?? (it.unit ? UNIT_DISPLAY[it.unit]?.noun : undefined);
+  if (!noun || it.units <= 1) return it.label;
+  return `${it.label} (x${it.units} ${noun})`;
+}
+
+function fmtTimeDistance(it: PreviewSectionItem): string {
+  if (!it.unit || !UNIT_DISPLAY[it.unit]) {
+    return `${money(it.timeDistance)} \u00d7 ${money(it.units)}`;
+  }
+  return qtyWord(it.unit, it.timeDistance);
+}
+
+function fmtRate(it: PreviewSectionItem): string {
+  if (!it.unit) return `$${money(it.rate)}`;
+  return `$${money(it.rate)}${rateSuffix(it.unit)}`;
 }
 interface PreviewSection {
   section: string;
@@ -213,9 +257,9 @@ function buildHtml(
             .map(
               (it) => `
             <tr>
-              <td>${escapeHtml(it.label)}</td>
-              <td class="num">${money(it.timeDistance)} &times; ${money(it.units)}</td>
-              <td class="num">$${money(it.rate)}</td>
+              <td>${escapeHtml(itemLabel(it))}</td>
+              <td class="num">${escapeHtml(fmtTimeDistance(it))}</td>
+              <td class="num">${escapeHtml(fmtRate(it))}</td>
               <td class="num">$${money(it.extension)}</td>
             </tr>`,
             )
@@ -488,10 +532,14 @@ export async function generateExcel(
       r += 1;
 
       for (const it of sec.items) {
-        ws.getCell(r, 1).value = it.label;
-        ws.getCell(r, 2).value = `${it.timeDistance} × ${it.units}`;
-        ws.getCell(r, 3).value = it.rate;
-        ws.getCell(r, 3).numFmt = currency;
+        ws.getCell(r, 1).value = itemLabel(it);
+        ws.getCell(r, 2).value = it.unit && UNIT_DISPLAY[it.unit]
+          ? qtyWord(it.unit, it.timeDistance)
+          : `${it.timeDistance} × ${it.units}`;
+        ws.getCell(r, 3).value = it.unit
+          ? `$${money(it.rate)}${rateSuffix(it.unit)}`
+          : it.rate;
+        if (!it.unit) ws.getCell(r, 3).numFmt = currency;
         ws.getCell(r, 4).value = it.extension;
         ws.getCell(r, 4).numFmt = currency;
         r += 1;

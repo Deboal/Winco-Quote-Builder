@@ -953,6 +953,10 @@ export interface QuoteLineItem {
   isCustom: boolean;
   weeksApplied?: boolean;
   weeks?: number;
+  /** @nullable */
+  unit?: string | null;
+  /** @nullable */
+  noun?: string | null;
 }
 
 export type LineItemInputSection = typeof LineItemInputSection[keyof typeof LineItemInputSection];
@@ -972,6 +976,8 @@ export interface LineItemInput {
   units: number;
   rate: number;
   sourceNote?: string;
+  unit?: string;
+  noun?: string;
 }
 
 export interface LineItemUpdate {
@@ -981,6 +987,10 @@ export interface LineItemUpdate {
   rate?: number;
   weeks?: number;
   sourceNote?: string;
+  /** @nullable */
+  unit?: string | null;
+  /** @nullable */
+  noun?: string | null;
 }
 
 export interface LineItemSequence {

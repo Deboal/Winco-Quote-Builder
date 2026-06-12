@@ -15,4 +15,6 @@ export interface LineItemInput {
   units: number;
   rate: number;
   sourceNote?: string;
+  unit?: string;
+  noun?: string;
 }

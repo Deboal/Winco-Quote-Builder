@@ -250,6 +250,8 @@ export const mapLineItem = (r: QuoteLineItemRow) => ({
   isCustom: r.isCustom,
   weeksApplied: r.weeksApplied,
   weeks: r.weeks,
+  unit: r.unit ?? null,
+  noun: r.noun ?? null,
 });
 
 export const mapQuoteAircraft = (r: QuoteAircraftRow) => ({

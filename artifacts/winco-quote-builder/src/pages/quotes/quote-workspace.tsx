@@ -1160,6 +1160,19 @@ const SECTION_OPTIONS: { value: LineItemInputSection; label: string }[] = [
   { value: QuoteLineItemSection.lineman, label: "Lineman" },
 ];
 
+const UNIT_NONE = "__none__";
+const UNIT_OPTIONS: { value: string; label: string }[] = [
+  { value: UNIT_NONE, label: "— none —" },
+  { value: "hr", label: "hr (hours)" },
+  { value: "mi", label: "mi (miles)" },
+  { value: "day", label: "day (days)" },
+  { value: "day_per_crew", label: "day/ea (days, per crew)" },
+  { value: "week", label: "wk (weeks)" },
+  { value: "week_per_lineman", label: "wk/ea (weeks, per lineman)" },
+  { value: "each", label: "ea (each)" },
+  { value: "lump", label: "lump sum" },
+];
+
 function LineItemsTab({
   quote,
   quoteId,
@@ -1336,6 +1349,7 @@ function YearLineItems({
               <th className="px-2 py-2 text-right w-24">Time/Dist</th>
               <th className="px-2 py-2 text-right w-20">Units</th>
               <th className="px-2 py-2 text-right w-28">Rate</th>
+              <th className="px-2 py-2 text-left w-36">Unit</th>
               <th className="px-2 py-2 text-right w-20">Weeks</th>
               <th className="px-4 py-2 text-right w-32">Extension</th>
               <th className="px-2 py-2 text-right w-24">Actions</th>
@@ -1366,7 +1380,7 @@ function YearLineItems({
             )}
             {items.length === 0 && !adding && (
               <tr>
-                <td colSpan={8} className="px-4 py-4 text-center text-muted-foreground">
+                <td colSpan={9} className="px-4 py-4 text-center text-muted-foreground">
                   No items for this year. Use "Add Line Item" or Auto-Generate Lines.
                 </td>
               </tr>
@@ -1395,6 +1409,7 @@ function LineItemRow({
   const [units, setUnits] = useState(String(item.units));
   const [rate, setRate] = useState(String(item.rate));
   const [weeks, setWeeks] = useState(String(item.weeks ?? 1));
+  const [unit, setUnit] = useState(item.unit ?? UNIT_NONE);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const isMob = item.section === "mobdemob";
@@ -1410,6 +1425,7 @@ function LineItemRow({
     td !== (item.timeDistance ?? 1) ||
     u !== item.units ||
     r !== item.rate ||
+    unit !== (item.unit ?? UNIT_NONE) ||
     (!isMob && w !== normWeeks(item.weeks));
 
   const handleSave = async () => {
@@ -1425,6 +1441,7 @@ function LineItemRow({
           timeDistance: td,
           units: u,
           rate: r,
+          unit: unit === UNIT_NONE ? null : unit,
           ...(isMob ? {} : { weeks: normWeeks(w) }),
         },
       });
@@ -1492,6 +1509,20 @@ function LineItemRow({
           onChange={(e) => setRate(e.target.value)}
           className="h-8 text-right"
         />
+      </td>
+      <td className="px-2 py-1">
+        <Select value={unit} onValueChange={setUnit}>
+          <SelectTrigger className="h-8 text-xs">
+            <SelectValue placeholder="unit" />
+          </SelectTrigger>
+          <SelectContent>
+            {UNIT_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value} className="text-xs">
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </td>
       <td className="px-2 py-1">
         {isMob ? (
@@ -1582,6 +1613,7 @@ function AddLineItemRow({
   const [section, setSection] = useState<LineItemInputSection>(QuoteLineItemSection.weekly);
   const [units, setUnits] = useState("1");
   const [rate, setRate] = useState("0");
+  const [unit, setUnit] = useState(UNIT_NONE);
 
   const handleAdd = async () => {
     if (!label.trim()) {
@@ -1597,6 +1629,7 @@ function AddLineItemRow({
           label: label.trim(),
           units: parseFloat(units) || 0,
           rate: parseFloat(rate) || 0,
+          unit: unit === UNIT_NONE ? undefined : unit,
         },
       });
       toast({ title: "Line item added" });
@@ -1609,7 +1642,7 @@ function AddLineItemRow({
 
   return (
     <tr className="bg-amber-50/60">
-      <td colSpan={8} className="px-4 py-3">
+      <td colSpan={9} className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex-1 min-w-[160px] space-y-1">
             <Label className="text-xs">Label</Label>
@@ -1652,6 +1685,21 @@ function AddLineItemRow({
               onChange={(e) => setRate(e.target.value)}
               className="h-8 text-right"
             />
+          </div>
+          <div className="w-40 space-y-1">
+            <Label className="text-xs">Unit</Label>
+            <Select value={unit} onValueChange={setUnit}>
+              <SelectTrigger className="h-8 text-xs">
+                <SelectValue placeholder="— none —" />
+              </SelectTrigger>
+              <SelectContent>
+                {UNIT_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value} className="text-xs">
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <Button size="sm" className="h-8" onClick={handleAdd} disabled={addLineItem.isPending}>
             {addLineItem.isPending ? (

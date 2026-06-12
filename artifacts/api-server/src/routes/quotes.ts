@@ -343,6 +343,8 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
         weeksApplied: l.weeksApplied,
         weeks: l.weeks,
         isCustom: false,
+        unit: l.unit ?? null,
+        noun: l.noun ?? null,
       })),
     );
   }
@@ -397,6 +399,8 @@ router.post("/quotes/:id/line-items", requireEditor, async (req, res) => {
       sourceNote: body.sourceNote ?? "Custom line item",
       sortOrder: (maxRow?.sortOrder ?? 0) + 1,
       isCustom: true,
+      unit: body.unit ?? null,
+      noun: body.noun ?? null,
     })
     .returning();
   await writeAudit(req, {
@@ -486,6 +490,8 @@ router.patch("/quote-line-items/:id", requireEditor, async (req, res) => {
   if (body.label !== undefined) update.label = body.label;
   if (body.weeks !== undefined) update.weeks = body.weeks > 0 ? body.weeks : 1;
   if (body.sourceNote !== undefined) update.sourceNote = body.sourceNote;
+  if (body.unit !== undefined) update.unit = body.unit;
+  if (body.noun !== undefined) update.noun = body.noun;
   const [row] = await db
     .update(quoteLineItemsTable)
     .set(update)

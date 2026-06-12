@@ -1068,7 +1068,9 @@ export const GetQuoteResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1188,7 +1190,9 @@ export const UpdateQuoteResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1286,7 +1290,9 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1325,7 +1331,9 @@ export const AddQuoteLineItemBody = zod.object({
   "timeDistance": zod.number().optional(),
   "units": zod.number(),
   "rate": zod.number(),
-  "sourceNote": zod.string().optional()
+  "sourceNote": zod.string().optional(),
+  "unit": zod.string().optional(),
+  "noun": zod.string().optional()
 })
 
 
@@ -1395,7 +1403,9 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1433,7 +1443,9 @@ export const UpdateQuoteLineItemBody = zod.object({
   "units": zod.number().optional(),
   "rate": zod.number().optional(),
   "weeks": zod.number().optional(),
-  "sourceNote": zod.string().optional()
+  "sourceNote": zod.string().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })
 
 export const UpdateQuoteLineItemResponse = zod.object({
@@ -1450,7 +1462,9 @@ export const UpdateQuoteLineItemResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })
 
 
@@ -1585,7 +1599,9 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1674,7 +1690,9 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1735,7 +1753,9 @@ export const GetQuotePreviewResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 }))
 }))
 }))
@@ -1803,7 +1823,9 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
   "weeksApplied": zod.boolean().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),

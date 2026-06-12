@@ -23,4 +23,8 @@ export interface QuoteLineItem {
   isCustom: boolean;
   weeksApplied?: boolean;
   weeks?: number;
+  /** @nullable */
+  unit?: string | null;
+  /** @nullable */
+  noun?: string | null;
 }

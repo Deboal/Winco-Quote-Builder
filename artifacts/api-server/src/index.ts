@@ -109,6 +109,12 @@ async function ensureLineItemColumns(): Promise<void> {
          AND li.section <> 'mobdemob';`,
     );
   }
+  await pool.query(
+    `ALTER TABLE "quote_line_items" ADD COLUMN IF NOT EXISTS "unit" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quote_line_items" ADD COLUMN IF NOT EXISTS "noun" text;`,
+  );
 }
 
 const rawPort = process.env["PORT"];

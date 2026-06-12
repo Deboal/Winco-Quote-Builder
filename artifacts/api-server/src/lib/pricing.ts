@@ -40,6 +40,8 @@ export interface StandardLineDef {
   timeDistance: number;
   units: number;
   minNote?: string;
+  unit?: string;
+  noun?: string;
 }
 
 // Shared outline for the standard pricing path (mob + non-aircraft weekly
@@ -47,14 +49,14 @@ export interface StandardLineDef {
 // (weekly_ac, ac_hourly) are generated per-aircraft separately so each
 // aircraft can carry its own weeks-on-project and average flight hours.
 export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
-  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization / Demobilization", section: "mobdemob", timeDistance: 2, units: 1 },
-  { itemKey: "mileage", label: "Truck Mobilization / Demobilization (per truck)", section: "mobdemob", timeDistance: 500, units: 3 },
-  { itemKey: "per_diem", label: "Per Diem / Lodging (mob)", section: "mobdemob", timeDistance: 1, units: 6 },
-  { itemKey: "lineman_st", label: "Lineman Travel Wages (mob)", section: "mobdemob", timeDistance: 8, units: 4 },
-  { itemKey: "per_diem", label: "Per Diem / Lodging (per crew member)", section: "weekly", timeDistance: 7, units: 6 },
-  { itemKey: "mileage", label: "Onsite Truck Expense (per truck)", section: "weekly", timeDistance: 300, units: 3 },
-  { itemKey: "linemen_6_10", label: "Linemen Rate (per lineman, 6 days/week)", section: "weekly", timeDistance: 1, units: 4 },
-  { itemKey: "trailer_wk", label: "Trailer & Tooling", section: "weekly", timeDistance: 1, units: 1 },
+  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization / Demobilization", section: "mobdemob", timeDistance: 2, units: 1, unit: "hr" },
+  { itemKey: "mileage", label: "Truck Mobilization / Demobilization", section: "mobdemob", timeDistance: 500, units: 3, unit: "mi", noun: "Truck" },
+  { itemKey: "per_diem", label: "Per Diem / Lodging (mob)", section: "mobdemob", timeDistance: 1, units: 6, unit: "day_per_crew", noun: "Crew" },
+  { itemKey: "lineman_st", label: "Lineman Travel Wages (mob)", section: "mobdemob", timeDistance: 8, units: 4, unit: "hr", noun: "Lineman" },
+  { itemKey: "per_diem", label: "Per Diem / Lodging", section: "weekly", timeDistance: 7, units: 6, unit: "day_per_crew", noun: "Crew" },
+  { itemKey: "mileage", label: "Onsite Truck Expense", section: "weekly", timeDistance: 300, units: 3, unit: "mi", noun: "Truck" },
+  { itemKey: "linemen_6_10", label: "Linemen Rate (6 days/week)", section: "weekly", timeDistance: 1, units: 4, unit: "week_per_lineman", noun: "Lineman" },
+  { itemKey: "trailer_wk", label: "Trailer & Tooling", section: "weekly", timeDistance: 1, units: 1, unit: "week" },
 ];
 
 // Fallback average flight hours per week when an aircraft has none set.
@@ -79,6 +81,8 @@ export interface GeneratedLine {
   sortOrder: number;
   weeksApplied: boolean;
   weeks: number;
+  unit?: string;
+  noun?: string;
 }
 
 function normWeeks(w: number): number {
@@ -151,6 +155,8 @@ export async function generateStandardLines(
         sortOrder: sort++,
         weeksApplied: false,
         weeks: def.section === "mobdemob" ? 1 : projWeeks,
+        unit: def.unit,
+        noun: def.noun,
       });
     }
     // Per-aircraft weekly + flight-hour lines. Extension is per-week (weeks are
@@ -173,6 +179,7 @@ export async function generateStandardLines(
         sortOrder: sort++,
         weeksApplied: false,
         weeks,
+        unit: "week",
       });
       lines.push({
         year,
@@ -186,6 +193,7 @@ export async function generateStandardLines(
         sortOrder: sort++,
         weeksApplied: false,
         weeks,
+        unit: "hr",
       });
     }
   }
@@ -311,6 +319,7 @@ export async function generateLargeProjectLines(
         sortOrder: sort++,
         weeksApplied: false,
         weeks,
+        unit: "week",
       });
       lines.push({
         year,
@@ -324,6 +333,7 @@ export async function generateLargeProjectLines(
         sortOrder: sort++,
         weeksApplied: false,
         weeks,
+        unit: "hr",
       });
     }
   }

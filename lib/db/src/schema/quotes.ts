@@ -60,6 +60,8 @@ export const quoteLineItemsTable = pgTable("quote_line_items", {
   isCustom: boolean("is_custom").notNull().default(false),
   weeksApplied: boolean("weeks_applied").notNull().default(false),
   weeks: doublePrecision("weeks").notNull().default(1),
+  unit: text("unit"),
+  noun: text("noun"),
 });
 
 export const quoteAircraftTable = pgTable("quote_aircraft", {

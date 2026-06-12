@@ -13,4 +13,8 @@ export interface LineItemUpdate {
   rate?: number;
   weeks?: number;
   sourceNote?: string;
+  /** @nullable */
+  unit?: string | null;
+  /** @nullable */
+  noun?: string | null;
 }
