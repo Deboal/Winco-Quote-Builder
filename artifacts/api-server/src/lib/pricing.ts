@@ -49,12 +49,12 @@ export interface StandardLineDef {
 // (weekly_ac, ac_hourly) are generated per-aircraft separately so each
 // aircraft can carry its own weeks-on-project and average flight hours.
 export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
-  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization / Demobilization", section: "mobdemob", timeDistance: 2, units: 1, unit: "hr" },
-  { itemKey: "mileage", label: "Truck Mobilization / Demobilization", section: "mobdemob", timeDistance: 500, units: 3, unit: "mi", noun: "Truck" },
-  { itemKey: "per_diem", label: "Per Diem / Lodging (mob)", section: "mobdemob", timeDistance: 1, units: 6, unit: "day_per_crew", noun: "Crew" },
-  { itemKey: "lineman_st", label: "Lineman Travel Wages (mob)", section: "mobdemob", timeDistance: 8, units: 4, unit: "hr", noun: "Lineman" },
+  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization / Demobilization", section: "mobdemob", timeDistance: 20, units: 1, unit: "hr" },
+  { itemKey: "mileage", label: "Truck Mobilization / Demobilization", section: "mobdemob", timeDistance: 2000, units: 3, unit: "mi", noun: "Truck" },
+  { itemKey: "per_diem", label: "Per Diem / Lodging (mob)", section: "mobdemob", timeDistance: 4, units: 6, unit: "day_per_crew", noun: "Crew" },
+  { itemKey: "lineman_st", label: "Lineman Travel Wages (mob)", section: "mobdemob", timeDistance: 32, units: 4, unit: "hr", noun: "Lineman" },
   { itemKey: "per_diem", label: "Per Diem / Lodging", section: "weekly", timeDistance: 7, units: 6, unit: "day_per_crew", noun: "Crew" },
-  { itemKey: "mileage", label: "Onsite Truck Expense", section: "weekly", timeDistance: 300, units: 3, unit: "mi", noun: "Truck" },
+  { itemKey: "mileage", label: "Onsite Truck Expense", section: "weekly", timeDistance: 100, units: 3, unit: "mi", noun: "Truck" },
   { itemKey: "linemen_6_10", label: "Linemen Rate (6 days/week)", section: "weekly", timeDistance: 1, units: 4, unit: "week_per_lineman", noun: "Lineman" },
   { itemKey: "trailer_wk", label: "Trailer & Tooling", section: "weekly", timeDistance: 1, units: 1, unit: "week" },
 ];
