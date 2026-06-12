@@ -280,12 +280,15 @@ function buildHtml(
           </table>`;
         })
         .join("");
+      const projectTotalRow = quote.showProjectTotal
+        ? `<table class="rate-table"><tfoot>
+          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)</td><td class="num">$${money(yr.projectTotal)}</td></tr>
+        </tfoot></table>`
+        : "";
       return `
         <div class="year-banner">${yr.year} PROJECT ESTIMATE &mdash; ${round2(yr.weeks)} weeks on project</div>
         ${sectionTables}
-        <table class="rate-table"><tfoot>
-          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)</td><td class="num">$${money(yr.projectTotal)}</td></tr>
-        </tfoot></table>`;
+        ${projectTotalRow}`;
     })
     .join("");
 
@@ -558,16 +561,19 @@ export async function generateExcel(
       ws.getCell(r, 4).font = { bold: true };
       r += 1;
     }
-    const pt = ws.getCell(r, 1);
-    pt.value = `Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)`;
-    pt.font = { bold: true, color: { argb: "FFFFFFFF" } };
-    pt.fill = fill(CHARCOAL);
-    ws.mergeCells(r, 1, r, 3);
-    ws.getCell(r, 4).value = yr.projectTotal;
-    ws.getCell(r, 4).numFmt = currency;
-    ws.getCell(r, 4).font = { bold: true, color: { argb: "FFFFFFFF" } };
-    ws.getCell(r, 4).fill = fill(CHARCOAL);
-    r += 2;
+    if (quote.showProjectTotal) {
+      const pt = ws.getCell(r, 1);
+      pt.value = `Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)`;
+      pt.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      pt.fill = fill(CHARCOAL);
+      ws.mergeCells(r, 1, r, 3);
+      ws.getCell(r, 4).value = yr.projectTotal;
+      ws.getCell(r, 4).numFmt = currency;
+      ws.getCell(r, 4).font = { bold: true, color: { argb: "FFFFFFFF" } };
+      ws.getCell(r, 4).fill = fill(CHARCOAL);
+      r += 1;
+    }
+    r += 1;
   }
 
   const termsList = termsOverride.length ? termsOverride : TERMS(threshold);

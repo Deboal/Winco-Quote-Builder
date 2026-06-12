@@ -72,6 +72,7 @@ export function QuotePreviewDocument({
   estimateDetails,
   termsThreshold,
   termsOverride,
+  showProjectTotal,
 }: {
   quote: Quote;
   aircraft: QuoteAircraft[];
@@ -79,9 +80,11 @@ export function QuotePreviewDocument({
   estimateDetails?: string[];
   termsThreshold?: number | null;
   termsOverride?: string[];
+  showProjectTotal?: boolean;
 }) {
   const details = estimateDetails && estimateDetails.length ? estimateDetails : DEFAULT_DETAILS;
   const threshold = termsThreshold ?? DEFAULT_THRESHOLD;
+  const displayProjectTotal = showProjectTotal ?? true;
   const terms = termsOverride && termsOverride.length ? termsOverride : buildTerms(threshold);
   const aircraftText = aircraftSummary(aircraft) || quote.aircraftRequested || "";
 
@@ -200,16 +203,18 @@ export function QuotePreviewDocument({
                   </tfoot>
                 </table>
               ))}
-              <table className="w-full border-collapse text-xs">
-                <tfoot>
-                  <tr className="bg-[#212934] text-white font-extrabold">
-                    <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
-                      Estimated Project Total ({yr.year}, {round2(yr.weeks ?? 1)} wks)
-                    </td>
-                    <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(yr.projectTotal)}</td>
-                  </tr>
-                </tfoot>
-              </table>
+              {displayProjectTotal && (
+                <table className="w-full border-collapse text-xs">
+                  <tfoot>
+                    <tr className="bg-[#212934] text-white font-extrabold">
+                      <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
+                        Estimated Project Total ({yr.year}, {round2(yr.weeks ?? 1)} wks)
+                      </td>
+                      <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(yr.projectTotal)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              )}
             </div>
           ))
         )}

@@ -107,6 +107,7 @@ router.post("/quotes", requireEditor, async (req, res) => {
       rateScheduleId: body.rateScheduleId ?? null,
       marginTierId: body.marginTierId ?? null,
       weeksOnProject,
+      showProjectTotal: weeksOnProject != null && weeksOnProject > 0,
       status: "draft",
       createdBy: req.currentUser?.id ?? null,
     })
@@ -193,6 +194,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "rateScheduleId",
     "marginTierId",
     "weeksOnProject",
+    "showProjectTotal",
     "status",
     "rateVersionNote",
     "customerLogoPath",
@@ -211,6 +213,13 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     if (d.startYear !== undefined) update.startYear = d.startYear;
     if (d.numYears !== undefined) update.numYears = d.numYears;
     if (d.weeks !== undefined) update.weeksOnProject = d.weeks;
+    // Auto-update showProjectTotal when schedule changes, unless explicitly overridden
+    if (body.showProjectTotal === undefined) {
+      const resolvedWeeks = d.weeks ?? (body.weeksOnProject ?? prev.weeksOnProject);
+      update.showProjectTotal = resolvedWeeks != null && resolvedWeeks > 0;
+    }
+  } else if (body.weeksOnProject !== undefined && body.showProjectTotal === undefined) {
+    update.showProjectTotal = body.weeksOnProject > 0;
   }
   await db.update(quotesTable).set(update).where(eq(quotesTable.id, params.data.id));
   await writeAudit(req, {

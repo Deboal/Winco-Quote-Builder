@@ -813,6 +813,7 @@ export interface Quote {
   marginTierId?: number | null;
   /** @nullable */
   weeksOnProject?: number | null;
+  showProjectTotal?: boolean;
   status: QuoteStatus;
   /** @nullable */
   rateVersionNote?: string | null;
@@ -893,6 +894,7 @@ export interface QuoteUpdate {
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
+  showProjectTotal?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
   /** @nullable */

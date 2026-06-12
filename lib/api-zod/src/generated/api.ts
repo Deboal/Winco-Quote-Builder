@@ -974,6 +974,7 @@ export const ListQuotesResponseItem = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
@@ -1038,6 +1039,7 @@ export const GetQuoteResponse = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
@@ -1125,6 +1127,7 @@ export const UpdateQuoteBody = zod.object({
   "rateScheduleId": zod.number().optional(),
   "marginTierId": zod.number().optional(),
   "weeksOnProject": zod.number().optional(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']).optional(),
   "rateVersionNote": zod.string().optional(),
   "customerLogoPath": zod.string().nullish(),
@@ -1160,6 +1163,7 @@ export const UpdateQuoteResponse = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
@@ -1260,6 +1264,7 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
@@ -1373,6 +1378,7 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
@@ -1569,6 +1575,7 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
@@ -1660,6 +1667,7 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
@@ -1793,6 +1801,7 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()
@@ -1900,6 +1909,7 @@ export const GetDashboardSummaryResponse = zod.object({
   "rateScheduleId": zod.number().nullish(),
   "marginTierId": zod.number().nullish(),
   "weeksOnProject": zod.number().nullish(),
+  "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "updatedAt": zod.string().nullish()

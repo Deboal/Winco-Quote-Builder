@@ -1795,6 +1795,7 @@ components:
         rateScheduleId: { type: ["integer", "null"] }
         marginTierId: { type: ["integer", "null"] }
         weeksOnProject: { type: ["number", "null"] }
+        showProjectTotal: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: ["string", "null"] }
         updatedAt: { type: ["string", "null"] }
@@ -1849,6 +1850,7 @@ components:
         rateScheduleId: { type: integer }
         marginTierId: { type: integer }
         weeksOnProject: { type: number }
+        showProjectTotal: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: string }
         customerLogoPath: { type: ["string", "null"] }

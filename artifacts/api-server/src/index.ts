@@ -91,6 +91,15 @@ END $$;`);
 // aircraft lines (weeksApplied=true) already baked weeks into their extension, so
 // both correctly stay at the default weeks=1. The backfill is guarded on the
 // column not yet existing so a reboot never resets user-edited line weeks.
+// Additive DDL for the show_project_total flag on quotes. Defaults to true
+// for existing rows (preserves prior behaviour); the value is then auto-set
+// on save based on weeksOnProject, or can be overridden manually via the toggle.
+async function ensureQuoteColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "show_project_total" boolean NOT NULL DEFAULT true;`,
+  );
+}
+
 async function ensureLineItemColumns(): Promise<void> {
   const { rows } = await pool.query(
     `SELECT 1 FROM information_schema.columns WHERE table_name = 'quote_line_items' AND column_name = 'weeks';`,
@@ -152,6 +161,11 @@ async function main(): Promise<void> {
     await ensureLocalsFringeColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure locals fringe columns");
+  }
+  try {
+    await ensureQuoteColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure quote columns");
   }
   try {
     await ensureLineItemColumns();

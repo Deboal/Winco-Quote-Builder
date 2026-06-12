@@ -34,6 +34,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -590,6 +591,7 @@ export default function QuoteWorkspace() {
                           estimateDetails={quoteDetail.estimateDetails}
                           termsThreshold={quoteDetail.termsThreshold}
                           termsOverride={quoteDetail.termsOverride}
+                          showProjectTotal={quote.showProjectTotal}
                         />
                       ) : (
                         <div className="text-center py-8 text-muted-foreground">Preview not available. Generate lines first.</div>
@@ -599,6 +601,35 @@ export default function QuoteWorkspace() {
                 </div>
                 
                 <div className="space-y-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Document Options</CardTitle>
+                      <CardDescription>Controls what appears in the produced PDF and Excel.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="show-project-total">Show project total</Label>
+                          <p className="text-xs text-muted-foreground">
+                            When off, only per-section subtotals appear — use for TBD-duration quotes.
+                          </p>
+                        </div>
+                        <Switch
+                          id="show-project-total"
+                          checked={quote.showProjectTotal}
+                          onCheckedChange={async (checked) => {
+                            try {
+                              await updateQuote.mutateAsync({ id: quoteId, data: { showProjectTotal: checked } });
+                              queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
+                            } catch {
+                              toast({ title: "Failed to update setting", variant: "destructive" });
+                            }
+                          }}
+                          disabled={updateQuote.isPending}
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
                   <EstimateTermsEditor
                     key={quote.id}
                     quoteId={quoteId}

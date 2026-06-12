@@ -230,6 +230,7 @@ export const mapQuote = (r: QuoteRow) => ({
   rateScheduleId: r.rateScheduleId ?? null,
   marginTierId: r.marginTierId ?? null,
   weeksOnProject: r.weeksOnProject ?? null,
+  showProjectTotal: r.showProjectTotal,
   status: r.status,
   rateVersionNote: r.rateVersionNote ?? null,
   updatedAt: iso(r.updatedAt),
