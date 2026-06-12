@@ -9,12 +9,12 @@ import { Scene5 } from './video_scenes/Scene5';
 import { Scene6 } from './video_scenes/Scene6';
 
 export const SCENE_DURATIONS = {
-  signIn: 6000,
-  createQuote: 7000,
-  buildLineItems: 8000,
-  addCrew: 8000,
-  preview: 7000,
-  export: 6000,
+  signIn: 7000,
+  createQuote: 8000,
+  buildLineItems: 9000,
+  addCrew: 9000,
+  preview: 8000,
+  export: 7000,
 };
 
 const SCENE_COMPONENTS: Record<string, React.ComponentType> = {

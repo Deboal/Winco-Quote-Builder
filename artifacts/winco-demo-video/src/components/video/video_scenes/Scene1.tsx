@@ -11,7 +11,7 @@ export function Scene1() {
       setTimeout(() => setPhase(2), 1500), // Email filled
       setTimeout(() => setPhase(3), 2500), // Password filled
       setTimeout(() => setPhase(4), 3500), // Button press
-      setTimeout(() => setPhase(5), 4500), // Exit
+      setTimeout(() => setPhase(5), 6200), // Exit
     ];
     return () => timers.forEach(t => clearTimeout(t));
   }, []);

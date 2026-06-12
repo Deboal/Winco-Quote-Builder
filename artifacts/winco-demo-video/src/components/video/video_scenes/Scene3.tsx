@@ -4,10 +4,10 @@ import { useState, useEffect } from 'react';
 const TABS = ['1. Info', '2. Pricing Path', '3. Line Items', '4. Crew', '5. Preview'];
 
 const LINE_ITEMS = [
-  { item: 'Mobilization / Demobilization', td: '1 LS', rate: '$45,000.00', total: '$45,000.00' },
-  { item: 'Foundation Install - Rock', td: '14 EA', rate: '$12,500.00', total: '$175,000.00' },
-  { item: 'Structure Assembly', td: '28 EA', rate: '$4,200.00', total: '$117,600.00' },
-  { item: 'Wire Stringing (Bundle)', td: '18 MI', rate: '$22,000.00', total: '$396,000.00' },
+  { label: 'Mobilization / Demobilization', td: '1.00', units: '1.00', rate: '$45,000.00', ext: '$45,000.00' },
+  { label: 'Foundation Install - Rock', td: '14.00', units: '1.00', rate: '$12,500.00', ext: '$175,000.00' },
+  { label: 'Structure Assembly', td: '28.00', units: '1.00', rate: '$4,200.00', ext: '$117,600.00' },
+  { label: 'Wire Stringing (Bundle)', td: '18.00', units: '1.00', rate: '$22,000.00', ext: '$396,000.00' },
 ];
 
 export function Scene3() {
@@ -21,7 +21,7 @@ export function Scene3() {
       setTimeout(() => setPhase(4), 2200), // Row 2
       setTimeout(() => setPhase(5), 2400), // Row 3
       setTimeout(() => setPhase(6), 2600), // Row 4
-      setTimeout(() => setPhase(7), 6500), // Exit
+      setTimeout(() => setPhase(7), 8300), // Exit
     ];
     return () => timers.forEach(t => clearTimeout(t));
   }, []);
@@ -70,13 +70,19 @@ export function Scene3() {
           </div>
 
           <div className="border border-gray-200 rounded-lg overflow-hidden flex-1">
+            {/* Year band */}
+            <div className="flex items-center justify-between px-4 py-2.5 bg-[#212934]">
+              <span className="text-sm font-bold text-white tracking-wide">Year 2025</span>
+              <span className="text-xs font-medium text-gray-300">4 items · $733,600.00</span>
+            </div>
             <table className="w-full text-left">
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
-                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase w-1/2">Item Description</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Est. Time/Dist</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase">Rate</th>
-                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Total</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase w-2/5">Label</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Time / Dist</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Units</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Rate</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase text-right">Extension</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -89,10 +95,11 @@ export function Scene3() {
                       animate={showRow ? { opacity: 1, x: 0, backgroundColor: '#ffffff' } : { opacity: 0, x: -20 }}
                       transition={{ duration: 0.4 }}
                     >
-                      <td className="px-4 py-3 text-sm font-medium text-[#212934]">{line.item}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{line.td}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{line.rate}</td>
-                      <td className="px-4 py-3 text-sm font-bold text-[#212934] text-right">{line.total}</td>
+                      <td className="px-4 py-3 text-sm font-medium text-[#212934]">{line.label}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600 text-right tabular-nums">{line.td}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600 text-right tabular-nums">{line.units}</td>
+                      <td className="px-4 py-3 text-sm text-gray-600 text-right tabular-nums">{line.rate}</td>
+                      <td className="px-4 py-3 text-sm font-bold text-[#212934] text-right tabular-nums">{line.ext}</td>
                     </motion.tr>
                   );
                 })}

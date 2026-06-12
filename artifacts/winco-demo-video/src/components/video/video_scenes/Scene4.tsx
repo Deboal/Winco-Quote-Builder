@@ -18,7 +18,7 @@ export function Scene4() {
       setTimeout(() => setPhase(4), 3000), // Add Linemen
       setTimeout(() => setPhase(5), 3500), // Add Apprentice
       setTimeout(() => setPhase(6), 4500), // Add to Quote click
-      setTimeout(() => setPhase(7), 6500), // Exit
+      setTimeout(() => setPhase(7), 8300), // Exit
     ];
     return () => timers.forEach(t => clearTimeout(t));
   }, []);

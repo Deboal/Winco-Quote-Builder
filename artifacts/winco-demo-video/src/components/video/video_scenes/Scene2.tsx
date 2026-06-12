@@ -10,7 +10,7 @@ export function Scene2() {
       setTimeout(() => setPhase(2), 1200), // Fill top fields
       setTimeout(() => setPhase(3), 2000), // Select pricing model
       setTimeout(() => setPhase(4), 3000), // Create workspace
-      setTimeout(() => setPhase(5), 5500), // Exit
+      setTimeout(() => setPhase(5), 7200), // Exit
     ];
     return () => timers.forEach(t => clearTimeout(t));
   }, []);
@@ -84,10 +84,22 @@ export function Scene2() {
                   End Date
                 </label>
                 <div className="h-10 w-full bg-white border border-gray-200 rounded-md px-3 flex items-center text-sm text-[#212934]">
-                  {phase >= 2 ? '10/30/2025' : ''}
+                  {phase >= 2 ? '10/27/2025' : ''}
                 </div>
               </motion.div>
             </div>
+
+            <motion.div
+              className="flex items-center gap-2 text-xs text-gray-500"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: phase >= 2 ? 1 : 0 }}
+              transition={{ delay: 0.3 }}
+            >
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#FCB033]/15 text-[#212934] font-semibold">
+                ≈ 28 weeks
+              </span>
+              <span>on project; pricing years are derived automatically.</span>
+            </motion.div>
           </div>
 
           {/* Right Column (Pricing Model) */}
