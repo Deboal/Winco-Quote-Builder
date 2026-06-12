@@ -81,6 +81,36 @@ END $$;`);
   }
 }
 
+// Additive DDL for the per-line weeks model. The `weeks` column was added to the
+// Drizzle schema after some databases were already created; without it every
+// line-item query fails (the schema now selects the column). It is applied
+// idempotently here. When the column is first created we run a ONE-TIME backfill
+// so pre-existing quotes preserve their prior effective totals: the old totals
+// logic multiplied non-mob, weeksApplied=false lines (standard weekly + lineman)
+// by the quote's project weeks (NULL → 1); mob lines were never multiplied and
+// aircraft lines (weeksApplied=true) already baked weeks into their extension, so
+// both correctly stay at the default weeks=1. The backfill is guarded on the
+// column not yet existing so a reboot never resets user-edited line weeks.
+async function ensureLineItemColumns(): Promise<void> {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM information_schema.columns WHERE table_name = 'quote_line_items' AND column_name = 'weeks';`,
+  );
+  const hadColumn = rows.length > 0;
+  await pool.query(
+    `ALTER TABLE "quote_line_items" ADD COLUMN IF NOT EXISTS "weeks" double precision NOT NULL DEFAULT 1;`,
+  );
+  if (!hadColumn) {
+    await pool.query(
+      `UPDATE quote_line_items li
+       SET weeks = COALESCE(q.weeks_on_project, 1)
+       FROM quotes q
+       WHERE li.quote_id = q.id
+         AND li.weeks_applied = false
+         AND li.section <> 'mobdemob';`,
+    );
+  }
+}
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
@@ -116,6 +146,11 @@ async function main(): Promise<void> {
     await ensureLocalsFringeColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure locals fringe columns");
+  }
+  try {
+    await ensureLineItemColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure line item columns");
   }
   try {
     await seedIfEmpty();
