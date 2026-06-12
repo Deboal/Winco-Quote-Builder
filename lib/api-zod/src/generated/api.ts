@@ -1067,7 +1067,8 @@ export const GetQuoteResponse = zod.object({
   "sourceNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
-  "weeksApplied": zod.boolean().optional()
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1186,7 +1187,8 @@ export const UpdateQuoteResponse = zod.object({
   "sourceNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
-  "weeksApplied": zod.boolean().optional()
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1283,7 +1285,8 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "sourceNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
-  "weeksApplied": zod.boolean().optional()
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1326,6 +1329,100 @@ export const AddQuoteLineItemBody = zod.object({
 })
 
 
+export const ArrangeQuoteLineItemsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ArrangeQuoteLineItemsBody = zod.object({
+  "year": zod.number(),
+  "orderedIds": zod.array(zod.number())
+})
+
+export const ArrangeQuoteLineItemsResponse = zod.object({
+  "quote": zod.object({
+  "id": zod.number(),
+  "quoteNumber": zod.string(),
+  "customer": zod.string(),
+  "contactName": zod.string().nullish(),
+  "contactEmail": zod.string().nullish(),
+  "contactPhone": zod.string().nullish(),
+  "customerLogoPath": zod.string().nullish(),
+  "project": zod.string(),
+  "owner": zod.string().nullish(),
+  "aircraftRequested": zod.string().nullish(),
+  "dateRange": zod.string().nullish(),
+  "duration": zod.string().nullish(),
+  "workProcedure": zod.string().nullish(),
+  "issuedBy": zod.string().nullish(),
+  "wincoContactEmail": zod.string().nullish(),
+  "wincoContactPhone": zod.string().nullish(),
+  "dateIssued": zod.string().nullish(),
+  "startDate": zod.string().nullish(),
+  "endDate": zod.string().nullish(),
+  "startYear": zod.number(),
+  "numYears": zod.number(),
+  "pricingPath": zod.enum(['standard', 'large_project']),
+  "rateScheduleId": zod.number().nullish(),
+  "marginTierId": zod.number().nullish(),
+  "weeksOnProject": zod.number().nullish(),
+  "status": zod.enum(['draft', 'confirmed', 'produced']),
+  "rateVersionNote": zod.string().nullish(),
+  "updatedAt": zod.string().nullish()
+}),
+  "estimateDetails": zod.array(zod.string()).optional(),
+  "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional(),
+  "aircraft": zod.array(zod.object({
+  "id": zod.number(),
+  "quoteId": zod.number(),
+  "aircraftId": zod.number().nullish(),
+  "aircraftName": zod.string(),
+  "weeksOnProject": zod.number(),
+  "avgHoursPerWeek": zod.number(),
+  "sortOrder": zod.number()
+})),
+  "lineItems": zod.array(zod.object({
+  "id": zod.number(),
+  "quoteId": zod.number(),
+  "year": zod.number(),
+  "section": zod.enum(['mobdemob', 'weekly', 'lineman']),
+  "label": zod.string(),
+  "timeDistance": zod.number().optional(),
+  "units": zod.number(),
+  "rate": zod.number(),
+  "extension": zod.number(),
+  "sourceNote": zod.string().nullish(),
+  "sortOrder": zod.number(),
+  "isCustom": zod.boolean(),
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
+})),
+  "lineman": zod.array(zod.object({
+  "id": zod.number(),
+  "quoteId": zod.number(),
+  "localId": zod.number(),
+  "localName": zod.string().nullish(),
+  "classificationId": zod.number(),
+  "classificationLabel": zod.string().nullish(),
+  "qty": zod.number(),
+  "costPerHr": zod.number().optional(),
+  "sellPerHr": zod.number().optional(),
+  "weeklyCost": zod.number().optional(),
+  "weeklySell": zod.number().optional(),
+  "realizedMargin": zod.number().optional()
+})),
+  "documents": zod.array(zod.object({
+  "id": zod.number(),
+  "quoteId": zod.number(),
+  "type": zod.enum(['pdf', 'xlsx']),
+  "filePath": zod.string().optional(),
+  "downloadUrl": zod.string().optional(),
+  "generatedAt": zod.string().nullable()
+})),
+  "warnings": zod.array(zod.string()).optional().describe('Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint.')
+})
+
+
 export const UpdateQuoteLineItemParams = zod.object({
   "id": zod.coerce.number()
 })
@@ -1335,6 +1432,7 @@ export const UpdateQuoteLineItemBody = zod.object({
   "timeDistance": zod.number().optional(),
   "units": zod.number().optional(),
   "rate": zod.number().optional(),
+  "weeks": zod.number().optional(),
   "sourceNote": zod.string().optional()
 })
 
@@ -1351,7 +1449,8 @@ export const UpdateQuoteLineItemResponse = zod.object({
   "sourceNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
-  "weeksApplied": zod.boolean().optional()
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
 })
 
 
@@ -1485,7 +1584,8 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "sourceNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
-  "weeksApplied": zod.boolean().optional()
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1573,7 +1673,8 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "sourceNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
-  "weeksApplied": zod.boolean().optional()
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),
@@ -1608,8 +1709,10 @@ export const GetQuotePreviewParams = zod.object({
 export const GetQuotePreviewResponse = zod.object({
   "quoteId": zod.number(),
   "grandTotal": zod.number(),
+  "projectWeeks": zod.number().optional(),
   "years": zod.array(zod.object({
   "year": zod.number(),
+  "weeks": zod.number(),
   "mobTotal": zod.number(),
   "weeklyTotal": zod.number(),
   "linemanTotal": zod.number().optional(),
@@ -1631,7 +1734,8 @@ export const GetQuotePreviewResponse = zod.object({
   "sourceNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
-  "weeksApplied": zod.boolean().optional()
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
 }))
 }))
 }))
@@ -1698,7 +1802,8 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "sourceNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "isCustom": zod.boolean(),
-  "weeksApplied": zod.boolean().optional()
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional()
 })),
   "lineman": zod.array(zod.object({
   "id": zod.number(),

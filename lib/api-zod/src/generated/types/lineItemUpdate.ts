@@ -11,5 +11,6 @@ export interface LineItemUpdate {
   timeDistance?: number;
   units?: number;
   rate?: number;
+  weeks?: number;
   sourceNote?: string;
 }

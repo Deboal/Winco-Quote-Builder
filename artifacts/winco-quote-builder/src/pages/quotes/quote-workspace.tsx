@@ -5,6 +5,7 @@ import {
   useGenerateQuoteLineItems, 
   useAddQuoteLineItem, 
   useUpdateQuoteLineItem, 
+  useArrangeQuoteLineItems,
   useDeleteQuoteLineItem, 
   useAddQuoteLineman, 
   useDeleteQuoteLineman, 
@@ -23,7 +24,8 @@ import {
   getGetQuoteQueryKey,
   customFetch
 } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle, GripVertical } from "lucide-react";
+import { Reorder, useDragControls } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -53,7 +55,7 @@ import { toast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/utils";
 import { QuoteUpdateStatus, QuoteLineItemSection } from "@workspace/api-client-react";
 import type { Quote, QuoteLineItem, QuoteAircraft, QuoteLinemanDetail, LineItemInputSection } from "@workspace/api-client-react";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { QuotePreviewDocument } from "./quote-preview-document";
 import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
 
@@ -1175,14 +1177,8 @@ function LineItemsTab({
   warnings: string[];
   onChanged: () => void;
 }) {
-  const baselineWeeks =
+  const projectWeeks =
     quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1;
-  const effExt = (l: QuoteLineItem) =>
-    l.section === "mobdemob"
-      ? l.extension
-      : l.weeksApplied
-        ? l.extension
-        : l.extension * baselineWeeks;
   const grandTotal = lineItems.reduce((sum, l) => sum + effExt(l), 0);
 
   return (
@@ -1225,11 +1221,26 @@ function LineItemsTab({
             </AlertDescription>
           </Alert>
         )}
+        {lineItems.length > 0 && (
+          <Alert className="mb-6 border-primary/40 bg-amber-50/60">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Weeks on project: {round2(projectWeeks)}</AlertTitle>
+            <AlertDescription>
+              Mobilization lines are billed once. Every other line is a per-week
+              amount multiplied by its Weeks value, so per-year and project totals
+              reflect the full duration.
+            </AlertDescription>
+          </Alert>
+        )}
         <div className="space-y-6">
           {Array.from({ length: quote.numYears }).map((_, i) => {
             const year = quote.startYear + i;
             const yearItems = lineItems.filter((l) => l.year === year);
             const yearTotal = yearItems.reduce((sum, l) => sum + effExt(l), 0);
+            const nonMob = yearItems
+              .filter((l) => l.section !== "mobdemob")
+              .map((l) => normWeeks(l.weeks));
+            const yearWeeks = nonMob.length ? Math.max(...nonMob) : projectWeeks;
             return (
               <YearLineItems
                 key={year}
@@ -1237,6 +1248,7 @@ function LineItemsTab({
                 items={yearItems}
                 quoteId={quoteId}
                 yearTotal={yearTotal}
+                yearWeeks={yearWeeks}
                 onChanged={onChanged}
               />
             );
@@ -1256,20 +1268,56 @@ function YearLineItems({
   items,
   quoteId,
   yearTotal,
+  yearWeeks,
   onChanged,
 }: {
   year: number;
   items: QuoteLineItem[];
   quoteId: number;
   yearTotal: number;
+  yearWeeks: number;
   onChanged: () => void;
 }) {
   const [adding, setAdding] = useState(false);
+  const arrange = useArrangeQuoteLineItems();
+  // Local ordering for drag-and-drop; kept in sync with the server-provided order.
+  const [order, setOrder] = useState<QuoteLineItem[]>(items);
+  const orderRef = useRef<QuoteLineItem[]>(items);
+  useEffect(() => {
+    setOrder(items);
+    orderRef.current = items;
+  }, [items]);
+
+  const handleReorder = (next: QuoteLineItem[]) => {
+    setOrder(next);
+    orderRef.current = next;
+  };
+
+  const persistOrder = async () => {
+    const nextIds = orderRef.current.map((i) => i.id);
+    const currentIds = items.map((i) => i.id);
+    if (nextIds.length === currentIds.length && nextIds.every((id, idx) => id === currentIds[idx])) {
+      return;
+    }
+    try {
+      await arrange.mutateAsync({ id: quoteId, data: { year, orderedIds: nextIds } });
+      onChanged();
+    } catch {
+      setOrder(items);
+      orderRef.current = items;
+      toast({ title: "Failed to reorder line items", variant: "destructive" });
+    }
+  };
 
   return (
     <div className="border rounded-md overflow-hidden">
       <div className="bg-gray-100 px-4 py-2 font-medium text-sm flex justify-between items-center">
-        <span>Year {year}</span>
+        <span>
+          Year {year}
+          <span className="ml-2 text-muted-foreground font-normal">
+            ({round2(yearWeeks)} wks)
+          </span>
+        </span>
         <div className="flex items-center gap-4">
           <span className="text-muted-foreground">
             {items.length} items · {formatCurrency(yearTotal)}
@@ -1283,17 +1331,30 @@ function YearLineItems({
         <table className="w-full text-sm">
           <thead className="bg-white border-b">
             <tr>
+              <th className="w-8" />
               <th className="px-4 py-2 text-left">Label</th>
-              <th className="px-2 py-2 text-right w-28">Time/Dist</th>
-              <th className="px-2 py-2 text-right w-24">Units</th>
-              <th className="px-2 py-2 text-right w-32">Rate</th>
+              <th className="px-2 py-2 text-right w-24">Time/Dist</th>
+              <th className="px-2 py-2 text-right w-20">Units</th>
+              <th className="px-2 py-2 text-right w-28">Rate</th>
+              <th className="px-2 py-2 text-right w-20">Weeks</th>
               <th className="px-4 py-2 text-right w-32">Extension</th>
               <th className="px-2 py-2 text-right w-24">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y bg-white">
-            {items.map((item) => (
-              <LineItemRow key={item.id} item={item} onChanged={onChanged} />
+          <Reorder.Group
+            as="tbody"
+            axis="y"
+            values={order}
+            onReorder={handleReorder}
+            className="divide-y bg-white"
+          >
+            {order.map((item) => (
+              <LineItemRow
+                key={item.id}
+                item={item}
+                onChanged={onChanged}
+                onDragPersist={persistOrder}
+              />
             ))}
             {adding && (
               <AddLineItemRow
@@ -1305,37 +1366,51 @@ function YearLineItems({
             )}
             {items.length === 0 && !adding && (
               <tr>
-                <td colSpan={6} className="px-4 py-4 text-center text-muted-foreground">
+                <td colSpan={8} className="px-4 py-4 text-center text-muted-foreground">
                   No items for this year. Use "Add Line Item" or Auto-Generate Lines.
                 </td>
               </tr>
             )}
-          </tbody>
+          </Reorder.Group>
         </table>
       </div>
     </div>
   );
 }
 
-function LineItemRow({ item, onChanged }: { item: QuoteLineItem; onChanged: () => void }) {
+function LineItemRow({
+  item,
+  onChanged,
+  onDragPersist,
+}: {
+  item: QuoteLineItem;
+  onChanged: () => void;
+  onDragPersist: () => void;
+}) {
   const updateLineItem = useUpdateQuoteLineItem();
   const deleteLineItem = useDeleteQuoteLineItem();
+  const dragControls = useDragControls();
   const [label, setLabel] = useState(item.label);
   const [timeDistance, setTimeDistance] = useState(String(item.timeDistance ?? 1));
   const [units, setUnits] = useState(String(item.units));
   const [rate, setRate] = useState(String(item.rate));
+  const [weeks, setWeeks] = useState(String(item.weeks ?? 1));
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const isMob = item.section === "mobdemob";
   const td = parseFloat(timeDistance) || 0;
   const u = parseFloat(units) || 0;
   const r = parseFloat(rate) || 0;
-  const extension = td * u * r;
+  const w = parseFloat(weeks) || 0;
+  const baseExtension = td * u * r;
+  const effExtension = isMob ? baseExtension : baseExtension * normWeeks(w);
 
   const dirty =
     label !== item.label ||
     td !== (item.timeDistance ?? 1) ||
     u !== item.units ||
-    r !== item.rate;
+    r !== item.rate ||
+    (!isMob && w !== normWeeks(item.weeks));
 
   const handleSave = async () => {
     if (!label.trim()) {
@@ -1345,7 +1420,13 @@ function LineItemRow({ item, onChanged }: { item: QuoteLineItem; onChanged: () =
     try {
       await updateLineItem.mutateAsync({
         id: item.id,
-        data: { label: label.trim(), timeDistance: td, units: u, rate: r },
+        data: {
+          label: label.trim(),
+          timeDistance: td,
+          units: u,
+          rate: r,
+          ...(isMob ? {} : { weeks: normWeeks(w) }),
+        },
       });
       toast({ title: "Line item updated" });
       onChanged();
@@ -1367,7 +1448,24 @@ function LineItemRow({ item, onChanged }: { item: QuoteLineItem; onChanged: () =
   };
 
   return (
-    <tr>
+    <Reorder.Item
+      as="tr"
+      value={item}
+      dragListener={false}
+      dragControls={dragControls}
+      onDragEnd={onDragPersist}
+      className="bg-white"
+    >
+      <td className="px-1 py-1 text-center">
+        <button
+          type="button"
+          onPointerDown={(e) => dragControls.start(e)}
+          className="cursor-grab text-muted-foreground hover:text-foreground touch-none"
+          title="Drag to reorder"
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
+      </td>
       <td className="px-2 py-1">
         <Input value={label} onChange={(e) => setLabel(e.target.value)} className="h-8" />
       </td>
@@ -1395,7 +1493,21 @@ function LineItemRow({ item, onChanged }: { item: QuoteLineItem; onChanged: () =
           className="h-8 text-right"
         />
       </td>
-      <td className="px-4 py-1 text-right font-medium tabular-nums">{formatCurrency(extension)}</td>
+      <td className="px-2 py-1">
+        {isMob ? (
+          <div className="h-8 flex items-center justify-end pr-2 text-muted-foreground" title="Mobilization is billed once">
+            —
+          </div>
+        ) : (
+          <Input
+            type="number"
+            value={weeks}
+            onChange={(e) => setWeeks(e.target.value)}
+            className="h-8 text-right"
+          />
+        )}
+      </td>
+      <td className="px-4 py-1 text-right font-medium tabular-nums">{formatCurrency(effExtension)}</td>
       <td className="px-2 py-1">
         <div className="flex justify-end gap-1">
           <Button
@@ -1450,7 +1562,7 @@ function LineItemRow({ item, onChanged }: { item: QuoteLineItem; onChanged: () =
           </AlertDialogContent>
         </AlertDialog>
       </td>
-    </tr>
+    </Reorder.Item>
   );
 }
 
@@ -1497,7 +1609,7 @@ function AddLineItemRow({
 
   return (
     <tr className="bg-amber-50/60">
-      <td colSpan={6} className="px-4 py-3">
+      <td colSpan={8} className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex-1 min-w-[160px] space-y-1">
             <Label className="text-xs">Label</Label>
@@ -1556,6 +1668,17 @@ function AddLineItemRow({
       </td>
     </tr>
   );
+}
+
+const normWeeks = (w: number | null | undefined) => (w && w > 0 ? w : 1);
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// Effective contribution of a line to project totals: mobilization is one-time
+// (never multiplied by weeks); every other line is its per-week base extension
+// multiplied by its own `weeks` factor exactly once.
+function effExt(l: QuoteLineItem): number {
+  return l.section === "mobdemob" ? l.extension : l.extension * normWeeks(l.weeks);
 }
 
 function derivedWeeks(startDate: string, endDate: string): number | null {

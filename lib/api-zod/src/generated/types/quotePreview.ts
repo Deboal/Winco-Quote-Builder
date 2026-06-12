@@ -10,5 +10,6 @@ import type { QuoteYearPreview } from './quoteYearPreview';
 export interface QuotePreview {
   quoteId: number;
   grandTotal: number;
+  projectWeeks?: number;
   years: QuoteYearPreview[];
 }

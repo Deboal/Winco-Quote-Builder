@@ -249,6 +249,7 @@ export const mapLineItem = (r: QuoteLineItemRow) => ({
   sortOrder: r.sortOrder,
   isCustom: r.isCustom,
   weeksApplied: r.weeksApplied,
+  weeks: r.weeks,
 });
 
 export const mapQuoteAircraft = (r: QuoteAircraftRow) => ({

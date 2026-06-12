@@ -59,6 +59,7 @@ export const quoteLineItemsTable = pgTable("quote_line_items", {
   sortOrder: integer("sort_order").notNull().default(0),
   isCustom: boolean("is_custom").notNull().default(false),
   weeksApplied: boolean("weeks_applied").notNull().default(false),
+  weeks: doublePrecision("weeks").notNull().default(1),
 });
 
 export const quoteAircraftTable = pgTable("quote_aircraft", {

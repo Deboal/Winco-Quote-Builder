@@ -1,6 +1,8 @@
 import type { Quote, QuoteAircraft, QuotePreview } from "@workspace/api-client-react";
 import { formatCurrency } from "@/lib/utils";
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 const DEFAULT_DETAILS = [
   "Estimate is based on the scope, aircraft, and schedule described above.",
   "Rates assume six 10-hour days per week unless otherwise noted.",
@@ -99,7 +101,12 @@ export function QuotePreviewDocument({
       </div>
 
       <div className="p-6 space-y-6">
-        <h2 className="text-2xl font-extrabold">{quote.startYear} PROJECT ESTIMATE</h2>
+        <h2 className="text-2xl font-extrabold">
+          {quote.startYear} PROJECT ESTIMATE
+          <span className="ml-3 text-base font-semibold text-gray-500">
+            {round2(preview.projectWeeks ?? 1)} weeks on project
+          </span>
+        </h2>
 
         {/* Prepared for / contact */}
         <div className="flex flex-col md:flex-row justify-between gap-4">
@@ -153,7 +160,7 @@ export function QuotePreviewDocument({
           preview.years.map((yr) => (
             <div key={yr.year} className="space-y-2">
               <div className="bg-[#FCB033] text-[#212934] font-extrabold px-3 py-2 text-base tracking-wide">
-                {yr.year} PROJECT ESTIMATE
+                {yr.year} PROJECT ESTIMATE — {round2(yr.weeks ?? 1)} weeks on project
               </div>
               {yr.sections.map((sec) => (
                 <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs">
@@ -197,7 +204,7 @@ export function QuotePreviewDocument({
                 <tfoot>
                   <tr className="bg-[#212934] text-white font-extrabold">
                     <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
-                      Estimated Project Total ({yr.year})
+                      Estimated Project Total ({yr.year}, {round2(yr.weeks ?? 1)} wks)
                     </td>
                     <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(yr.projectTotal)}</td>
                   </tr>

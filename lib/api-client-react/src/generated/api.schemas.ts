@@ -952,6 +952,7 @@ export interface QuoteLineItem {
   sortOrder: number;
   isCustom: boolean;
   weeksApplied?: boolean;
+  weeks?: number;
 }
 
 export type LineItemInputSection = typeof LineItemInputSection[keyof typeof LineItemInputSection];
@@ -978,7 +979,13 @@ export interface LineItemUpdate {
   timeDistance?: number;
   units?: number;
   rate?: number;
+  weeks?: number;
   sourceNote?: string;
+}
+
+export interface LineItemSequence {
+  year: number;
+  orderedIds: number[];
 }
 
 export interface QuoteLinemanDetail {
@@ -1048,6 +1055,7 @@ export interface QuoteYearSection {
 
 export interface QuoteYearPreview {
   year: number;
+  weeks: number;
   mobTotal: number;
   weeklyTotal: number;
   linemanTotal?: number;
@@ -1058,6 +1066,7 @@ export interface QuoteYearPreview {
 export interface QuotePreview {
   quoteId: number;
   grandTotal: number;
+  projectWeeks?: number;
   years: QuoteYearPreview[];
 }
 

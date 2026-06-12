@@ -24,7 +24,13 @@ export async function buildQuotePreview(quoteId: number) {
     .from(quoteLineItemsTable)
     .where(eq(quoteLineItemsTable.quoteId, quoteId));
 
-  const weeks = quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1;
+  const projectWeeks =
+    quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1;
+  // Per-line weeks: mobilization lines are one-time (never multiplied); every
+  // other line contributes extension × its own `weeks` factor exactly once.
+  const normWeeks = (w: number | null | undefined) => (w && w > 0 ? w : 1);
+  const effExt = (i: { section: string; extension: number; weeks: number | null }) =>
+    i.section === "mobdemob" ? i.extension : i.extension * normWeeks(i.weeks);
 
   const years: number[] = [];
   for (let i = 0; i < quote.numYears; i++) years.push(quote.startYear + i);
@@ -55,32 +61,33 @@ export async function buildQuotePreview(quoteId: number) {
     const mobTotal = round2(
       yearItems
         .filter((i) => i.section === "mobdemob")
-        .reduce((s, i) => s + i.extension, 0),
+        .reduce((s, i) => s + effExt(i), 0),
     );
     const weeklyTotal = round2(
       yearItems
         .filter((i) => i.section === "weekly")
-        .reduce((s, i) => s + i.extension, 0),
+        .reduce((s, i) => s + effExt(i), 0),
     );
     const linemanTotal = round2(
       yearItems
         .filter((i) => i.section === "lineman")
-        .reduce((s, i) => s + i.extension, 0),
+        .reduce((s, i) => s + effExt(i), 0),
     );
-    // Per-line weeks rule: mobilization is never multiplied by weeks; weekly &
-    // lineman lines whose weeks are already baked in (weeksApplied) are taken
-    // as-is, otherwise multiplied by the project's baseline weeks. This keeps
-    // existing single-duration quotes (all lines weeksApplied=false) identical.
     const projectTotal = round2(
-      yearItems.reduce((s, i) => {
-        if (i.section === "mobdemob") return s + i.extension;
-        return s + (i.weeksApplied ? i.extension : i.extension * weeks);
-      }, 0),
+      yearItems.reduce((s, i) => s + effExt(i), 0),
     );
     grandTotal += projectTotal;
 
+    // Per-year weeks shown to the customer = the largest non-mob line weeks in
+    // the year (aircraft may run different durations); fall back to project weeks.
+    const nonMobWeeks = yearItems
+      .filter((i) => i.section !== "mobdemob")
+      .map((i) => normWeeks(i.weeks));
+    const yearWeeks = nonMobWeeks.length ? Math.max(...nonMobWeeks) : projectWeeks;
+
     return {
       year,
+      weeks: yearWeeks,
       mobTotal,
       weeklyTotal,
       linemanTotal,
@@ -91,6 +98,7 @@ export async function buildQuotePreview(quoteId: number) {
 
   return {
     quoteId,
+    projectWeeks,
     grandTotal: round2(grandTotal),
     years: yearPreviews,
   };

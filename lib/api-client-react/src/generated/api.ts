@@ -42,6 +42,7 @@ import type {
   LargeProjectPreviewInput,
   LargeProjectPreviewResult,
   LineItemInput,
+  LineItemSequence,
   LineItemUpdate,
   LinemanComputeInput,
   LinemanComputeResult,
@@ -3394,6 +3395,72 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getAddQuoteLineItemMutationOptions(options));
+    }
+
+export const getArrangeQuoteLineItemsUrl = (id: number,) => {
+
+
+
+
+  return `/api/quotes/${id}/line-items/reorder`
+}
+
+export const arrangeQuoteLineItems = async (id: number,
+    lineItemSequence: LineItemSequence, options?: RequestInit): Promise<QuoteDetail> => {
+
+  return customFetch<QuoteDetail>(getArrangeQuoteLineItemsUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      lineItemSequence,)
+  }
+);}
+
+
+
+
+export const getArrangeQuoteLineItemsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof arrangeQuoteLineItems>>, TError,{id: number;data: BodyType<LineItemSequence>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof arrangeQuoteLineItems>>, TError,{id: number;data: BodyType<LineItemSequence>}, TContext> => {
+
+const mutationKey = ['arrangeQuoteLineItems'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof arrangeQuoteLineItems>>, {id: number;data: BodyType<LineItemSequence>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  arrangeQuoteLineItems(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArrangeQuoteLineItemsMutationResult = NonNullable<Awaited<ReturnType<typeof arrangeQuoteLineItems>>>
+    export type ArrangeQuoteLineItemsMutationBody = BodyType<LineItemSequence>
+    export type ArrangeQuoteLineItemsMutationError = ErrorType<unknown>
+
+    export const useArrangeQuoteLineItems = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof arrangeQuoteLineItems>>, TError,{id: number;data: BodyType<LineItemSequence>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof arrangeQuoteLineItems>>,
+        TError,
+        {id: number;data: BodyType<LineItemSequence>},
+        TContext
+      > => {
+      return useMutation(getArrangeQuoteLineItemsMutationOptions(options));
     }
 
 export const getUpdateQuoteLineItemUrl = (id: number,) => {

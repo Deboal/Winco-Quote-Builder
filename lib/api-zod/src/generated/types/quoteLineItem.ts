@@ -22,4 +22,5 @@ export interface QuoteLineItem {
   sortOrder: number;
   isCustom: boolean;
   weeksApplied?: boolean;
+  weeks?: number;
 }

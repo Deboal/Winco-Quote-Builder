@@ -807,6 +807,25 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QuoteLineItem"
+  /quotes/{id}/line-items/reorder:
+    patch:
+      operationId: arrangeQuoteLineItems
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LineItemSequence"
+      responses:
+        "200":
+          description: Reordered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
   /quote-line-items/{id}:
     patch:
       operationId: updateQuoteLineItem
@@ -1883,6 +1902,7 @@ components:
         sortOrder: { type: integer }
         isCustom: { type: boolean }
         weeksApplied: { type: boolean }
+        weeks: { type: number }
     LineItemInput:
       type: object
       required: [year, section, label, units, rate]
@@ -1901,7 +1921,16 @@ components:
         timeDistance: { type: number }
         units: { type: number }
         rate: { type: number }
+        weeks: { type: number }
         sourceNote: { type: string }
+    LineItemSequence:
+      type: object
+      required: [year, orderedIds]
+      properties:
+        year: { type: integer }
+        orderedIds:
+          type: array
+          items: { type: integer }
     QuoteLinemanDetail:
       type: object
       required: [id, quoteId, localId, classificationId, qty]
@@ -1989,9 +2018,10 @@ components:
             $ref: "#/components/schemas/QuoteLineItem"
     QuoteYearPreview:
       type: object
-      required: [year, sections, mobTotal, weeklyTotal, projectTotal]
+      required: [year, sections, mobTotal, weeklyTotal, projectTotal, weeks]
       properties:
         year: { type: integer }
+        weeks: { type: number }
         mobTotal: { type: number }
         weeklyTotal: { type: number }
         linemanTotal: { type: number }
@@ -2006,6 +2036,7 @@ components:
       properties:
         quoteId: { type: integer }
         grandTotal: { type: number }
+        projectWeeks: { type: number }
         years:
           type: array
           items:

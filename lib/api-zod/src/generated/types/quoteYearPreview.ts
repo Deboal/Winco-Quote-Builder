@@ -9,6 +9,7 @@ import type { QuoteYearSection } from './quoteYearSection';
 
 export interface QuoteYearPreview {
   year: number;
+  weeks: number;
   mobTotal: number;
   weeklyTotal: number;
   linemanTotal?: number;

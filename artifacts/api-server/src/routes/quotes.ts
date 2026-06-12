@@ -24,6 +24,8 @@ import {
   AddQuoteLineItemParams,
   UpdateQuoteLineItemBody,
   UpdateQuoteLineItemParams,
+  ArrangeQuoteLineItemsParams,
+  ArrangeQuoteLineItemsBody,
   DeleteQuoteLineItemParams,
   AddQuoteLinemanBody,
   AddQuoteLinemanParams,
@@ -297,6 +299,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       quote.startYear,
       quote.numYears,
       specs,
+      quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1,
     );
   } else {
     let marginTierId = quote.marginTierId;
@@ -338,6 +341,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
         sourceNote: l.sourceNote,
         sortOrder: l.sortOrder,
         weeksApplied: l.weeksApplied,
+        weeks: l.weeks,
         isCustom: false,
       })),
     );
@@ -404,6 +408,55 @@ router.post("/quotes/:id/line-items", requireEditor, async (req, res) => {
   res.status(201).json(mapLineItem(row));
 });
 
+// Reorder line items within a single year (drag-and-drop). The body lists the
+// line-item ids in their new display order; we rewrite sortOrder to match.
+router.patch("/quotes/:id/line-items/reorder", requireEditor, async (req, res) => {
+  const params = ArrangeQuoteLineItemsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(ArrangeQuoteLineItemsBody, req.body, res);
+  if (!body) return;
+  const existing = await db
+    .select({ id: quoteLineItemsTable.id })
+    .from(quoteLineItemsTable)
+    .where(
+      and(
+        eq(quoteLineItemsTable.quoteId, params.data.id),
+        eq(quoteLineItemsTable.year, body.year),
+      ),
+    );
+  const validIds = new Set(existing.map((r) => r.id));
+  const uniqueIds = new Set(body.orderedIds);
+  const allValid = body.orderedIds.every((id) => validIds.has(id));
+  if (
+    !allValid ||
+    uniqueIds.size !== body.orderedIds.length ||
+    uniqueIds.size !== validIds.size
+  ) {
+    res.status(400).json({ error: "orderedIds must list every line item for the year exactly once" });
+    return;
+  }
+  const ordered = body.orderedIds;
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < ordered.length; i++) {
+      await tx
+        .update(quoteLineItemsTable)
+        .set({ sortOrder: i })
+        .where(eq(quoteLineItemsTable.id, ordered[i]));
+    }
+  });
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "quote_line_items",
+    recordId: params.data.id,
+    newValue: { year: body.year, orderedIds: ordered },
+  });
+  const envelope = await buildQuoteEnvelope(params.data.id);
+  res.json(envelope);
+});
+
 router.patch("/quote-line-items/:id", requireEditor, async (req, res) => {
   const params = UpdateQuoteLineItemParams.safeParse(req.params);
   if (!params.success) {
@@ -431,6 +484,7 @@ router.patch("/quote-line-items/:id", requireEditor, async (req, res) => {
     extension: round2(td * units * rate),
   };
   if (body.label !== undefined) update.label = body.label;
+  if (body.weeks !== undefined) update.weeks = body.weeks > 0 ? body.weeks : 1;
   if (body.sourceNote !== undefined) update.sourceNote = body.sourceNote;
   const [row] = await db
     .update(quoteLineItemsTable)
@@ -597,6 +651,16 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
     .limit(1);
   const localName = local?.name ?? `Local ${body.localId}`;
 
+  const [linemanQuote] = await db
+    .select({ weeksOnProject: quotesTable.weeksOnProject })
+    .from(quotesTable)
+    .where(eq(quotesTable.id, params.data.id))
+    .limit(1);
+  const linemanWeeks =
+    linemanQuote?.weeksOnProject && linemanQuote.weeksOnProject > 0
+      ? linemanQuote.weeksOnProject
+      : 1;
+
   for (const line of computed.lines) {
     const [detail] = await db
       .insert(quoteLinemanDetailTable)
@@ -624,6 +688,7 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
       extension: line.weeklySell,
       sourceNote: `lineman-detail:${detail.id}`,
       sortOrder: line.classificationId,
+      weeks: linemanWeeks,
       isCustom: true,
     });
   }

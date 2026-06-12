@@ -32,6 +32,7 @@ export * from './largeProjectPreviewInput';
 export * from './largeProjectPreviewResult';
 export * from './lineItemInput';
 export * from './lineItemInputSection';
+export * from './lineItemSequence';
 export * from './lineItemUpdate';
 export * from './linemanClassResult';
 export * from './linemanComputeInput';

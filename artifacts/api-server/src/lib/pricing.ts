@@ -49,8 +49,8 @@ export interface StandardLineDef {
 export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
   { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization / Demobilization", section: "mobdemob", timeDistance: 2, units: 1 },
   { itemKey: "mileage", label: "Truck Mobilization / Demobilization (per truck)", section: "mobdemob", timeDistance: 500, units: 3 },
-  { itemKey: "per_diem", label: "Per Diem / Lodging (per crew member)", section: "mobdemob", timeDistance: 1, units: 6 },
-  { itemKey: "lineman_st", label: "Lineman Travel Wages (per lineman)", section: "mobdemob", timeDistance: 8, units: 4 },
+  { itemKey: "per_diem", label: "Per Diem / Lodging (mob)", section: "mobdemob", timeDistance: 1, units: 6 },
+  { itemKey: "lineman_st", label: "Lineman Travel Wages (mob)", section: "mobdemob", timeDistance: 8, units: 4 },
   { itemKey: "per_diem", label: "Per Diem / Lodging (per crew member)", section: "weekly", timeDistance: 7, units: 6 },
   { itemKey: "mileage", label: "Onsite Truck Expense (per truck)", section: "weekly", timeDistance: 300, units: 3 },
   { itemKey: "linemen_6_10", label: "Linemen Rate (per lineman, 6 days/week)", section: "weekly", timeDistance: 1, units: 4 },
@@ -78,6 +78,7 @@ export interface GeneratedLine {
   sourceNote: string;
   sortOrder: number;
   weeksApplied: boolean;
+  weeks: number;
 }
 
 function normWeeks(w: number): number {
@@ -124,15 +125,17 @@ export async function generateStandardLines(
   startYear: number,
   numYears: number,
   aircraft: QuoteAircraftSpec[],
+  projectWeeks: number,
 ): Promise<GeneratedLine[]> {
   const { scheduleName, rates } = await getScheduleRateMap(scheduleId);
+  const projWeeks = normWeeks(projectWeeks);
   const lines: GeneratedLine[] = [];
   for (let y = 0; y < numYears; y++) {
     const year = startYear + y;
     let sort = 0;
-    // Shared mob + crew/per-diem/trailer lines. Stored per-week (weeks not
-    // baked in); the preview multiplies weekly-section lines by the project's
-    // baseline weeks so existing single-duration quotes keep their totals.
+    // Shared mob + crew/per-diem/trailer lines. Extension is the per-week (or
+    // one-time, for mob) base amount; the project/year totals apply each line's
+    // own `weeks` factor exactly once. Mob lines are never multiplied by weeks.
     for (const def of STANDARD_SHARED_OUTLINE) {
       const rate = rates.get(def.itemKey)?.get(year) ?? 0;
       const extension = round2(def.timeDistance * def.units * rate);
@@ -147,10 +150,12 @@ export async function generateStandardLines(
         sourceNote: `${scheduleName} ${year} · ${def.itemKey}`,
         sortOrder: sort++,
         weeksApplied: false,
+        weeks: def.section === "mobdemob" ? 1 : projWeeks,
       });
     }
-    // Per-aircraft weekly + flight-hour lines. Weeks are baked into the
-    // extension (weeksApplied=true) so each aircraft uses its own schedule.
+    // Per-aircraft weekly + flight-hour lines. Extension is per-week (weeks are
+    // NOT baked into the Time/Dist or Units columns); each aircraft carries its
+    // own `weeks` factor, applied once in the totals.
     const weeklyRate = rates.get("weekly_ac")?.get(year) ?? 0;
     const hourlyRate = rates.get("ac_hourly")?.get(year) ?? 0;
     for (const ac of aircraft) {
@@ -159,26 +164,28 @@ export async function generateStandardLines(
       lines.push({
         year,
         section: "weekly",
-        label: `${ac.aircraftName} — Aircraft Weekly Rate (${round2(weeks)} wks)`,
-        timeDistance: weeks,
+        label: `${ac.aircraftName} — Aircraft Weekly Rate`,
+        timeDistance: 1,
         units: 1,
         rate: weeklyRate,
-        extension: round2(weeks * weeklyRate),
+        extension: round2(weeklyRate),
         sourceNote: `${scheduleName} ${year} · weekly_ac · ${ac.aircraftName}`,
         sortOrder: sort++,
-        weeksApplied: true,
+        weeksApplied: false,
+        weeks,
       });
       lines.push({
         year,
         section: "weekly",
-        label: `${ac.aircraftName} — Aircraft Flight Hours (${round2(avgHours)} hr/wk × ${round2(weeks)} wks)`,
+        label: `${ac.aircraftName} — Aircraft Flight Hours (${round2(avgHours)} hr/wk)`,
         timeDistance: avgHours,
-        units: weeks,
+        units: 1,
         rate: hourlyRate,
-        extension: round2(avgHours * weeks * hourlyRate),
+        extension: round2(avgHours * hourlyRate),
         sourceNote: `${scheduleName} ${year} · ac_hourly · ${ac.aircraftName}`,
         sortOrder: sort++,
-        weeksApplied: true,
+        weeksApplied: false,
+        weeks,
       });
     }
   }
@@ -295,26 +302,28 @@ export async function generateLargeProjectLines(
       lines.push({
         year,
         section: "weekly",
-        label: `${ac.aircraftName} — Aircraft Weekly Rate all-in (${round2(weeks)} wks)`,
-        timeDistance: weeks,
+        label: `${ac.aircraftName} — Aircraft Weekly Rate all-in`,
+        timeDistance: 1,
         units: 1,
         rate: rate.weeklySell,
-        extension: round2(weeks * rate.weeklySell),
+        extension: round2(rate.weeklySell),
         sourceNote: note,
         sortOrder: sort++,
-        weeksApplied: true,
+        weeksApplied: false,
+        weeks,
       });
       lines.push({
         year,
         section: "weekly",
-        label: `${ac.aircraftName} — Aircraft Flight Hours all-in (${round2(avgHours)} hr/wk × ${round2(weeks)} wks)`,
+        label: `${ac.aircraftName} — Aircraft Flight Hours all-in (${round2(avgHours)} hr/wk)`,
         timeDistance: avgHours,
-        units: weeks,
+        units: 1,
         rate: rate.hourlySell,
-        extension: round2(avgHours * weeks * rate.hourlySell),
+        extension: round2(avgHours * rate.hourlySell),
         sourceNote: note,
         sortOrder: sort++,
-        weeksApplied: true,
+        weeksApplied: false,
+        weeks,
       });
     }
   }

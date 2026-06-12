@@ -31,6 +31,7 @@ interface PreviewSection {
 }
 interface PreviewYear {
   year: number;
+  weeks: number;
   mobTotal: number;
   weeklyTotal: number;
   linemanTotal: number;
@@ -39,6 +40,7 @@ interface PreviewYear {
 }
 interface PreviewData {
   years: PreviewYear[];
+  projectWeeks: number;
   grandTotal: number;
 }
 
@@ -235,10 +237,10 @@ function buildHtml(
         })
         .join("");
       return `
-        <div class="year-banner">${yr.year} PROJECT ESTIMATE</div>
+        <div class="year-banner">${yr.year} PROJECT ESTIMATE &mdash; ${round2(yr.weeks)} weeks on project</div>
         ${sectionTables}
         <table class="rate-table"><tfoot>
-          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year})</td><td class="num">$${money(yr.projectTotal)}</td></tr>
+          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)</td><td class="num">$${money(yr.projectTotal)}</td></tr>
         </tfoot></table>`;
     })
     .join("");
@@ -462,7 +464,7 @@ export async function generateExcel(
   const currency = '$#,##0.00';
   for (const yr of preview.years) {
     const banner = ws.getCell(`A${r}`);
-    banner.value = `${yr.year} PROJECT ESTIMATE`;
+    banner.value = `${yr.year} PROJECT ESTIMATE — ${round2(yr.weeks)} weeks on project`;
     banner.font = { bold: true, size: 13, color: { argb: CHARCOAL } };
     banner.fill = fill(GOLD);
     ws.mergeCells(`A${r}:D${r}`);
@@ -509,7 +511,7 @@ export async function generateExcel(
       r += 1;
     }
     const pt = ws.getCell(r, 1);
-    pt.value = `Estimated Project Total (${yr.year})`;
+    pt.value = `Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)`;
     pt.font = { bold: true, color: { argb: "FFFFFFFF" } };
     pt.fill = fill(CHARCOAL);
     ws.mergeCells(r, 1, r, 3);
