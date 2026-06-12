@@ -384,9 +384,9 @@ export async function buildDefaultAircraftSpec(
   quote: QuoteRow,
 ): Promise<QuoteAircraftSpec> {
   let aircraftId: number | null = null;
-  let aircraftName = quote.aircraftRequested?.trim() || "Aircraft 1";
+  let aircraftName = quote.aircraftRequested?.trim() || "";
+  const aircraft = await db.select().from(aircraftTable);
   if (quote.aircraftRequested) {
-    const aircraft = await db.select().from(aircraftTable);
     const match = aircraft.find(
       (a) =>
         a.name.toLowerCase() === quote.aircraftRequested!.toLowerCase() ||
@@ -395,6 +395,19 @@ export async function buildDefaultAircraftSpec(
     if (match) {
       aircraftId = match.id;
       aircraftName = match.name;
+    }
+  }
+  // No explicit (or no matching) aircraft requested: default to MD500/530 if it
+  // exists in the catalog, otherwise the first catalog aircraft, so a new quote
+  // is seeded with a real, rate-linked aircraft instead of an unlinked name.
+  if (aircraftId == null) {
+    const preferred =
+      aircraft.find((a) => /md\s*5(00|30)/i.test(a.name)) ?? aircraft[0];
+    if (preferred) {
+      aircraftId = preferred.id;
+      aircraftName = preferred.name;
+    } else if (!aircraftName) {
+      aircraftName = "Aircraft 1";
     }
   }
   return {

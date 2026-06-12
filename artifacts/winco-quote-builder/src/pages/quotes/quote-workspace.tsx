@@ -2125,7 +2125,7 @@ function FlightHoursInput({
         type="button"
         size="sm"
         variant="outline"
-        className="h-8 px-2 shrink-0"
+        className="h-8 px-2 shrink-0 border-[#FCB033] bg-[#FCB033]/15 text-[#8a6310] hover:bg-[#FCB033]/30 hover:text-[#8a6310]"
         onClick={() => bump(-10)}
       >
         −10
@@ -2141,7 +2141,7 @@ function FlightHoursInput({
         type="button"
         size="sm"
         variant="outline"
-        className="h-8 px-2 shrink-0"
+        className="h-8 px-2 shrink-0 border-[#FCB033] bg-[#FCB033]/15 text-[#8a6310] hover:bg-[#FCB033]/30 hover:text-[#8a6310]"
         onClick={() => bump(10)}
       >
         +10
@@ -2183,6 +2183,15 @@ function AircraftManager({
   const [selectedName, setSelectedName] = useState<string>("");
   const [weeks, setWeeks] = useState("1");
   const [avgHours, setAvgHours] = useState("18");
+
+  // Default the add-aircraft selector to MD500/530 (or the first catalog
+  // aircraft) once the catalog loads, so the common choice is pre-selected.
+  useEffect(() => {
+    if (selectedName || catalog.length === 0) return;
+    const preferred =
+      catalog.find((a) => /md\s*5(00|30)/i.test(a.name)) ?? catalog[0];
+    if (preferred) setSelectedName(preferred.name);
+  }, [catalog, selectedName]);
 
   const handleAdd = async () => {
     if (!selectedName) {
