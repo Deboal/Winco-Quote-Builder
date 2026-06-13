@@ -1833,6 +1833,9 @@ components:
         signatoryTitle: { type: ["string", "null"] }
         signatoryEntity: { type: ["string", "null"] }
         updatedAt: { type: ["string", "null"] }
+        lineItemsGeneratedAt: { type: ["string", "null"] }
+        pricingInputsUpdatedAt: { type: ["string", "null"] }
+        previewStale: { type: boolean }
     QuoteInput:
       type: object
       required: [customer, project, pricingPath]

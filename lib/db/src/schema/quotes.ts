@@ -50,6 +50,8 @@ export const quotesTable = pgTable("quotes", {
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  lineItemsGeneratedAt: timestamp("line_items_generated_at"),
+  pricingInputsUpdatedAt: timestamp("pricing_inputs_updated_at"),
 });
 
 export const quoteLineItemsTable = pgTable("quote_line_items", {

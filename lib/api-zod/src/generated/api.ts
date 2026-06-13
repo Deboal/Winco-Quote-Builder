@@ -995,7 +995,10 @@ export const ListQuotesResponseItem = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 })
 export const ListQuotesResponse = zod.array(ListQuotesResponseItem)
 
@@ -1069,7 +1072,10 @@ export const GetQuoteResponse = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
@@ -1205,7 +1211,10 @@ export const UpdateQuoteResponse = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
@@ -1312,7 +1321,10 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
@@ -1432,7 +1444,10 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
@@ -1635,7 +1650,10 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
@@ -1733,7 +1751,10 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
@@ -1873,7 +1894,10 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 }),
   "estimateDetails": zod.array(zod.string()).optional(),
   "termsThreshold": zod.number().nullish(),
@@ -1993,7 +2017,10 @@ export const GetDashboardSummaryResponse = zod.object({
   "signatoryName": zod.string().nullish(),
   "signatoryTitle": zod.string().nullish(),
   "signatoryEntity": zod.string().nullish(),
-  "updatedAt": zod.string().nullish()
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
 }))
 })
 

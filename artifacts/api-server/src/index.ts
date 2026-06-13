@@ -121,6 +121,20 @@ async function ensureQuoteColumns(): Promise<void> {
   );
 }
 
+// Additive DDL for the preview-staleness markers on quotes. Two nullable
+// timestamps track when line items were last generated and when a
+// pricing-relevant input last changed; the preview is "behind" when the inputs
+// changed after the last generation (or were never generated). Applied
+// idempotently here because drizzle push is unusable in this environment.
+async function ensureQuoteStalenessColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "line_items_generated_at" timestamp;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "pricing_inputs_updated_at" timestamp;`,
+  );
+}
+
 async function ensureLineItemColumns(): Promise<void> {
   const { rows } = await pool.query(
     `SELECT 1 FROM information_schema.columns WHERE table_name = 'quote_line_items' AND column_name = 'weeks';`,
@@ -192,6 +206,11 @@ async function main(): Promise<void> {
     await ensureQuoteColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure quote columns");
+  }
+  try {
+    await ensureQuoteStalenessColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure quote staleness columns");
   }
   try {
     await ensureLineItemColumns();

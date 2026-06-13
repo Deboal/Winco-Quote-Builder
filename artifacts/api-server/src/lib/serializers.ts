@@ -240,6 +240,16 @@ export const mapQuote = (r: QuoteRow) => ({
   signatoryTitle: r.signatoryTitle ?? null,
   signatoryEntity: r.signatoryEntity ?? null,
   updatedAt: iso(r.updatedAt),
+  lineItemsGeneratedAt: r.lineItemsGeneratedAt ? iso(r.lineItemsGeneratedAt) : null,
+  pricingInputsUpdatedAt: r.pricingInputsUpdatedAt
+    ? iso(r.pricingInputsUpdatedAt)
+    : null,
+  // The preview is "behind" when line items were never generated, or when a
+  // pricing-relevant input changed after the last generation.
+  previewStale:
+    r.lineItemsGeneratedAt == null ||
+    (r.pricingInputsUpdatedAt != null &&
+      r.pricingInputsUpdatedAt.getTime() > r.lineItemsGeneratedAt.getTime()),
 });
 
 export const mapLineItem = (r: QuoteLineItemRow) => ({

@@ -25,7 +25,7 @@ import {
   getGetQuoteQueryKey,
   customFetch
 } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle, GripVertical, Copy } from "lucide-react";
+import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle, GripVertical, Copy, RefreshCw, CheckCircle2 } from "lucide-react";
 import { Reorder, useDragControls } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -61,6 +61,53 @@ import type { Quote, QuoteLineItem, QuoteAircraft, QuoteLinemanDetail, LineItemI
 import { useState, useEffect, useRef } from "react";
 import { QuotePreviewDocument } from "./quote-preview-document";
 import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
+
+// Shared indicator + action for when the priced line items are "behind" the
+// quote's latest pricing inputs. Used on the Preview and Line Items tabs.
+function PreviewStaleBanner({
+  stale,
+  onRegenerate,
+  regenerating,
+}: {
+  stale: boolean;
+  onRegenerate: () => void;
+  regenerating: boolean;
+}) {
+  if (!stale) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-emerald-700">
+        <CheckCircle2 className="h-4 w-4" />
+        <span>Preview is up to date with the latest pricing inputs.</span>
+      </div>
+    );
+  }
+  return (
+    <Alert className="border-[#FCB033] bg-[#FCB033]/10">
+      <AlertTriangle className="h-4 w-4 text-[#212934]" />
+      <AlertTitle className="text-[#212934]">Preview is behind your latest changes</AlertTitle>
+      <AlertDescription>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-[#212934]">
+            Pricing inputs changed since the line items were last generated. Regenerate to update the preview, PDF, and Excel.
+          </span>
+          <Button
+            size="sm"
+            onClick={onRegenerate}
+            disabled={regenerating}
+            className="shrink-0 bg-[#212934] text-white hover:bg-[#212934]/90"
+          >
+            {regenerating ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCw className="h-4 w-4 mr-2" />
+            )}
+            Regenerate
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
+  );
+}
 
 export default function QuoteWorkspace() {
   const { id } = useParams<{ id: string }>();
@@ -240,6 +287,7 @@ export default function QuoteWorkspace() {
     try {
       const result = await generateLines.mutateAsync({ id: quoteId });
       queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
+      queryClient.invalidateQueries({ queryKey: ["preview", quoteId] });
       const warnings = result?.warnings ?? [];
       setGenerateWarnings(warnings);
       if (warnings.length) {
@@ -683,6 +731,11 @@ export default function QuoteWorkspace() {
             </TabsContent>
 
             <TabsContent value="preview" className="space-y-6">
+              <PreviewStaleBanner
+                stale={!!quote.previewStale}
+                onRegenerate={handleGenerateLines}
+                regenerating={generateLines.isPending}
+              />
               <div className="grid md:grid-cols-3 gap-6">
                 <div className="md:col-span-2 space-y-6">
                   <Card className="overflow-hidden">
@@ -1375,6 +1428,13 @@ function LineItemsTab({
         </Button>
       </CardHeader>
       <CardContent>
+        <div className="mb-6">
+          <PreviewStaleBanner
+            stale={!!quote.previewStale}
+            onRegenerate={onGenerate}
+            regenerating={generating}
+          />
+        </div>
         {warnings.length > 0 && (
           <Alert variant="destructive" className="mb-6">
             <AlertTriangle className="h-4 w-4" />

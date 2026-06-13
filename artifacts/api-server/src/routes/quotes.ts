@@ -274,6 +274,25 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
   } else if (body.weeksOnProject !== undefined && body.showProjectTotal === undefined) {
     update.showProjectTotal = body.weeksOnProject > 0;
   }
+  // Bump the pricing-inputs marker only when a field that affects generated
+  // line items changes, so the preview-staleness indicator ignores cosmetic
+  // edits (customer, contact, signatory, terms, etc.).
+  const PRICING_INPUT_FIELDS = [
+    "startDate",
+    "endDate",
+    "startYear",
+    "numYears",
+    "pricingPath",
+    "rateScheduleId",
+    "marginTierId",
+    "weeksOnProject",
+    "crewSize",
+    "linemanCount",
+    "truckCount",
+  ] as const;
+  if (PRICING_INPUT_FIELDS.some((k) => body[k] !== undefined)) {
+    update.pricingInputsUpdatedAt = new Date();
+  }
   await db.update(quotesTable).set(update).where(eq(quotesTable.id, params.data.id));
   await writeAudit(req, {
     action: "UPDATE",
@@ -413,9 +432,10 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       })),
     );
   }
+  const generatedAt = new Date();
   await db
     .update(quotesTable)
-    .set({ updatedAt: new Date() })
+    .set({ updatedAt: generatedAt, lineItemsGeneratedAt: generatedAt })
     .where(eq(quotesTable.id, quote.id));
   await writeAudit(req, {
     action: "UPDATE",
@@ -621,6 +641,10 @@ router.post("/quotes/:id/aircraft", requireEditor, async (req, res) => {
       sortOrder: (maxRow?.sortOrder ?? -1) + 1,
     })
     .returning();
+  await db
+    .update(quotesTable)
+    .set({ pricingInputsUpdatedAt: new Date() })
+    .where(eq(quotesTable.id, params.data.id));
   await writeAudit(req, {
     action: "INSERT",
     tableName: "quote_aircraft",
@@ -658,6 +682,10 @@ router.patch("/quote-aircraft/:id", requireEditor, async (req, res) => {
       .update(quoteAircraftTable)
       .set(update)
       .where(eq(quoteAircraftTable.id, params.data.id));
+    await db
+      .update(quotesTable)
+      .set({ pricingInputsUpdatedAt: new Date() })
+      .where(eq(quotesTable.id, prev.quoteId));
   }
   await writeAudit(req, {
     action: "UPDATE",
@@ -685,6 +713,10 @@ router.delete("/quote-aircraft/:id", requireEditor, async (req, res) => {
     return;
   }
   await db.delete(quoteAircraftTable).where(eq(quoteAircraftTable.id, params.data.id));
+  await db
+    .update(quotesTable)
+    .set({ pricingInputsUpdatedAt: new Date() })
+    .where(eq(quotesTable.id, prev.quoteId));
   await writeAudit(req, {
     action: "DELETE",
     tableName: "quote_aircraft",

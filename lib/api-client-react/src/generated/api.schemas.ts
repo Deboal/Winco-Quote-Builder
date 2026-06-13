@@ -828,6 +828,11 @@ export interface Quote {
   signatoryEntity?: string | null;
   /** @nullable */
   updatedAt?: string | null;
+  /** @nullable */
+  lineItemsGeneratedAt?: string | null;
+  /** @nullable */
+  pricingInputsUpdatedAt?: string | null;
+  previewStale?: boolean;
 }
 
 export type QuoteInputPricingPath = typeof QuoteInputPricingPath[keyof typeof QuoteInputPricingPath];
