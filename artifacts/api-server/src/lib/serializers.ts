@@ -298,6 +298,7 @@ export const mapLinemanDetail = (
   weeklyCost: r.weeklyCost,
   weeklySell: r.weeklySell,
   realizedMargin: r.realizedMargin,
+  scheduleSnapshot: r.scheduleSnapshot ?? null,
 });
 
 export const mapDocument = (r: QuoteDocumentRow) => ({

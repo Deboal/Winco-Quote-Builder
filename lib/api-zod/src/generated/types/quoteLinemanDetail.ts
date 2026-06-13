@@ -5,6 +5,7 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { QuoteLinemanDetailScheduleSnapshot } from './quoteLinemanDetailScheduleSnapshot';
 
 export interface QuoteLinemanDetail {
   id: number;
@@ -21,4 +22,5 @@ export interface QuoteLinemanDetail {
   weeklyCost?: number;
   weeklySell?: number;
   realizedMargin?: number;
+  scheduleSnapshot?: QuoteLinemanDetailScheduleSnapshot;
 }

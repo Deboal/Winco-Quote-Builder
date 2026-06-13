@@ -276,9 +276,10 @@ function buildHtml(
     .map((yr) => {
       const sectionTables = yr.sections
         .map((sec) => {
+          const scheduleMatch = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label);
           const footerLabel =
             sec.section === "weekly"
-              ? "Estimated Weekly Total Assumes 6-10's"
+              ? `Estimated Weekly Total Assumes ${scheduleMatch?.[1] ?? "5-10s"}`
               : sec.section === "mobdemob"
                 ? "Estimated Total"
                 : "Lineman Crew Total";
@@ -576,9 +577,10 @@ export async function generateExcel(
         ws.getCell(r, 4).numFmt = currency;
         r += 1;
       }
+      const scheduleMatchXl = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label);
       const footLabel =
         sec.section === "weekly"
-          ? "Estimated Weekly Total Assumes 6-10's"
+          ? `Estimated Weekly Total Assumes ${scheduleMatchXl?.[1] ?? "5-10s"}`
           : sec.section === "mobdemob"
             ? "Estimated Total"
             : "Lineman Crew Total";

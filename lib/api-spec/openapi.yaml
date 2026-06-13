@@ -2001,6 +2001,25 @@ components:
         weeklyCost: { type: number }
         weeklySell: { type: number }
         realizedMargin: { type: number }
+        scheduleSnapshot:
+          type: object
+          nullable: true
+          properties:
+            wdHrs: { type: number }
+            wdDays: { type: number }
+            satHrs: { type: number }
+            sunHrs: { type: number }
+            holHrs: { type: number }
+            weeks: { type: number }
+    LinemanSchedule:
+      type: object
+      properties:
+        wdHrs: { type: number }
+        wdDays: { type: number }
+        satHrs: { type: number }
+        sunHrs: { type: number }
+        holHrs: { type: number }
+        weeks: { type: number }
     LinemanDetailInput:
       type: object
       required: [localId, year]
@@ -2010,6 +2029,7 @@ components:
         targetMargin: { type: number }
         toolingPerHour: { type: number }
         otConfigOverride: { $ref: "#/components/schemas/OtConfig" }
+        schedule: { $ref: "#/components/schemas/LinemanSchedule" }
         crew:
           type: array
           items:

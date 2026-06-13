@@ -1026,6 +1026,15 @@ export interface LineItemSequence {
   orderedIds: number[];
 }
 
+export type QuoteLinemanDetailScheduleSnapshot = {
+  wdHrs?: number;
+  wdDays?: number;
+  satHrs?: number;
+  sunHrs?: number;
+  holHrs?: number;
+  weeks?: number;
+} | null;
+
 export interface QuoteLinemanDetail {
   id: number;
   quoteId: number;
@@ -1041,6 +1050,16 @@ export interface QuoteLinemanDetail {
   weeklyCost?: number;
   weeklySell?: number;
   realizedMargin?: number;
+  scheduleSnapshot?: QuoteLinemanDetailScheduleSnapshot;
+}
+
+export interface LinemanSchedule {
+  wdHrs?: number;
+  wdDays?: number;
+  satHrs?: number;
+  sunHrs?: number;
+  holHrs?: number;
+  weeks?: number;
 }
 
 export interface LinemanDetailInput {
@@ -1049,6 +1068,7 @@ export interface LinemanDetailInput {
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;
+  schedule?: LinemanSchedule;
   crew?: LinemanCrewLine[];
 }
 

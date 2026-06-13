@@ -50,11 +50,34 @@ function fmtTimeDistance(it: { timeDistance?: number | null; units: number; unit
   return `${tdStr} \u00d7 ${fmtCount(it.units)} ${pluralizeNoun(nounRaw, it.units)}`;
 }
 
-const DEFAULT_DETAILS = [
-  "Estimate is based on the scope, aircraft, and schedule described above.",
-  "Rates assume six 10-hour days per week unless otherwise noted.",
-  "Mobilization and demobilization are billed once per project unless re-mobilization is required.",
-];
+function buildDefaultDetails(scheduleStr: string): string[] {
+  return [
+    "Estimate is based on the scope, aircraft, and schedule described above.",
+    `Rates assume ${scheduleStr} per week unless otherwise noted.`,
+    "Mobilization and demobilization are billed once per project unless re-mobilization is required.",
+  ];
+}
+
+function scheduleStrFromPreview(preview: QuotePreview): string {
+  for (const yr of preview.years ?? []) {
+    for (const sec of yr.sections ?? []) {
+      if (sec.section === "weekly") {
+        const m = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label ?? "");
+        if (m) return m[1];
+      }
+    }
+  }
+  return "5-10s";
+}
+
+function sectionFooterLabel(sec: { section: string; label: string }): string {
+  if (sec.section === "weekly") {
+    const m = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label ?? "");
+    return `Estimated Weekly Total Assumes ${m?.[1] ?? "5-10s"}`;
+  }
+  if (sec.section === "mobdemob") return "Estimated Total";
+  return "Lineman Crew Total";
+}
 
 function buildTerms(threshold: number): string[] {
   return [
@@ -106,11 +129,6 @@ function MetaRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const SECTION_FOOTER_LABELS: Record<string, string> = {
-  weekly: "Estimated Weekly Total Assumes 6-10's",
-  mobdemob: "Estimated Total",
-  lineman: "Lineman Crew Total",
-};
 
 export function QuotePreviewDocument({
   quote,
@@ -129,7 +147,8 @@ export function QuotePreviewDocument({
   termsOverride?: string[];
   showProjectTotal?: boolean;
 }) {
-  const details = estimateDetails && estimateDetails.length ? estimateDetails : DEFAULT_DETAILS;
+  const scheduleStr = scheduleStrFromPreview(preview);
+  const details = estimateDetails && estimateDetails.length ? estimateDetails : buildDefaultDetails(scheduleStr);
   const threshold = termsThreshold ?? DEFAULT_THRESHOLD;
   const displayProjectTotal = showProjectTotal ?? true;
   const terms = termsOverride && termsOverride.length ? termsOverride : buildTerms(threshold);
@@ -242,7 +261,7 @@ export function QuotePreviewDocument({
                   <tfoot>
                     <tr className="bg-gray-100 font-bold">
                       <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
-                        {SECTION_FOOTER_LABELS[sec.section] ?? "Subtotal"}
+                        {sectionFooterLabel(sec)}
                       </td>
                       <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(sec.subtotal)}</td>
                     </tr>

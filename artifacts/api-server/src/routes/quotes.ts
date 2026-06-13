@@ -764,43 +764,84 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
       ? linemanQuote.weeksOnProject
       : 1;
 
-  for (const line of computed.lines) {
-    const [detail] = await db
-      .insert(quoteLinemanDetailTable)
-      .values({
+  const scheduleSnapshot = body.schedule
+    ? {
+        wdHrs: body.schedule.wdHrs ?? 10,
+        wdDays: body.schedule.wdDays ?? 5,
+        satHrs: body.schedule.satHrs ?? 0,
+        sunHrs: body.schedule.sunHrs ?? 0,
+        holHrs: body.schedule.holHrs ?? 0,
+        weeks: body.schedule.weeks ?? 1,
+      }
+    : null;
+
+  await db.transaction(async (tx) => {
+    // Replace existing crew for this (quoteId, localId) — delete old detail rows
+    // and any line items linked to them via sourceNote.
+    const existingDetails = await tx
+      .select({ id: quoteLinemanDetailTable.id })
+      .from(quoteLinemanDetailTable)
+      .where(
+        and(
+          eq(quoteLinemanDetailTable.quoteId, params.data.id),
+          eq(quoteLinemanDetailTable.localId, body.localId),
+        ),
+      );
+    for (const existing of existingDetails) {
+      await tx
+        .delete(quoteLineItemsTable)
+        .where(eq(quoteLineItemsTable.sourceNote, `lineman-detail:${existing.id}`));
+    }
+    if (existingDetails.length > 0) {
+      await tx
+        .delete(quoteLinemanDetailTable)
+        .where(
+          and(
+            eq(quoteLinemanDetailTable.quoteId, params.data.id),
+            eq(quoteLinemanDetailTable.localId, body.localId),
+          ),
+        );
+    }
+
+    for (const line of computed.lines) {
+      const [detail] = await tx
+        .insert(quoteLinemanDetailTable)
+        .values({
+          quoteId: params.data.id,
+          localId: body.localId,
+          classificationId: line.classificationId,
+          qty: line.qty,
+          otConfigSnapshot: coerceOt(body.otConfigOverride) ?? local?.otConfig ?? null,
+          scheduleSnapshot,
+          costPerHr: line.costPerHr,
+          sellPerHr: line.sellPerHr,
+          weeklyCost: line.weeklyCost,
+          weeklySell: line.weeklySell,
+          realizedMargin: line.realizedMargin,
+        })
+        .returning();
+      await tx.insert(quoteLineItemsTable).values({
         quoteId: params.data.id,
-        localId: body.localId,
-        classificationId: line.classificationId,
-        qty: line.qty,
-        otConfigSnapshot: coerceOt(body.otConfigOverride) ?? local?.otConfig ?? null,
-        costPerHr: line.costPerHr,
-        sellPerHr: line.sellPerHr,
-        weeklyCost: line.weeklyCost,
-        weeklySell: line.weeklySell,
-        realizedMargin: line.realizedMargin,
-      })
-      .returning();
-    await db.insert(quoteLineItemsTable).values({
-      quoteId: params.data.id,
-      year: body.year,
-      section: "lineman",
-      label: `${line.label} x${line.qty} (${localName})`,
-      timeDistance: 1,
-      units: line.qty,
-      rate: line.qty > 0 ? round2(line.weeklySell / line.qty) : line.weeklySell,
-      extension: line.weeklySell,
-      sourceNote: `lineman-detail:${detail.id}`,
-      sortOrder: line.classificationId,
-      weeks: linemanWeeks,
-      isCustom: true,
-    });
-  }
-  await db
-    .update(quotesTable)
-    .set({ updatedAt: new Date() })
-    .where(eq(quotesTable.id, params.data.id));
+        year: body.year,
+        section: "lineman",
+        label: `${line.label} x${line.qty} (${localName})`,
+        timeDistance: 1,
+        units: line.qty,
+        rate: line.qty > 0 ? round2(line.weeklySell / line.qty) : line.weeklySell,
+        extension: line.weeklySell,
+        sourceNote: `lineman-detail:${detail.id}`,
+        sortOrder: line.classificationId,
+        weeks: linemanWeeks,
+        isCustom: true,
+      });
+    }
+    await tx
+      .update(quotesTable)
+      .set({ updatedAt: new Date() })
+      .where(eq(quotesTable.id, params.data.id));
+  });
   await writeAudit(req, {
-    action: "INSERT",
+    action: "UPDATE",
     tableName: "quote_lineman_detail",
     recordId: params.data.id,
     newValue: { local: localName, crewWeeklySell: computed.crewWeeklySell },

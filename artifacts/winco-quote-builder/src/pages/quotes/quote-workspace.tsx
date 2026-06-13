@@ -1145,6 +1145,7 @@ function CrewTab({
           year: quote.startYear,
           targetMargin: cfg.targetMargin,
           crew: cfg.crew,
+          schedule: cfg.schedule,
           ...(cfg.otConfigOverride
             ? { otConfigOverride: cfg.otConfigOverride }
             : {}),
@@ -1181,6 +1182,7 @@ function CrewTab({
           <LinemanRateBuilder
             showPageHeader={false}
             onConfigChange={setCfg}
+            initialLineman={lineman}
             extraActions={
               <Button
                 onClick={handleFuse}

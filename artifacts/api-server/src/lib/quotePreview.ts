@@ -1,13 +1,12 @@
-import { db, quotesTable, quoteLineItemsTable } from "@workspace/db";
+import { db, quotesTable, quoteLineItemsTable, quoteLinemanDetailTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { round2 } from "./money";
 import { mapLineItem } from "./serializers";
 
-const SECTION_LABELS: Record<string, string> = {
-  mobdemob: "Mobilization / Demobilization Requirements",
-  weekly: "Customer Project Weekly Rate (Assumes 6-10s)",
-  lineman: "Lineman Crew",
-};
+function weeklyScheduleLabel(snap: { wdHrs: number; wdDays: number } | null | undefined): string {
+  if (!snap || !snap.wdHrs || !snap.wdDays) return "6-10s";
+  return `${snap.wdDays}-${snap.wdHrs}s`;
+}
 
 const SECTION_ORDER = ["mobdemob", "weekly", "lineman"];
 
@@ -19,10 +18,24 @@ export async function buildQuotePreview(quoteId: number) {
     .limit(1);
   if (!quote) return null;
 
-  const items = await db
-    .select()
-    .from(quoteLineItemsTable)
-    .where(eq(quoteLineItemsTable.quoteId, quoteId));
+  const [items, linemanRows] = await Promise.all([
+    db
+      .select()
+      .from(quoteLineItemsTable)
+      .where(eq(quoteLineItemsTable.quoteId, quoteId)),
+    db
+      .select({ scheduleSnapshot: quoteLinemanDetailTable.scheduleSnapshot })
+      .from(quoteLinemanDetailTable)
+      .where(eq(quoteLinemanDetailTable.quoteId, quoteId))
+      .limit(1),
+  ]);
+
+  const savedSchedule = linemanRows[0]?.scheduleSnapshot ?? null;
+  const SECTION_LABELS: Record<string, string> = {
+    mobdemob: "Mobilization / Demobilization Requirements",
+    weekly: `Customer Project Weekly Rate (Assumes ${weeklyScheduleLabel(savedSchedule)})`,
+    lineman: "Lineman Crew",
+  };
 
   const projectWeeks =
     quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1;

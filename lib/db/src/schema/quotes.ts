@@ -92,6 +92,14 @@ export const quoteLinemanDetailTable = pgTable("quote_lineman_detail", {
   hoursByDaytype: jsonb("hours_by_daytype"),
   otConfigSnapshot: jsonb("ot_config_snapshot"),
   fringeSnapshot: jsonb("fringe_snapshot"),
+  scheduleSnapshot: jsonb("schedule_snapshot").$type<{
+    wdHrs: number;
+    wdDays: number;
+    satHrs: number;
+    sunHrs: number;
+    holHrs: number;
+    weeks: number;
+  }>(),
   costPerHr: doublePrecision("cost_per_hr").notNull().default(0),
   sellPerHr: doublePrecision("sell_per_hr").notNull().default(0),
   weeklyCost: doublePrecision("weekly_cost").notNull().default(0),

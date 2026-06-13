@@ -1119,7 +1119,15 @@ export const GetQuoteResponse = zod.object({
   "sellPerHr": zod.number().optional(),
   "weeklyCost": zod.number().optional(),
   "weeklySell": zod.number().optional(),
-  "realizedMargin": zod.number().optional()
+  "realizedMargin": zod.number().optional(),
+  "scheduleSnapshot": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).nullish()
 })),
   "documents": zod.array(zod.object({
   "id": zod.number(),
@@ -1258,7 +1266,15 @@ export const UpdateQuoteResponse = zod.object({
   "sellPerHr": zod.number().optional(),
   "weeklyCost": zod.number().optional(),
   "weeklySell": zod.number().optional(),
-  "realizedMargin": zod.number().optional()
+  "realizedMargin": zod.number().optional(),
+  "scheduleSnapshot": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).nullish()
 })),
   "documents": zod.array(zod.object({
   "id": zod.number(),
@@ -1368,7 +1384,15 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "sellPerHr": zod.number().optional(),
   "weeklyCost": zod.number().optional(),
   "weeklySell": zod.number().optional(),
-  "realizedMargin": zod.number().optional()
+  "realizedMargin": zod.number().optional(),
+  "scheduleSnapshot": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).nullish()
 })),
   "documents": zod.array(zod.object({
   "id": zod.number(),
@@ -1491,7 +1515,15 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "sellPerHr": zod.number().optional(),
   "weeklyCost": zod.number().optional(),
   "weeklySell": zod.number().optional(),
-  "realizedMargin": zod.number().optional()
+  "realizedMargin": zod.number().optional(),
+  "scheduleSnapshot": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).nullish()
 })),
   "documents": zod.array(zod.object({
   "id": zod.number(),
@@ -1567,6 +1599,14 @@ export const AddQuoteLinemanBody = zod.object({
   "satMult": zod.number().optional(),
   "sunMult": zod.number().optional(),
   "holMult": zod.number().optional()
+}).optional(),
+  "schedule": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
 }).optional(),
   "crew": zod.array(zod.object({
   "classificationId": zod.number(),
@@ -1697,7 +1737,15 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "sellPerHr": zod.number().optional(),
   "weeklyCost": zod.number().optional(),
   "weeklySell": zod.number().optional(),
-  "realizedMargin": zod.number().optional()
+  "realizedMargin": zod.number().optional(),
+  "scheduleSnapshot": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).nullish()
 })),
   "documents": zod.array(zod.object({
   "id": zod.number(),
@@ -1798,7 +1846,15 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "sellPerHr": zod.number().optional(),
   "weeklyCost": zod.number().optional(),
   "weeklySell": zod.number().optional(),
-  "realizedMargin": zod.number().optional()
+  "realizedMargin": zod.number().optional(),
+  "scheduleSnapshot": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).nullish()
 })),
   "documents": zod.array(zod.object({
   "id": zod.number(),
@@ -1941,7 +1997,15 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "sellPerHr": zod.number().optional(),
   "weeklyCost": zod.number().optional(),
   "weeklySell": zod.number().optional(),
-  "realizedMargin": zod.number().optional()
+  "realizedMargin": zod.number().optional(),
+  "scheduleSnapshot": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).nullish()
 })),
   "documents": zod.array(zod.object({
   "id": zod.number(),

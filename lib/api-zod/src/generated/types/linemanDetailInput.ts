@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LinemanCrewLine } from './linemanCrewLine';
+import type { LinemanSchedule } from './linemanSchedule';
 import type { OtConfig } from './otConfig';
 
 export interface LinemanDetailInput {
@@ -14,5 +15,6 @@ export interface LinemanDetailInput {
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;
+  schedule?: LinemanSchedule;
   crew?: LinemanCrewLine[];
 }

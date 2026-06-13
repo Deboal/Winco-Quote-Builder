@@ -9,6 +9,7 @@ import {
   type Classification,
   type LinemanComputeResult,
   type LinemanCrewLine,
+  type QuoteLinemanDetail,
 } from "@workspace/api-client-react";
 import {
   Card,
@@ -92,6 +93,7 @@ export interface FuseCrewConfig {
   totalWorkers: number;
   priceMode: PriceMode;
   defaultPriceVal: number;
+  schedule: Schedule;
 }
 
 function num(v: string): number {
@@ -144,10 +146,12 @@ export function LinemanRateBuilder({
   showPageHeader = true,
   extraActions,
   onConfigChange,
+  initialLineman,
 }: {
   showPageHeader?: boolean;
   extraActions?: React.ReactNode;
   onConfigChange?: (cfg: FuseCrewConfig) => void;
+  initialLineman?: QuoteLinemanDetail[];
 }) {
   const { data: locals, isLoading: loadingLocals } = useListLocals(undefined, {
     query: { queryKey: ["/api/locals"] },
@@ -228,6 +232,35 @@ export function LinemanRateBuilder({
       return next;
     });
   }, [activeClasses]);
+
+  // Rehydrate from saved lineman data when the builder is embedded in a quote.
+  // Only runs once — when initialLineman transitions from empty to populated.
+  const rehydratedRef = useRef(false);
+  useEffect(() => {
+    if (rehydratedRef.current) return;
+    if (!initialLineman || initialLineman.length === 0) return;
+    rehydratedRef.current = true;
+
+    setLocalId(initialLineman[0].localId);
+
+    const qty: Record<number, number> = {};
+    for (const row of initialLineman) {
+      qty[row.classificationId] = row.qty;
+    }
+    setCrewQty(qty);
+
+    const snap = initialLineman[0].scheduleSnapshot;
+    if (snap) {
+      setSchedule({
+        wdHrs: snap.wdHrs ?? DEFAULT_SCHEDULE.wdHrs,
+        wdDays: snap.wdDays ?? DEFAULT_SCHEDULE.wdDays,
+        satHrs: snap.satHrs ?? DEFAULT_SCHEDULE.satHrs,
+        sunHrs: snap.sunHrs ?? DEFAULT_SCHEDULE.sunHrs,
+        holHrs: snap.holHrs ?? DEFAULT_SCHEDULE.holHrs,
+        weeks: snap.weeks ?? DEFAULT_SCHEDULE.weeks,
+      });
+    }
+  }, [initialLineman]);
 
   const activeOt: OtResolved = otOverrideEnabled
     ? otOverride
@@ -430,6 +463,7 @@ export function LinemanRateBuilder({
     totalWorkers,
     priceMode,
     defaultPriceVal,
+    schedule,
   });
   useEffect(() => {
     onConfigChangeRef.current?.({
@@ -445,6 +479,7 @@ export function LinemanRateBuilder({
       totalWorkers,
       priceMode,
       defaultPriceVal,
+      schedule,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fuseKey]);
