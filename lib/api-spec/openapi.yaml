@@ -1955,6 +1955,9 @@ components:
         crewSize: { type: integer }
         linemanCount: { type: integer }
         truckCount: { type: integer }
+        mobTruckMiles: { type: integer }
+        mobPerDiemDays: { type: integer }
+        mobLinemanHours: { type: integer }
     QuoteUpdate:
       type: object
       properties:
@@ -1983,6 +1986,9 @@ components:
         crewSize: { type: integer }
         linemanCount: { type: integer }
         truckCount: { type: integer }
+        mobTruckMiles: { type: integer }
+        mobPerDiemDays: { type: integer }
+        mobLinemanHours: { type: integer }
         showProjectTotal: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: string }

@@ -1079,7 +1079,10 @@ export const CreateQuoteBody = zod.object({
   "weeksOnProject": zod.number().optional(),
   "crewSize": zod.number().optional(),
   "linemanCount": zod.number().optional(),
-  "truckCount": zod.number().optional()
+  "truckCount": zod.number().optional(),
+  "mobTruckMiles": zod.number().optional(),
+  "mobPerDiemDays": zod.number().optional(),
+  "mobLinemanHours": zod.number().optional()
 })
 
 
@@ -1222,6 +1225,9 @@ export const UpdateQuoteBody = zod.object({
   "crewSize": zod.number().optional(),
   "linemanCount": zod.number().optional(),
   "truckCount": zod.number().optional(),
+  "mobTruckMiles": zod.number().optional(),
+  "mobPerDiemDays": zod.number().optional(),
+  "mobLinemanHours": zod.number().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']).optional(),
   "rateVersionNote": zod.string().optional(),

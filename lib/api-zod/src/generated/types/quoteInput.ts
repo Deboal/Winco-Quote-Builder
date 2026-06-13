@@ -33,4 +33,7 @@ export interface QuoteInput {
   crewSize?: number;
   linemanCount?: number;
   truckCount?: number;
+  mobTruckMiles?: number;
+  mobPerDiemDays?: number;
+  mobLinemanHours?: number;
 }

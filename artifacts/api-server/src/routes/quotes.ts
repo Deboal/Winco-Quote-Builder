@@ -118,6 +118,9 @@ router.post("/quotes", requireEditor, async (req, res) => {
       crewSize: body.crewSize ?? 6,
       linemanCount: body.linemanCount ?? 4,
       truckCount: body.truckCount ?? 3,
+      mobTruckMiles: body.mobTruckMiles ?? null,
+      mobPerDiemDays: body.mobPerDiemDays ?? null,
+      mobLinemanHours: body.mobLinemanHours ?? null,
       showProjectTotal: weeksOnProject != null && weeksOnProject > 0,
       status: "draft",
       estimateDetails: defaultEstimateDetails,
@@ -245,6 +248,9 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "crewSize",
     "linemanCount",
     "truckCount",
+    "mobTruckMiles",
+    "mobPerDiemDays",
+    "mobLinemanHours",
     "showProjectTotal",
     "status",
     "rateVersionNote",
@@ -290,6 +296,9 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "crewSize",
     "linemanCount",
     "truckCount",
+    "mobTruckMiles",
+    "mobPerDiemDays",
+    "mobLinemanHours",
   ] as const;
   if (PRICING_INPUT_FIELDS.some((k) => body[k] !== undefined)) {
     update.pricingInputsUpdatedAt = new Date();
@@ -398,6 +407,11 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       quote.crewSize,
       quote.linemanCount,
       quote.truckCount,
+      {
+        truckMiles: quote.mobTruckMiles ?? undefined,
+        perDiemDays: quote.mobPerDiemDays ?? undefined,
+        linemanHours: quote.mobLinemanHours ?? undefined,
+      },
     );
   } else {
     let marginTierId = quote.marginTierId;
@@ -1096,6 +1110,9 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       crewSize: source.crewSize,
       linemanCount: source.linemanCount,
       truckCount: source.truckCount,
+      mobTruckMiles: source.mobTruckMiles,
+      mobPerDiemDays: source.mobPerDiemDays,
+      mobLinemanHours: source.mobLinemanHours,
       showProjectTotal: source.showProjectTotal,
       status: "draft",
       rateVersionNote: source.rateVersionNote,

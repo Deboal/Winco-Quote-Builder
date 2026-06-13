@@ -34,6 +34,9 @@ export interface QuoteUpdate {
   crewSize?: number;
   linemanCount?: number;
   truckCount?: number;
+  mobTruckMiles?: number;
+  mobPerDiemDays?: number;
+  mobLinemanHours?: number;
   showProjectTotal?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;

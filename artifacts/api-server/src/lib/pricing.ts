@@ -42,28 +42,50 @@ export interface StandardLineDef {
   minNote?: string;
   unit?: string;
   noun?: string;
-  // Distinguishes lines that share an itemKey (e.g. the split mobilization vs
-  // demobilization lines) so their generated sourceNote stays unique.
+  // Distinguishes lines that share an itemKey (e.g. aircraft mob vs demob)
+  // so their generated sourceNote stays unique.
   noteSuffix?: string;
+  // Identifies which MobConfig field overrides this line's timeDistance.
+  // Only set on the consolidated mob/demob lines (truck, per-diem, lineman).
+  mobKey?: "truckMiles" | "perDiemDays" | "linemanHours";
+  // Day multiplier for lines priced per-day-per-week: stored timeDistance is
+  // the per-day quantity; extension = timeDistance × dayFactor × units × rate.
+  // When absent, treated as 1 (no day expansion).
+  dayFactor?: number;
+}
+
+// Configurable per-quote mob/demob quantities. Stored on the quote so an
+// estimator can adjust for projects with different travel distances or durations.
+// Values represent COMBINED totals (mob + demob in a single pass):
+//   truckMiles  — total round-trip truck miles  (default 2000 = 1000 each way)
+//   perDiemDays — total per-diem days mob+demob (default 4 = 2 each way)
+//   linemanHours— total lineman travel hours    (default 32 = 16 each way)
+export interface MobConfig {
+  truckMiles?: number | null;
+  perDiemDays?: number | null;
+  linemanHours?: number | null;
 }
 
 // Shared outline for the standard pricing path (mob + non-aircraft weekly
 // items), mapped to rate-schedule columns. Aircraft-specific lines
 // (weekly_ac, ac_hourly) are generated per-aircraft separately so each
 // aircraft can carry its own weeks-on-project and average flight hours.
+//
+// Mob/demob lines for truck, per-diem, and lineman travel use COMBINED
+// round-trip totals (2000 mi / 4 days / 32 hrs) so each appears as a single
+// line on the customer quote, matching the Winco PDF format. The aircraft
+// mobilization and demobilization remain as separate lines to allow
+// independent labeling and potential per-aircraft splitting in the future.
 export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
-  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization", section: "mobdemob", timeDistance: 10, units: 1, unit: "hr", noteSuffix: "mob" },
-  { itemKey: "ac_hourly_mob", label: "Aircraft Demobilization", section: "mobdemob", timeDistance: 10, units: 1, unit: "hr", noteSuffix: "demob" },
-  { itemKey: "mileage", label: "Truck Mobilization", section: "mobdemob", timeDistance: 1000, units: 3, unit: "mi", noun: "Truck", noteSuffix: "mob" },
-  { itemKey: "mileage", label: "Truck Demobilization", section: "mobdemob", timeDistance: 1000, units: 3, unit: "mi", noun: "Truck", noteSuffix: "demob" },
-  { itemKey: "per_diem", label: "Per Diem / Lodging (mob)", section: "mobdemob", timeDistance: 2, units: 6, unit: "day_per_crew", noun: "Crew", noteSuffix: "mob" },
-  { itemKey: "per_diem", label: "Per Diem / Lodging (demob)", section: "mobdemob", timeDistance: 2, units: 6, unit: "day_per_crew", noun: "Crew", noteSuffix: "demob" },
-  { itemKey: "lineman_st", label: "Lineman Travel Wages (mob)", section: "mobdemob", timeDistance: 16, units: 4, unit: "hr", noun: "Lineman", noteSuffix: "mob" },
-  { itemKey: "lineman_st", label: "Lineman Travel Wages (demob)", section: "mobdemob", timeDistance: 16, units: 4, unit: "hr", noun: "Lineman", noteSuffix: "demob" },
-  { itemKey: "per_diem", label: "Per Diem / Lodging", section: "weekly", timeDistance: 7, units: 6, unit: "day_per_crew", noun: "Crew" },
-  { itemKey: "mileage", label: "Onsite Truck Expense", section: "weekly", timeDistance: 100, units: 3, unit: "mi", noun: "Truck" },
-  { itemKey: "linemen_6_10", label: "Linemen Rate (6 days/week)", section: "weekly", timeDistance: 1, units: 4, unit: "week_per_lineman", noun: "Lineman" },
-  { itemKey: "trailer_wk", label: "Trailer & Tooling", section: "weekly", timeDistance: 1, units: 1, unit: "week" },
+  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization",          section: "mobdemob", timeDistance: 10,   units: 1, unit: "hr",           noteSuffix: "mob"  },
+  { itemKey: "ac_hourly_mob", label: "Aircraft Demobilization",        section: "mobdemob", timeDistance: 10,   units: 1, unit: "hr",           noteSuffix: "demob" },
+  { itemKey: "mileage",       label: "Truck Mob/Demob",                section: "mobdemob", timeDistance: 2000, units: 3, unit: "mi",           noun: "Truck",  mobKey: "truckMiles"   },
+  { itemKey: "per_diem",      label: "Per Diem / Lodging (mob+demob)", section: "mobdemob", timeDistance: 4,    units: 6, unit: "day_per_crew", noun: "Crew",   mobKey: "perDiemDays"  },
+  { itemKey: "lineman_st",    label: "Lineman Travel Wages (mob+demob)",section: "mobdemob", timeDistance: 32,   units: 4, unit: "hr",           noun: "Lineman",mobKey: "linemanHours" },
+  { itemKey: "per_diem",      label: "Per Diem / Lodging",             section: "weekly",   timeDistance: 7,    units: 6, unit: "day_per_crew", noun: "Crew"   },
+  { itemKey: "mileage",       label: "Onsite Truck Expense",           section: "weekly",   timeDistance: 100,  units: 3, unit: "mi", noun: "Truck", dayFactor: 6 },
+  { itemKey: "linemen_6_10",  label: "Linemen Rate (6 days/week)",     section: "weekly",   timeDistance: 1,    units: 4, unit: "week_per_lineman", noun: "Lineman" },
+  { itemKey: "trailer_wk",    label: "Trailer & Tooling",              section: "weekly",   timeDistance: 1,    units: 1, unit: "week"           },
 ];
 
 // Fallback average flight hours per week when an aircraft has none set.
@@ -176,6 +198,7 @@ export async function generateStandardLines(
   crewSize?: number | null,
   linemanCount?: number | null,
   truckCount?: number | null,
+  mobConfig?: MobConfig | null,
 ): Promise<GeneratedLine[]> {
   const effectiveCrew = (crewSize != null && crewSize > 0) ? crewSize : 6;
   const effectiveLineman = (linemanCount != null && linemanCount > 0) ? linemanCount : 4;
@@ -186,6 +209,14 @@ export async function generateStandardLines(
     if (def.noun === "Lineman") return effectiveLineman;
     if (def.noun === "Truck") return effectiveTruck;
     return def.units;
+  }
+
+  // Apply per-quote mob/demob overrides for the consolidated lines (truck,
+  // per-diem, lineman). Null/undefined falls back to the outline default.
+  function resolveMobTimeDistance(def: StandardLineDef): number {
+    if (!def.mobKey || !mobConfig) return def.timeDistance;
+    const override = mobConfig[def.mobKey];
+    return override != null && override > 0 ? override : def.timeDistance;
   }
 
   const { scheduleName, rates } = await getScheduleRateMap(scheduleId);
@@ -201,25 +232,26 @@ export async function generateStandardLines(
     // Raw per-year weeks (NOT min-1): a calendar year that the project does not
     // actually span should contribute zero. Skip such trailing/empty years
     // entirely so they don't emit phantom $0 lines, but always keep the start
-    // year (it carries the one-time mobilization).
+    // year (it carries the mobilization).
     const yearW = Math.max(0, yearWeeks.get(year) ?? 0);
     if (year !== startYear && yearW <= 0) continue;
     let sort = 0;
     // Shared mob + crew/per-diem/trailer lines. Extension is the per-week (or
     // one-time, for mob) base amount; the project/year totals apply each line's
     // own `weeks` factor exactly once. Mob lines are never multiplied by weeks.
+    // Mob/demob is emitted for EVERY project year: Winco crews mobilize each
+    // season and rates escalate year-over-year, so each year carries its own
+    // mob section at that year's schedule values.
     for (const def of STANDARD_SHARED_OUTLINE) {
-      // Mobilization / demobilization is a one-time project cost: emit it only
-      // for the first project year so it is not duplicated onto every year.
-      if (def.section === "mobdemob" && year !== startYear) continue;
       const units = resolveUnits(def);
+      const timeDistance = resolveMobTimeDistance(def);
       const rate = rates.get(def.itemKey)?.get(year) ?? 0;
-      const extension = round2(def.timeDistance * units * rate);
+      const extension = round2(timeDistance * (def.dayFactor ?? 1) * units * rate);
       lines.push({
         year,
         section: def.section,
         label: def.minNote ? `${def.label} (${def.minNote})` : def.label,
-        timeDistance: def.timeDistance,
+        timeDistance,
         units,
         rate,
         extension,

@@ -894,6 +894,9 @@ export interface QuoteInput {
   crewSize?: number;
   linemanCount?: number;
   truckCount?: number;
+  mobTruckMiles?: number;
+  mobPerDiemDays?: number;
+  mobLinemanHours?: number;
 }
 
 export type QuoteUpdatePricingPath = typeof QuoteUpdatePricingPath[keyof typeof QuoteUpdatePricingPath];
@@ -939,6 +942,9 @@ export interface QuoteUpdate {
   crewSize?: number;
   linemanCount?: number;
   truckCount?: number;
+  mobTruckMiles?: number;
+  mobPerDiemDays?: number;
+  mobLinemanHours?: number;
   showProjectTotal?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;

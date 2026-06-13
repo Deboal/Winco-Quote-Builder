@@ -172,6 +172,18 @@ async function ensureLinemanDetailColumns(): Promise<void> {
   );
 }
 
+async function ensureQuoteMobColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "mob_truck_miles" integer;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "mob_per_diem_days" integer;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "mob_lineman_hours" integer;`,
+  );
+}
+
 async function ensureLineItemColumns(): Promise<void> {
   const { rows } = await pool.query(
     `SELECT 1 FROM information_schema.columns WHERE table_name = 'quote_line_items' AND column_name = 'weeks';`,
@@ -258,6 +270,11 @@ async function main(): Promise<void> {
     await ensureLinemanDetailColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure lineman detail columns");
+  }
+  try {
+    await ensureQuoteMobColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure quote mob columns");
   }
   try {
     await ensureLineItemColumns();
