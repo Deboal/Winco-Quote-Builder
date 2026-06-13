@@ -37,6 +37,7 @@ const TABLES_INSERT_ORDER = [
   "users",
   "aircraft",
   "classifications",
+  "signatories",
   "margin_tiers",
   "rate_schedules",
   "rate_schedule_items",

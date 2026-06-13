@@ -408,7 +408,7 @@ function buildHtml(
       <ul class="terms">${termsList}</ul>
       <div class="sig">
         <div class="line">Issued By: ${escapeHtml(quote.issuedBy ?? "")}</div>
-        <div class="line">${quote.signatoryName ? `${escapeHtml(quote.signatoryName)}<br/>${escapeHtml(quote.signatoryTitle ?? "President")}<br/>${escapeHtml(quote.signatoryEntity ?? "")}` : "Winco / QASG President"}</div>
+        <div class="line">${quote.signatoryName ? `${escapeHtml(quote.signatoryName)}<br/>${escapeHtml(quote.signatoryTitle ?? "")}<br/>${escapeHtml(quote.signatoryEntity ?? "")}` : "Winco Powerline Services"}</div>
       </div>
     </div>
     <div class="footer-band">Winco Powerline Services &mdash; A Quanta Services Company</div>

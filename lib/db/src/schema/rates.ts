@@ -186,6 +186,15 @@ export const classificationsTable = pgTable("classifications", {
   active: boolean("active").notNull().default(true),
 });
 
+export const signatoriesTable = pgTable("signatories", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  title: text("title").notNull().default(""),
+  entity: text("entity").notNull().default(""),
+  sortOrder: integer("sort_order").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+});
+
 export type AircraftRow = typeof aircraftTable.$inferSelect;
 export type RateScheduleRow = typeof rateSchedulesTable.$inferSelect;
 export type RateScheduleItemRow = typeof rateScheduleItemsTable.$inferSelect;
@@ -199,3 +208,4 @@ export type LocalRateYearRow = typeof localRateYearsTable.$inferSelect;
 export type LocalRoleWageRow = typeof localRoleWagesTable.$inferSelect;
 export type BurdenConfigRow = typeof burdenConfigTable.$inferSelect;
 export type ClassificationRow = typeof classificationsTable.$inferSelect;
+export type SignatoryRow = typeof signatoriesTable.$inferSelect;

@@ -79,6 +79,9 @@ import type {
   RateScheduleUpdate,
   RateScheduleValue,
   RateValueUpdate,
+  Signatory,
+  SignatoryInput,
+  SignatoryUpdate,
   UploadUrlRequest,
   UploadUrlResponse,
   User,
@@ -2864,6 +2867,272 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateClassificationMutationOptions(options));
+    }
+
+export const getListSignatoriesUrl = () => {
+
+
+
+
+  return `/api/signatories`
+}
+
+export const listSignatories = async ( options?: RequestInit): Promise<Signatory[]> => {
+
+  return customFetch<Signatory[]>(getListSignatoriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSignatoriesQueryKey = () => {
+    return [
+    `/api/signatories`
+    ] as const;
+    }
+
+
+export const getListSignatoriesQueryOptions = <TData = Awaited<ReturnType<typeof listSignatories>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSignatories>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSignatoriesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSignatories>>> = ({ signal }) => listSignatories({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSignatories>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSignatoriesQueryResult = NonNullable<Awaited<ReturnType<typeof listSignatories>>>
+export type ListSignatoriesQueryError = ErrorType<unknown>
+
+
+
+export function useListSignatories<TData = Awaited<ReturnType<typeof listSignatories>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSignatories>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSignatoriesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateSignatoryUrl = () => {
+
+
+
+
+  return `/api/signatories`
+}
+
+export const createSignatory = async (signatoryInput: SignatoryInput, options?: RequestInit): Promise<Signatory> => {
+
+  return customFetch<Signatory>(getCreateSignatoryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      signatoryInput,)
+  }
+);}
+
+
+
+
+export const getCreateSignatoryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSignatory>>, TError,{data: BodyType<SignatoryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSignatory>>, TError,{data: BodyType<SignatoryInput>}, TContext> => {
+
+const mutationKey = ['createSignatory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSignatory>>, {data: BodyType<SignatoryInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSignatory(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSignatoryMutationResult = NonNullable<Awaited<ReturnType<typeof createSignatory>>>
+    export type CreateSignatoryMutationBody = BodyType<SignatoryInput>
+    export type CreateSignatoryMutationError = ErrorType<unknown>
+
+    export const useCreateSignatory = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSignatory>>, TError,{data: BodyType<SignatoryInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createSignatory>>,
+        TError,
+        {data: BodyType<SignatoryInput>},
+        TContext
+      > => {
+      return useMutation(getCreateSignatoryMutationOptions(options));
+    }
+
+export const getUpdateSignatoryUrl = (id: number,) => {
+
+
+
+
+  return `/api/signatories/${id}`
+}
+
+export const updateSignatory = async (id: number,
+    signatoryUpdate: SignatoryUpdate, options?: RequestInit): Promise<Signatory> => {
+
+  return customFetch<Signatory>(getUpdateSignatoryUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      signatoryUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateSignatoryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSignatory>>, TError,{id: number;data: BodyType<SignatoryUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSignatory>>, TError,{id: number;data: BodyType<SignatoryUpdate>}, TContext> => {
+
+const mutationKey = ['updateSignatory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSignatory>>, {id: number;data: BodyType<SignatoryUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSignatory(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSignatoryMutationResult = NonNullable<Awaited<ReturnType<typeof updateSignatory>>>
+    export type UpdateSignatoryMutationBody = BodyType<SignatoryUpdate>
+    export type UpdateSignatoryMutationError = ErrorType<unknown>
+
+    export const useUpdateSignatory = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSignatory>>, TError,{id: number;data: BodyType<SignatoryUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSignatory>>,
+        TError,
+        {id: number;data: BodyType<SignatoryUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateSignatoryMutationOptions(options));
+    }
+
+export const getDeleteSignatoryUrl = (id: number,) => {
+
+
+
+
+  return `/api/signatories/${id}`
+}
+
+export const deleteSignatory = async (id: number, options?: RequestInit): Promise<Ok> => {
+
+  return customFetch<Ok>(getDeleteSignatoryUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteSignatoryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSignatory>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSignatory>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteSignatory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSignatory>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteSignatory(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSignatoryMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSignatory>>>
+
+    export type DeleteSignatoryMutationError = ErrorType<unknown>
+
+    export const useDeleteSignatory = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSignatory>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSignatory>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteSignatoryMutationOptions(options));
     }
 
 export const getComputeLinemanRateUrl = () => {

@@ -135,6 +135,37 @@ async function ensureQuoteStalenessColumns(): Promise<void> {
   );
 }
 
+// Creates the signatories table (config for the quote signature block) and
+// seeds a sensible default set the first time it is created. drizzle-kit push is
+// unusable in this repo (TTY + wants to drop the raw-SQL session table), so the
+// table is created here idempotently with raw DDL. The default seed runs ONLY
+// when the table is first created so an admin who deletes every signatory does
+// not get them recreated on the next boot. Seth Gunsauls is intentionally NOT
+// seeded (he was removed as a built-in signatory).
+async function ensureSignatories(): Promise<void> {
+  const { rows: existed } = await pool.query(
+    `SELECT 1 FROM information_schema.tables WHERE table_name = 'signatories';`,
+  );
+  const tableExisted = existed.length > 0;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "signatories" (
+      "id" serial PRIMARY KEY,
+      "name" text NOT NULL,
+      "title" text NOT NULL DEFAULT '',
+      "entity" text NOT NULL DEFAULT '',
+      "sort_order" integer NOT NULL DEFAULT 0,
+      "active" boolean NOT NULL DEFAULT true
+    );
+  `);
+  if (!tableExisted) {
+    await pool.query(
+      `INSERT INTO "signatories" ("name", "title", "entity", "sort_order", "active")
+       VALUES ($1, $2, $3, $4, $5);`,
+      ["Trever Walker", "President", "Winco, Inc.", 1, true],
+    );
+  }
+}
+
 async function ensureLinemanDetailColumns(): Promise<void> {
   await pool.query(
     `ALTER TABLE "quote_lineman_detail" ADD COLUMN IF NOT EXISTS "schedule_snapshot" jsonb;`,
@@ -217,6 +248,11 @@ async function main(): Promise<void> {
     await ensureQuoteStalenessColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure quote staleness columns");
+  }
+  try {
+    await ensureSignatories();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure signatories table");
   }
   try {
     await ensureLinemanDetailColumns();

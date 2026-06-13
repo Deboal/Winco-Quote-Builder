@@ -19,6 +19,7 @@ tags:
   - name: locals
   - name: burdenConfig
   - name: classifications
+  - name: signatories
   - name: lineman
   - name: quotes
   - name: dashboard
@@ -684,6 +685,67 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Classification"
+
+  /signatories:
+    get:
+      operationId: listSignatories
+      tags: [signatories]
+      responses:
+        "200":
+          description: Signatories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Signatory"
+    post:
+      operationId: createSignatory
+      tags: [signatories]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignatoryInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signatory"
+  /signatories/{id}:
+    patch:
+      operationId: updateSignatory
+      tags: [signatories]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignatoryUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signatory"
+    delete:
+      operationId: deleteSignatory
+      tags: [signatories]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
 
   /lineman/compute:
     post:
@@ -1734,6 +1796,34 @@ components:
       required: [label]
       properties:
         label: { type: string }
+        sortOrder: { type: integer }
+        active: { type: boolean }
+
+    Signatory:
+      type: object
+      required: [id, name, title, entity, sortOrder, active]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        title: { type: string }
+        entity: { type: string }
+        sortOrder: { type: integer }
+        active: { type: boolean }
+    SignatoryInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        title: { type: string }
+        entity: { type: string }
+        sortOrder: { type: integer }
+        active: { type: boolean }
+    SignatoryUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        title: { type: string }
+        entity: { type: string }
         sortOrder: { type: integer }
         active: { type: boolean }
 

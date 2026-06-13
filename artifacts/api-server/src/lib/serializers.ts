@@ -12,6 +12,7 @@ import type {
   LocalRoleWageRow,
   BurdenConfigRow,
   ClassificationRow,
+  SignatoryRow,
   QuoteRow,
   QuoteLineItemRow,
   QuoteAircraftRow,
@@ -36,6 +37,15 @@ export const mapUser = (r: UserRow) => ({
 export const mapAircraft = (r: AircraftRow) => ({
   id: r.id,
   name: r.name,
+  active: r.active,
+});
+
+export const mapSignatory = (r: SignatoryRow) => ({
+  id: r.id,
+  name: r.name,
+  title: r.title,
+  entity: r.entity,
+  sortOrder: r.sortOrder,
   active: r.active,
 });
 

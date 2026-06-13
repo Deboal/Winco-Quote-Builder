@@ -710,6 +710,31 @@ export interface ClassificationInput {
   active?: boolean;
 }
 
+export interface Signatory {
+  id: number;
+  name: string;
+  title: string;
+  entity: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+export interface SignatoryInput {
+  name: string;
+  title?: string;
+  entity?: string;
+  sortOrder?: number;
+  active?: boolean;
+}
+
+export interface SignatoryUpdate {
+  name?: string;
+  title?: string;
+  entity?: string;
+  sortOrder?: number;
+  active?: boolean;
+}
+
 export interface LinemanPremiumHours {
   multiplier: number;
   hours: number;

@@ -2,9 +2,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useListAircraft, useListAuditLogs, useListDbTables } from "@workspace/api-client-react";
 import type { AuditLog } from "@workspace/api-client-react";
-import { Loader2, ShieldAlert, Users, Plane, Database, History } from "lucide-react";
+import { Loader2, ShieldAlert, Users, Plane, Database, History, PenLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import UserManagement from "./user-management";
+import SignatoryManagement from "./signatory-management";
 
 type UserSnapshot = {
   id?: number;
@@ -132,8 +133,9 @@ export default function AdminConsole() {
       </div>
 
       <Tabs defaultValue="users" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[600px] bg-sidebar/5 border border-sidebar/10 p-1 rounded-lg">
+        <TabsList className="grid w-full grid-cols-5 lg:w-[750px] bg-sidebar/5 border border-sidebar/10 p-1 rounded-lg">
           <TabsTrigger value="users" className="data-[state=active]:bg-white data-[state=active]:shadow-sm"><Users className="w-4 h-4 mr-2"/> Users</TabsTrigger>
+          <TabsTrigger value="signatories" className="data-[state=active]:bg-white data-[state=active]:shadow-sm"><PenLine className="w-4 h-4 mr-2"/> Signatories</TabsTrigger>
           <TabsTrigger value="aircraft" className="data-[state=active]:bg-white data-[state=active]:shadow-sm"><Plane className="w-4 h-4 mr-2"/> Aircraft</TabsTrigger>
           <TabsTrigger value="database" className="data-[state=active]:bg-white data-[state=active]:shadow-sm"><Database className="w-4 h-4 mr-2"/> Database</TabsTrigger>
           <TabsTrigger value="audit" className="data-[state=active]:bg-white data-[state=active]:shadow-sm"><History className="w-4 h-4 mr-2"/> Audit Logs</TabsTrigger>
@@ -141,6 +143,10 @@ export default function AdminConsole() {
         
         <TabsContent value="users" className="mt-6">
           <UserManagement />
+        </TabsContent>
+
+        <TabsContent value="signatories" className="mt-6">
+          <SignatoryManagement />
         </TabsContent>
 
         <TabsContent value="aircraft" className="mt-6">

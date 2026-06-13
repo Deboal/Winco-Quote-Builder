@@ -18,6 +18,7 @@ import {
   useListAircraft,
   useListLargeProjectCostBasis,
   useListClassifications,
+  useListSignatories,
   useAddQuoteAircraft,
   useUpdateQuoteAircraft,
   useDeleteQuoteAircraft,
@@ -126,6 +127,11 @@ export default function QuoteWorkspace() {
     query: { enabled: !!quoteId, queryKey: ["preview", quoteId] }
   });
 
+  const { data: signatories = [] } = useListSignatories({
+    query: { queryKey: ["/api/signatories"] }
+  });
+  const activeSignatories = signatories.filter((s) => s.active);
+
   const updateQuote = useUpdateQuote();
   const requestUploadUrl = useRequestUploadUrl();
   const generateLines = useGenerateQuoteLineItems();
@@ -154,7 +160,7 @@ export default function QuoteWorkspace() {
     signatoryName: string;
     signatoryTitle: string;
     signatoryEntity: string;
-    signatoryPreset: "none" | "trever" | "seth" | "custom";
+    signatoryPreset: string;
   } | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
@@ -175,10 +181,12 @@ export default function QuoteWorkspace() {
 
   const { quote, lineItems, lineman, documents, aircraft } = quoteDetail;
 
-  function deriveSignatoryPreset(name: string | null | undefined, title: string | null | undefined, entity: string | null | undefined): "none" | "trever" | "seth" | "custom" {
+  function deriveSignatoryPreset(name: string | null | undefined, title: string | null | undefined, entity: string | null | undefined): string {
     if (!name && !title && !entity) return "none";
-    if (name === "Trever Walker" && title === "President" && entity === "Winco, Inc.") return "trever";
-    if (name === "Seth Gunsauls" && title === "President" && entity === "Quanta Aviation Services") return "seth";
+    const match = activeSignatories.find(
+      (s) => s.name === (name ?? "") && s.title === (title ?? "") && s.entity === (entity ?? ""),
+    );
+    if (match) return `sig-${match.id}`;
     return "custom";
   }
 
@@ -633,15 +641,15 @@ export default function QuoteWorkspace() {
                     <Select
                       value={info.signatoryPreset}
                       onValueChange={(val) => {
-                        const preset = val as "none" | "trever" | "seth" | "custom";
-                        if (preset === "trever") {
-                          setInfoForm({ ...info, signatoryPreset: "trever", signatoryName: "Trever Walker", signatoryTitle: "President", signatoryEntity: "Winco, Inc." });
-                        } else if (preset === "seth") {
-                          setInfoForm({ ...info, signatoryPreset: "seth", signatoryName: "Seth Gunsauls", signatoryTitle: "President", signatoryEntity: "Quanta Aviation Services" });
-                        } else if (preset === "none") {
+                        if (val === "none") {
                           setInfoForm({ ...info, signatoryPreset: "none", signatoryName: "", signatoryTitle: "", signatoryEntity: "" });
-                        } else {
+                        } else if (val === "custom") {
                           setInfoForm({ ...info, signatoryPreset: "custom" });
+                        } else {
+                          const sig = activeSignatories.find((s) => `sig-${s.id}` === val);
+                          if (sig) {
+                            setInfoForm({ ...info, signatoryPreset: val, signatoryName: sig.name, signatoryTitle: sig.title, signatoryEntity: sig.entity });
+                          }
                         }
                       }}
                     >
@@ -650,8 +658,11 @@ export default function QuoteWorkspace() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">— None (generic) —</SelectItem>
-                        <SelectItem value="trever">Trever Walker — President, Winco, Inc.</SelectItem>
-                        <SelectItem value="seth">Seth Gunsauls — President, Quanta Aviation Services</SelectItem>
+                        {activeSignatories.map((s) => (
+                          <SelectItem key={s.id} value={`sig-${s.id}`}>
+                            {s.name}{s.title || s.entity ? ` — ${[s.title, s.entity].filter(Boolean).join(", ")}` : ""}
+                          </SelectItem>
+                        ))}
                         <SelectItem value="custom">Custom…</SelectItem>
                       </SelectContent>
                     </Select>

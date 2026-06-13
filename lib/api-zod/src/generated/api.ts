@@ -902,6 +902,57 @@ export const UpdateClassificationResponse = zod.object({
 })
 
 
+export const ListSignatoriesResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "title": zod.string(),
+  "entity": zod.string(),
+  "sortOrder": zod.number(),
+  "active": zod.boolean()
+})
+export const ListSignatoriesResponse = zod.array(ListSignatoriesResponseItem)
+
+
+export const CreateSignatoryBody = zod.object({
+  "name": zod.string(),
+  "title": zod.string().optional(),
+  "entity": zod.string().optional(),
+  "sortOrder": zod.number().optional(),
+  "active": zod.boolean().optional()
+})
+
+
+export const UpdateSignatoryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateSignatoryBody = zod.object({
+  "name": zod.string().optional(),
+  "title": zod.string().optional(),
+  "entity": zod.string().optional(),
+  "sortOrder": zod.number().optional(),
+  "active": zod.boolean().optional()
+})
+
+export const UpdateSignatoryResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "title": zod.string(),
+  "entity": zod.string(),
+  "sortOrder": zod.number(),
+  "active": zod.boolean()
+})
+
+
+export const DeleteSignatoryParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteSignatoryResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
 export const ComputeLinemanRateBody = zod.object({
   "localId": zod.number(),
   "year": zod.number().optional(),
