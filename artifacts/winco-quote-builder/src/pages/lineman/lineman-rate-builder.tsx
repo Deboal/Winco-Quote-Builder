@@ -180,8 +180,8 @@ export function LinemanRateBuilder({
   const [otOverride, setOtOverride] = useState<OtResolved>(
     otFromPreset(DEFAULT_OT),
   );
-  const [priceMode, setPriceMode] = useState<PriceMode>("margin");
-  const [defaultPriceVal, setDefaultPriceVal] = useState(20);
+  const [priceMode, setPriceMode] = useState<PriceMode>("markup");
+  const [defaultPriceVal, setDefaultPriceVal] = useState(50);
   const [classPrice, setClassPrice] = useState<Record<number, number>>({});
   const [perDiemAmount, setPerDiemAmount] = useState(0);
   const [perDiemDays, setPerDiemDays] = useState(5);
