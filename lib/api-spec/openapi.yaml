@@ -952,7 +952,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/QuoteLinemanDetail"
+                $ref: "#/components/schemas/QuoteDetail"
   /quote-lineman-detail/{id}:
     delete:
       operationId: deleteQuoteLineman

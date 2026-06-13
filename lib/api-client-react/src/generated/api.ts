@@ -69,7 +69,6 @@ import type {
   QuoteDetail,
   QuoteInput,
   QuoteLineItem,
-  QuoteLinemanDetail,
   QuotePreview,
   QuoteUpdate,
   RateSchedule,
@@ -3949,9 +3948,9 @@ export const getAddQuoteLinemanUrl = (id: number,) => {
 }
 
 export const addQuoteLineman = async (id: number,
-    linemanDetailInput: LinemanDetailInput, options?: RequestInit): Promise<QuoteLinemanDetail> => {
+    linemanDetailInput: LinemanDetailInput, options?: RequestInit): Promise<QuoteDetail> => {
 
-  return customFetch<QuoteLinemanDetail>(getAddQuoteLinemanUrl(id),
+  return customFetch<QuoteDetail>(getAddQuoteLinemanUrl(id),
   {
     ...options,
     method: 'POST',

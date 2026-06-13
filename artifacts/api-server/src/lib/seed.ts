@@ -348,8 +348,8 @@ export async function seedIfEmpty(): Promise<void> {
   await db.insert(classificationsTable).values([
     { label: "Foreman", sortOrder: 1, active: true },
     { label: "Journeyman Lineman", sortOrder: 2, active: true },
-    { label: "Apprentice", sortOrder: 3, active: true },
-    { label: "Groundman / Operator", sortOrder: 4, active: true },
+    { label: "Apprentice", sortOrder: 3, active: false },
+    { label: "Groundman / Operator", sortOrder: 4, active: false },
   ]);
 
   logger.info("Seed complete.");

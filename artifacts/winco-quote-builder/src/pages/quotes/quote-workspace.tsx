@@ -1149,7 +1149,7 @@ function CrewTab({
       return;
     }
     try {
-      await addLineman.mutateAsync({
+      const result = await addLineman.mutateAsync({
         id: quoteId,
         data: {
           localId: cfg.localId,
@@ -1163,11 +1163,20 @@ function CrewTab({
         },
       });
       onChanged();
-      toast({
-        title: "Crew added to quote",
-        description:
-          "Customer-facing lineman line items were created from the configured crew.",
-      });
+      const warnings = result?.warnings ?? [];
+      if (warnings.length) {
+        toast({
+          title: "Crew added — check rate coverage",
+          description: warnings.join(" "),
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Crew added to quote",
+          description:
+            "Customer-facing lineman line items were created from the configured crew.",
+        });
+      }
     } catch (e) {
       toast({
         title: "Failed to add crew",

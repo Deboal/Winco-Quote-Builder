@@ -294,6 +294,19 @@ function buildHtml(
             </tr>`,
             )
             .join("");
+          // For per-week sections (weekly + lineman) show the extension math
+          // explicitly: per-week subtotal × this year's weeks = extended total.
+          // Mobilization is one-time, so it shows only its single total.
+          const extended =
+            sec.section === "weekly"
+              ? yr.weeklyTotal
+              : sec.section === "lineman"
+                ? yr.linemanTotal
+                : null;
+          const extRow =
+            extended != null
+              ? `<tr class="subtotal-ext"><td colspan="3">&times; ${round2(yr.weeks)} weeks on project</td><td class="num">$${money(extended)}</td></tr>`
+              : "";
           return `
           <table class="rate-table">
             <thead>
@@ -305,7 +318,8 @@ function buildHtml(
             </thead>
             <tbody>${rows}</tbody>
             <tfoot>
-              <tr class="subtotal"><td colspan="3">${footerLabel}</td><td class="num">$${money(sec.subtotal)}</td></tr>
+              <tr class="subtotal"><td colspan="3">${footerLabel} (per week)</td><td class="num">$${money(sec.subtotal)}</td></tr>
+              ${extRow}
             </tfoot>
           </table>`;
         })
@@ -584,13 +598,26 @@ export async function generateExcel(
           : sec.section === "mobdemob"
             ? "Estimated Total"
             : "Lineman Crew Total";
-      ws.getCell(r, 1).value = footLabel;
+      const isPerWeek = sec.section === "weekly" || sec.section === "lineman";
+      ws.getCell(r, 1).value = isPerWeek ? `${footLabel} (per week)` : footLabel;
       ws.getCell(r, 1).font = { bold: true };
       ws.mergeCells(r, 1, r, 3);
       ws.getCell(r, 4).value = sec.subtotal;
       ws.getCell(r, 4).numFmt = currency;
       ws.getCell(r, 4).font = { bold: true };
       r += 1;
+      // Extension math: per-week subtotal × this year's weeks = extended total.
+      if (isPerWeek) {
+        const extended =
+          sec.section === "weekly" ? yr.weeklyTotal : yr.linemanTotal;
+        ws.getCell(r, 1).value = `× ${round2(yr.weeks)} weeks on project`;
+        ws.getCell(r, 1).font = { bold: true };
+        ws.mergeCells(r, 1, r, 3);
+        ws.getCell(r, 4).value = extended;
+        ws.getCell(r, 4).numFmt = currency;
+        ws.getCell(r, 4).font = { bold: true };
+        r += 1;
+      }
     }
     if (quote.showProjectTotal) {
       const pt = ws.getCell(r, 1);

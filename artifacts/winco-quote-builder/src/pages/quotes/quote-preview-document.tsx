@@ -262,9 +262,22 @@ export function QuotePreviewDocument({
                     <tr className="bg-gray-100 font-bold">
                       <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
                         {sectionFooterLabel(sec)}
+                        {sec.section !== "mobdemob" ? " (per week)" : ""}
                       </td>
                       <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(sec.subtotal)}</td>
                     </tr>
+                    {sec.section !== "mobdemob" && (
+                      <tr className="bg-gray-50 font-bold">
+                        <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
+                          × {round2(yr.weeks ?? 1)} weeks on project
+                        </td>
+                        <td className="px-3 py-1.5 border border-gray-300 text-right">
+                          {formatCurrency(
+                            sec.section === "weekly" ? yr.weeklyTotal : (yr.linemanTotal ?? 0),
+                          )}
+                        </td>
+                      </tr>
+                    )}
                   </tfoot>
                 </table>
               ))}

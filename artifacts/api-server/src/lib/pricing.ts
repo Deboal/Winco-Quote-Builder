@@ -100,6 +100,41 @@ function normHours(h: number): number {
   return h > 0 ? h : DEFAULT_AVG_HOURS;
 }
 
+// Allocate a per-aircraft (or any) total across the project years in proportion
+// to each year's share of the project weeks, summing exactly to `total`. The
+// final year absorbs the rounding remainder so the parts always reconstitute
+// the whole. For the default aircraft (weeks == project weeks) this yields each
+// year's project-week count exactly.
+function allocateByYearShare(
+  total: number,
+  yearWeeks: Map<number, number>,
+  totalWeeks: number,
+): Map<number, number> {
+  const years = [...yearWeeks.keys()].sort((a, b) => a - b);
+  const result = new Map<number, number>();
+  if (years.length === 0) return result;
+  if (totalWeeks <= 0) {
+    for (const y of years) result.set(y, 0);
+    return result;
+  }
+  let assigned = 0;
+  for (let i = 0; i < years.length; i++) {
+    const y = years[i];
+    if (i === years.length - 1) {
+      result.set(y, round2(total - assigned));
+    } else {
+      // Use the raw per-year week share (never min-1 here): a year with zero
+      // weeks must receive a zero allocation, or trailing/empty years would be
+      // overcharged with phantom weeks and the parts would exceed the whole.
+      const share = Math.max(0, yearWeeks.get(y) ?? 0);
+      const v = round2(total * (share / totalWeeks));
+      result.set(y, v);
+      assigned += v;
+    }
+  }
+  return result;
+}
+
 export async function getScheduleRateMap(
   scheduleId: number,
 ): Promise<{ scheduleName: string; rates: Map<string, Map<number, number>> }> {
@@ -136,7 +171,8 @@ export async function generateStandardLines(
   startYear: number,
   numYears: number,
   aircraft: QuoteAircraftSpec[],
-  projectWeeks: number,
+  yearWeeks: Map<number, number>,
+  totalWeeks: number,
   crewSize?: number | null,
   linemanCount?: number | null,
   truckCount?: number | null,
@@ -153,15 +189,29 @@ export async function generateStandardLines(
   }
 
   const { scheduleName, rates } = await getScheduleRateMap(scheduleId);
-  const projWeeks = normWeeks(projectWeeks);
+  // Per-aircraft weeks split across the project years (proportional to each
+  // year's share of the project weeks), so a multi-year job carries only that
+  // year's weeks on each line instead of the full project duration every year.
+  const acAlloc = aircraft.map((ac) =>
+    allocateByYearShare(normWeeks(ac.weeksOnProject), yearWeeks, totalWeeks),
+  );
   const lines: GeneratedLine[] = [];
   for (let y = 0; y < numYears; y++) {
     const year = startYear + y;
+    // Raw per-year weeks (NOT min-1): a calendar year that the project does not
+    // actually span should contribute zero. Skip such trailing/empty years
+    // entirely so they don't emit phantom $0 lines, but always keep the start
+    // year (it carries the one-time mobilization).
+    const yearW = Math.max(0, yearWeeks.get(year) ?? 0);
+    if (year !== startYear && yearW <= 0) continue;
     let sort = 0;
     // Shared mob + crew/per-diem/trailer lines. Extension is the per-week (or
     // one-time, for mob) base amount; the project/year totals apply each line's
     // own `weeks` factor exactly once. Mob lines are never multiplied by weeks.
     for (const def of STANDARD_SHARED_OUTLINE) {
+      // Mobilization / demobilization is a one-time project cost: emit it only
+      // for the first project year so it is not duplicated onto every year.
+      if (def.section === "mobdemob" && year !== startYear) continue;
       const units = resolveUnits(def);
       const rate = rates.get(def.itemKey)?.get(year) ?? 0;
       const extension = round2(def.timeDistance * units * rate);
@@ -176,18 +226,19 @@ export async function generateStandardLines(
         sourceNote: `${scheduleName} ${year} · ${def.itemKey}${def.noteSuffix ? ` · ${def.noteSuffix}` : ""}`,
         sortOrder: sort++,
         weeksApplied: false,
-        weeks: def.section === "mobdemob" ? 1 : projWeeks,
+        weeks: def.section === "mobdemob" ? 1 : yearW,
         unit: def.unit,
         noun: def.noun,
       });
     }
     // Per-aircraft weekly + flight-hour lines. Extension is per-week (weeks are
     // NOT baked into the Time/Dist or Units columns); each aircraft carries its
-    // own `weeks` factor, applied once in the totals.
+    // own per-year `weeks` factor, applied once in the totals.
     const weeklyRate = rates.get("weekly_ac")?.get(year) ?? 0;
     const hourlyRate = rates.get("ac_hourly")?.get(year) ?? 0;
-    for (const ac of aircraft) {
-      const weeks = normWeeks(ac.weeksOnProject);
+    for (let acIdx = 0; acIdx < aircraft.length; acIdx++) {
+      const ac = aircraft[acIdx];
+      const weeks = Math.max(0, acAlloc[acIdx].get(year) ?? 0);
       const avgHours = normHours(ac.avgHoursPerWeek);
       lines.push({
         year,
@@ -271,6 +322,8 @@ export async function generateLargeProjectLines(
   marginTierId: number | null,
   startYear: number,
   numYears: number,
+  yearWeeks: Map<number, number>,
+  totalWeeks: number,
 ): Promise<GeneratedLinesResult> {
   if (marginTierId == null) {
     return {
@@ -319,14 +372,25 @@ export async function generateLargeProjectLines(
     priceable.push(ac);
   }
 
+  // Per-aircraft weeks split across the project years so each year's lines carry
+  // only that year's weeks instead of the full project duration every year.
+  const acAlloc = priceable.map((ac) =>
+    allocateByYearShare(normWeeks(ac.weeksOnProject), yearWeeks, totalWeeks),
+  );
+
   const lines: GeneratedLine[] = [];
   for (let y = 0; y < numYears; y++) {
     const year = startYear + y;
+    // Skip trailing/empty calendar years (zero weeks) so they don't emit
+    // phantom $0 lines; keep the start year regardless.
+    const yearW = Math.max(0, yearWeeks.get(year) ?? 0);
+    if (year !== startYear && yearW <= 0) continue;
     let sort = 0;
-    for (const ac of priceable) {
+    for (let acIdx = 0; acIdx < priceable.length; acIdx++) {
+      const ac = priceable[acIdx];
       const rate = await computeLargeProjectRate(ac.aircraftId!, year, tier.margin);
       if (!rate) continue;
-      const weeks = normWeeks(ac.weeksOnProject);
+      const weeks = Math.max(0, acAlloc[acIdx].get(year) ?? 0);
       const avgHours = normHours(ac.avgHoursPerWeek);
       const note = `Large project: ${ac.aircraftName} / ${tier.label} margin`;
       lines.push({
@@ -382,6 +446,77 @@ export function deriveSchedule(
   const daysInclusive = Math.floor((e.getTime() - s.getTime()) / dayMs) + 1;
   const weeks = Math.round(Math.max(0, daysInclusive) / 7);
   return { startYear, numYears, weeks: weeks > 0 ? weeks : undefined };
+}
+
+// Split the total project weeks across each calendar year by how many weeks of
+// the start/end date range actually fall in that year. The per-year counts sum
+// EXACTLY to the total project weeks (the last year absorbs any rounding
+// remainder). When dates are missing/unparseable it falls back to an even split
+// (remainder on the last year). Single-year quotes get the full total on the
+// start year, so single-year totals are unchanged.
+export function splitWeeksByYear(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+  startYear: number,
+  numYears: number,
+  totalWeeks: number,
+): Map<number, number> {
+  const total = normWeeks(totalWeeks);
+  const years: number[] = [];
+  for (let y = 0; y < Math.max(1, numYears); y++) years.push(startYear + y);
+  const result = new Map<number, number>();
+  if (years.length <= 1) {
+    result.set(years[0], round2(total));
+    return result;
+  }
+
+  const s = startDate ? new Date(startDate) : null;
+  const e = endDate ? new Date(endDate) : null;
+  const datesValid =
+    s != null &&
+    e != null &&
+    !Number.isNaN(s.getTime()) &&
+    !Number.isNaN(e.getTime()) &&
+    e.getTime() >= s.getTime();
+
+  if (datesValid) {
+    const dayMs = 86_400_000;
+    let prevCum = 0;
+    for (let i = 0; i < years.length; i++) {
+      const year = years[i];
+      if (i === years.length - 1) {
+        result.set(year, round2(Math.max(0, total - prevCum)));
+        break;
+      }
+      // Weeks completed through Dec 31 of this calendar year.
+      const yearEnd = new Date(Date.UTC(year, 11, 31));
+      const clampEnd = e!.getTime() < yearEnd.getTime() ? e! : yearEnd;
+      const daysThrough = Math.max(
+        0,
+        Math.floor((clampEnd.getTime() - s!.getTime()) / dayMs) + 1,
+      );
+      let cum = Math.round(daysThrough / 7);
+      if (cum > total) cum = total;
+      if (cum < prevCum) cum = prevCum;
+      result.set(year, round2(cum - prevCum));
+      prevCum = cum;
+    }
+    return result;
+  }
+
+  // No usable dates: even split with the remainder on the last year.
+  let assigned = 0;
+  for (let i = 0; i < years.length; i++) {
+    const year = years[i];
+    if (i === years.length - 1) {
+      result.set(year, round2(Math.max(0, total - assigned)));
+    } else {
+      const v = round2(total / years.length);
+      result.set(year, v);
+      assigned += v;
+    }
+  }
+  return result;
 }
 
 // Build a single default aircraft spec for a quote, matching the quote's
@@ -481,6 +616,13 @@ export interface LinemanComputeOutput {
   lines: LinemanClassResult[];
   crewWeeklyCost: number;
   crewWeeklySell: number;
+  // The rate year actually applied (null when no rate years exist and the
+  // legacy local fields were used).
+  rateYear: number | null;
+  // True only when an exact rate year was populated for the requested `year`.
+  // False means pricing fell back to an earlier/later year or the legacy local,
+  // so callers can flag that the requested year has no populated rates.
+  requestedYearMatched: boolean;
 }
 
 export async function computeLineman(
@@ -650,5 +792,8 @@ export async function computeLineman(
     lines,
     crewWeeklyCost: round2(crewWeeklyCost),
     crewWeeklySell: round2(crewWeeklySell),
+    rateYear: rateYear?.year ?? null,
+    requestedYearMatched:
+      year != null && rateYear != null && rateYear.year === year,
   };
 }

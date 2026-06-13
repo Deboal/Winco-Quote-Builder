@@ -52,6 +52,7 @@ import {
   generateLargeProjectLines,
   computeLineman,
   deriveSchedule,
+  splitWeeksByYear,
   resolveAircraftSpecs,
   buildDefaultAircraftSpec,
   DEFAULT_AVG_HOURS,
@@ -359,6 +360,18 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
   // Load this quote's aircraft (synthesizing a default for legacy quotes).
   const specs = await resolveAircraftSpecs(quote);
 
+  // Split the project weeks across each calendar year so multi-year quotes carry
+  // only that year's weeks on each line instead of the full project duration.
+  const totalWeeks =
+    quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1;
+  const yearWeeks = splitWeeksByYear(
+    quote.startDate,
+    quote.endDate,
+    quote.startYear,
+    quote.numYears,
+    totalWeeks,
+  );
+
   let lines = [] as Awaited<ReturnType<typeof generateStandardLines>>;
   const warnings: string[] = [];
   if (quote.pricingPath === "standard") {
@@ -380,7 +393,8 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       quote.startYear,
       quote.numYears,
       specs,
-      quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1,
+      yearWeeks,
+      totalWeeks,
       quote.crewSize,
       quote.linemanCount,
       quote.truckCount,
@@ -400,6 +414,8 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       marginTierId,
       quote.startYear,
       quote.numYears,
+      yearWeeks,
+      totalWeeks,
     );
     lines = result.lines;
     warnings.push(...result.warnings);
@@ -739,14 +755,10 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
     res.status(400).json({ error: "At least one crew line is required" });
     return;
   }
-  const computed = await computeLineman(
-    body.localId,
-    body.crew,
-    body.targetMargin ?? 0.25,
-    body.toolingPerHour ?? 0,
-    coerceOt(body.otConfigOverride),
-    body.year,
-  );
+  const margin = body.targetMargin ?? 0.25;
+  const tooling = body.toolingPerHour ?? 0;
+  const ot = coerceOt(body.otConfigOverride);
+
   const [local] = await db
     .select()
     .from(localsTable)
@@ -755,14 +767,65 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
   const localName = local?.name ?? `Local ${body.localId}`;
 
   const [linemanQuote] = await db
-    .select({ weeksOnProject: quotesTable.weeksOnProject })
+    .select({
+      startDate: quotesTable.startDate,
+      endDate: quotesTable.endDate,
+      startYear: quotesTable.startYear,
+      numYears: quotesTable.numYears,
+      weeksOnProject: quotesTable.weeksOnProject,
+    })
     .from(quotesTable)
     .where(eq(quotesTable.id, params.data.id))
     .limit(1);
-  const linemanWeeks =
+
+  // Apply the crew to every project year, pulling each year's rates and weeks.
+  const startYear = linemanQuote?.startYear ?? body.year;
+  const numYears = Math.max(1, linemanQuote?.numYears ?? 1);
+  const totalWeeks =
     linemanQuote?.weeksOnProject && linemanQuote.weeksOnProject > 0
       ? linemanQuote.weeksOnProject
       : 1;
+  const yearWeeks = splitWeeksByYear(
+    linemanQuote?.startDate,
+    linemanQuote?.endDate,
+    startYear,
+    numYears,
+    totalWeeks,
+  );
+  const projectYears: number[] = [];
+  for (let i = 0; i < numYears; i++) projectYears.push(startYear + i);
+
+  // Compute crew pricing once per project year so each year pulls that year's
+  // union rates; flag any year without a populated rate year or with a
+  // classification missing a wage for that year (instead of silently $0/wrong).
+  const perYear = new Map<number, Awaited<ReturnType<typeof computeLineman>>>();
+  const warnings: string[] = [];
+  for (const yr of projectYears) {
+    const c = await computeLineman(body.localId, body.crew, margin, tooling, ot, yr);
+    perYear.set(yr, c);
+    // Don't warn about rate coverage for trailing/empty calendar years (zero
+    // weeks): they contribute no crew lines, so a warning would be noise.
+    const yrWeeks = Math.max(0, yearWeeks.get(yr) ?? 0);
+    if (yr !== startYear && yrWeeks <= 0) continue;
+    if (!c.requestedYearMatched) {
+      const used =
+        c.rateYear != null
+          ? `the ${c.rateYear} rate schedule`
+          : "the local's legacy rates";
+      warnings.push(
+        `${localName} has no rate year populated for ${yr}; ${yr} crew pricing used ${used}.`,
+      );
+    }
+    const zeroWage = c.lines.filter((l) => l.wage === 0).map((l) => l.label);
+    if (zeroWage.length > 0) {
+      warnings.push(
+        `${localName} has no ${yr} wage for ${zeroWage.join(", ")}; those crew lines price at $0 for ${yr}.`,
+      );
+    }
+  }
+  // The first project year anchors the internal cost/margin detail rows; the
+  // customer-facing line items below carry each year's own pricing + weeks.
+  const anchor = perYear.get(startYear) ?? perYear.get(projectYears[0])!;
 
   const scheduleSnapshot = body.schedule
     ? {
@@ -803,7 +866,10 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
         );
     }
 
-    for (const line of computed.lines) {
+    // One internal detail row per classification (first-year cost/margin),
+    // capturing classification -> detail id so every year's line items link to it.
+    const detailIdByClass = new Map<number, number>();
+    for (const line of anchor.lines) {
       const [detail] = await tx
         .insert(quoteLinemanDetailTable)
         .values({
@@ -811,7 +877,7 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
           localId: body.localId,
           classificationId: line.classificationId,
           qty: line.qty,
-          otConfigSnapshot: coerceOt(body.otConfigOverride) ?? local?.otConfig ?? null,
+          otConfigSnapshot: ot ?? local?.otConfig ?? null,
           scheduleSnapshot,
           costPerHr: line.costPerHr,
           sellPerHr: line.sellPerHr,
@@ -820,20 +886,34 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
           realizedMargin: line.realizedMargin,
         })
         .returning();
-      await tx.insert(quoteLineItemsTable).values({
-        quoteId: params.data.id,
-        year: body.year,
-        section: "lineman",
-        label: `${line.label} x${line.qty} (${localName})`,
-        timeDistance: 1,
-        units: line.qty,
-        rate: line.qty > 0 ? round2(line.weeklySell / line.qty) : line.weeklySell,
-        extension: line.weeklySell,
-        sourceNote: `lineman-detail:${detail.id}`,
-        sortOrder: line.classificationId,
-        weeks: linemanWeeks,
-        isCustom: true,
-      });
+      detailIdByClass.set(line.classificationId, detail.id);
+    }
+
+    // Customer-facing line items per project year at that year's rates + weeks.
+    for (const yr of projectYears) {
+      const c = perYear.get(yr)!;
+      // Raw per-year weeks (NOT min-1): skip trailing/empty calendar years so
+      // they don't add phantom $0 crew lines; always keep the start year.
+      const w = Math.max(0, yearWeeks.get(yr) ?? 0);
+      if (yr !== startYear && w <= 0) continue;
+      for (const line of c.lines) {
+        const detailId = detailIdByClass.get(line.classificationId);
+        if (detailId == null) continue;
+        await tx.insert(quoteLineItemsTable).values({
+          quoteId: params.data.id,
+          year: yr,
+          section: "lineman",
+          label: `${line.label} x${line.qty} (${localName})`,
+          timeDistance: 1,
+          units: line.qty,
+          rate: line.qty > 0 ? round2(line.weeklySell / line.qty) : line.weeklySell,
+          extension: line.weeklySell,
+          sourceNote: `lineman-detail:${detailId}`,
+          sortOrder: line.classificationId,
+          weeks: w,
+          isCustom: true,
+        });
+      }
     }
     await tx
       .update(quotesTable)
@@ -844,10 +924,10 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
     action: "UPDATE",
     tableName: "quote_lineman_detail",
     recordId: params.data.id,
-    newValue: { local: localName, crewWeeklySell: computed.crewWeeklySell },
+    newValue: { local: localName, crewWeeklySell: anchor.crewWeeklySell },
   });
   const envelope = await buildQuoteEnvelope(params.data.id);
-  res.status(201).json(envelope);
+  res.status(201).json({ ...envelope, warnings });
 });
 
 router.delete("/quote-lineman-detail/:id", requireEditor, async (req, res) => {
