@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/command";
 import { ArrowLeft, Loader2, Save, ChevronsUpDown } from "lucide-react";
 import { Link } from "wouter";
-import { cn } from "@/lib/utils";
+import { useToast } from "@/hooks/use-toast";
 
 const newQuoteSchema = z
   .object({
@@ -191,6 +191,7 @@ export default function NewQuote() {
   const [_, setLocation] = useLocation();
   const createQuote = useCreateQuote();
   const { data: customers = [] } = useListQuoteCustomers();
+  const { toast } = useToast();
 
   const form = useForm<z.infer<typeof newQuoteSchema>>({
     resolver: zodResolver(newQuoteSchema),
@@ -241,8 +242,16 @@ export default function NewQuote() {
     try {
       const result = await createQuote.mutateAsync({ data });
       setLocation(`/quotes/${result.quote.id}`);
-    } catch {
-      // Error handled by global query client
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : "Something went wrong creating the quote. Please try again.";
+      toast({
+        variant: "destructive",
+        title: "Couldn't create the workspace",
+        description: message,
+      });
     }
   }
 

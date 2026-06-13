@@ -135,6 +135,12 @@ async function ensureQuoteStalenessColumns(): Promise<void> {
   );
 }
 
+async function ensureLinemanDetailColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "quote_lineman_detail" ADD COLUMN IF NOT EXISTS "schedule_snapshot" jsonb;`,
+  );
+}
+
 async function ensureLineItemColumns(): Promise<void> {
   const { rows } = await pool.query(
     `SELECT 1 FROM information_schema.columns WHERE table_name = 'quote_line_items' AND column_name = 'weeks';`,
@@ -211,6 +217,11 @@ async function main(): Promise<void> {
     await ensureQuoteStalenessColumns();
   } catch (err) {
     logger.error({ err }, "Failed to ensure quote staleness columns");
+  }
+  try {
+    await ensureLinemanDetailColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure lineman detail columns");
   }
   try {
     await ensureLineItemColumns();
