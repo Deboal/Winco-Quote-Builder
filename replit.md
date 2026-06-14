@@ -8,6 +8,7 @@ A web app for Winco Powerline Services to build, confirm, and produce quotes for
 - `pnpm --filter @workspace/winco-quote-builder run dev` — run the web frontend
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
+- `pnpm --filter @workspace/api-server run test` — run the golden regression test suite (also wired as the `test` root script and registered as a CI validation step that gates merges)
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `SOURCE_DATABASE_URL=<dev/test url> TARGET_DATABASE_URL=<prod url> pnpm --filter @workspace/scripts run copy-config-to-prod` — copy config + user accounts from test into production (see "Publishing" below)
