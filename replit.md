@@ -12,7 +12,7 @@ A web app for Winco Powerline Services to build, confirm, and produce quotes for
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `SOURCE_DATABASE_URL=<dev/test url> TARGET_DATABASE_URL=<prod url> pnpm --filter @workspace/scripts run copy-config-to-prod` — copy config + user accounts from test into production (see "Publishing" below)
-- `SOURCE_DATABASE_URL=<dev/test url> TARGET_DATABASE_URL=<prod url> QUOTE_ID=<id> pnpm --filter @workspace/scripts run copy-quote-to-prod` — copy ONE specific quote (+ its aircraft, line items, lineman detail, documents) into production; run AFTER copy-config-to-prod (see "Publishing" below)
+- `SOURCE_DATABASE_URL=<dev/test url> TARGET_DATABASE_URL=<prod url> QUOTE_ID=<id> [AS_NEW=1] pnpm --filter @workspace/scripts run copy-quote-to-prod` — copy ONE specific quote (+ its aircraft, line items, lineman detail, documents) into production; run AFTER copy-config-to-prod. Add `AS_NEW=1` when production already contains other quotes — it inserts under a fresh id (keeping the quote number) instead of overwriting by id (see "Publishing" below)
 - Required env: `DATABASE_URL` — Postgres connection string; `SESSION_SECRET` — required in production (server refuses to boot without it)
 - Optional env: `RESEND_API_KEY` — enables the quote email feature (the email route errors clearly until set)
 - Seeded admin login: `admin@winco.com` / `winco123`
@@ -47,7 +47,7 @@ A web app for Winco Powerline Services to build, confirm, and produce quotes for
 
 ## Publishing (carry test setup into production)
 
-Production runs against its own separate, empty database. On first boot the server creates the schema and seeds **default** rows (default aircraft, rate schedule, locals, `admin@winco.com`, etc.). To populate production with the real test setup instead of those defaults:
+Production runs against its **own separate database** (a Neon instance — `neondb`), distinct from the dev/test database (Replit Helium — `heliumdb`). They are NOT the same database and they DIVERGE: production is the live app and accumulates its own real quotes as the team uses it, so it is generally **not empty** and its quote ids will not line up with dev. (Treat the agent's view of production as **read-only** — `executeSql(environment:"production")` reads a replica; writing requires the production connection string supplied explicitly as `TARGET_DATABASE_URL`.) On first boot the server creates the schema and seeds **default** rows (default aircraft, rate schedule, locals, `admin@winco.com`, etc.). To populate a freshly-seeded production with the real test setup instead of those defaults:
 
 1. **Publish/deploy once** so production creates its schema and boots (this also seeds the defaults).
 2. **Run the copy script** with both connection strings set explicitly:
@@ -70,11 +70,15 @@ QUOTE_ID=<id> \
 pnpm --filter @workspace/scripts run copy-quote-to-prod
 ```
 
-This copies just that quote and its `quote_aircraft`, `quote_line_items`, `quote_lineman_detail`, and `quote_documents`, preserving ids/links. The produced PDF/Excel live in the repl's shared object-storage bucket (same id in dev and production), so the copied document rows are downloadable in production without re-producing. If a download 404s (production on a different bucket), open the quote in the published app and click **Produce** to regenerate the documents into production storage.
+This copies just that quote and its `quote_aircraft`, `quote_line_items`, `quote_lineman_detail`, and `quote_documents`. The produced PDF/Excel live in the repl's shared object-storage bucket (same id in dev and production), so the copied document rows are downloadable in production without re-producing. If a download 404s (production on a different bucket), open the quote in the published app and click **Produce** to regenerate the documents into production storage.
+
+**Two modes** (production is a live DB with its own quotes, so the id you copy is usually already taken by a *different* production quote):
+- **`AS_NEW=1` (use this against live production):** inserts the quote under a FRESH primary key allocated from each quote table's current `MAX(id)`, remapping all child rows and any `lineman-detail:<id>` `sourceNote` links, while **keeping the original `quote_number`**. Nothing existing is touched or overwritten. Refuses if a quote with the same `quote_number` already exists in the target (so it never creates duplicates).
+- **default / overwrite-by-id (only for a freshly seeded, empty production):** inserts with the ORIGINAL primary keys, deleting any rows already at that id first. Do NOT use this against a populated production database — it would overwrite whatever quote currently occupies that id.
 
 Notes on the quote copy:
 - Must run **after** `copy-config-to-prod` — the quote references config rows (rate schedule, margin tier, locals, classifications, aircraft, created-by user) by id. The script pre-checks the rate schedule / margin tier exist in the target and refuses with a clear message if config is missing.
-- Same safety guards as the config copy: requires BOTH connection strings, refuses same-database, single transaction (rollback on failure), idempotent (re-running replaces only that quote's rows and resets the quote-table identity sequences).
+- Same safety guards as the config copy: requires BOTH connection strings, refuses same-database, single transaction (rollback on failure), resets the quote-table identity sequences afterward.
 
 Notes:
 - The script replaces the seeded defaults (clears the config/user tables, then inserts the test rows with their original primary keys and resets identity sequences) — no duplicate aircraft, no leftover seed admin.
