@@ -37,7 +37,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -781,26 +780,36 @@ export default function QuoteWorkspace() {
                       <CardDescription>Controls what appears in the produced PDF and Excel.</CardDescription>
                     </CardHeader>
                     <CardContent>
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="space-y-0.5">
-                          <Label htmlFor="show-project-total">Show project total</Label>
-                          <p className="text-xs text-muted-foreground">
-                            When off, only per-section subtotals appear — use for TBD-duration quotes.
-                          </p>
-                        </div>
-                        <Switch
-                          id="show-project-total"
-                          checked={quote.showProjectTotal}
-                          onCheckedChange={async (checked) => {
+                      <div className="space-y-1.5">
+                        <Label htmlFor="quote-type">Quote type</Label>
+                        <Select
+                          value={quote.quoteType ?? "project_total"}
+                          onValueChange={async (value) => {
                             try {
-                              await updateQuote.mutateAsync({ id: quoteId, data: { showProjectTotal: checked } });
+                              await updateQuote.mutateAsync({
+                                id: quoteId,
+                                data: { quoteType: value as "project_total" | "weekly_indicative" },
+                              });
                               queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
                             } catch {
                               toast({ title: "Failed to update setting", variant: "destructive" });
                             }
                           }}
                           disabled={updateQuote.isPending}
-                        />
+                        >
+                          <SelectTrigger id="quote-type">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="project_total">Full project total</SelectItem>
+                            <SelectItem value="weekly_indicative">Per-week (indicative)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          {(quote.quoteType ?? "project_total") === "weekly_indicative"
+                            ? "Shows an indicative weekly cost only — no project subtotal or grand total."
+                            : "Shows extended weekly costs, a per-year project subtotal, and a grand total."}
+                        </p>
                       </div>
                     </CardContent>
                   </Card>

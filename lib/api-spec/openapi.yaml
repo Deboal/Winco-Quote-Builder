@@ -1910,6 +1910,7 @@ components:
         startYear: { type: integer }
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
+        quoteType: { type: string, enum: [project_total, weekly_indicative] }
         rateScheduleId: { type: ["integer", "null"] }
         marginTierId: { type: ["integer", "null"] }
         weeksOnProject: { type: ["number", "null"] }
@@ -1949,6 +1950,7 @@ components:
         startYear: { type: integer }
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
+        quoteType: { type: string, enum: [project_total, weekly_indicative] }
         rateScheduleId: { type: integer }
         marginTierId: { type: integer }
         weeksOnProject: { type: number }
@@ -1980,6 +1982,7 @@ components:
         startYear: { type: integer }
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
+        quoteType: { type: string, enum: [project_total, weekly_indicative] }
         rateScheduleId: { type: integer }
         marginTierId: { type: integer }
         weeksOnProject: { type: number }
@@ -1989,7 +1992,6 @@ components:
         mobTruckMiles: { type: integer }
         mobPerDiemDays: { type: integer }
         mobLinemanHours: { type: integer }
-        showProjectTotal: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: string }
         customerLogoPath: { type: ["string", "null"] }

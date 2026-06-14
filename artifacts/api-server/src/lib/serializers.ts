@@ -237,6 +237,7 @@ export const mapQuote = (r: QuoteRow) => ({
   startYear: r.startYear,
   numYears: r.numYears,
   pricingPath: r.pricingPath,
+  quoteType: r.quoteType,
   rateScheduleId: r.rateScheduleId ?? null,
   marginTierId: r.marginTierId ?? null,
   weeksOnProject: r.weeksOnProject ?? null,

@@ -229,7 +229,8 @@ export function QuotePreviewDocument({
           preview.years.map((yr) => (
             <div key={yr.year} className="space-y-2">
               <div className="bg-[#FCB033] text-[#212934] font-extrabold px-3 py-2 text-base tracking-wide">
-                {yr.year} PROJECT ESTIMATE — {round2(yr.weeks ?? 1)} weeks on project
+                {yr.year} PROJECT ESTIMATE
+                {displayProjectTotal ? ` — ${round2(yr.weeks ?? 1)} weeks on project` : ""}
               </div>
               {yr.sections.map((sec) => (
                 <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs">
@@ -266,7 +267,7 @@ export function QuotePreviewDocument({
                       </td>
                       <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(sec.subtotal)}</td>
                     </tr>
-                    {sec.section !== "mobdemob" && (
+                    {sec.section !== "mobdemob" && displayProjectTotal && (
                       <tr className="bg-gray-50 font-bold">
                         <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
                           × {round2(yr.weeks ?? 1)} weeks on project
@@ -298,10 +299,12 @@ export function QuotePreviewDocument({
         )}
 
         {/* Grand total */}
-        <div className="bg-[#212934] text-white p-4 rounded-lg flex justify-between items-center">
-          <span className="text-lg font-bold">Grand Total</span>
-          <span className="text-2xl font-bold text-[#FCB033]">{formatCurrency(preview.grandTotal)}</span>
-        </div>
+        {displayProjectTotal && (
+          <div className="bg-[#212934] text-white p-4 rounded-lg flex justify-between items-center">
+            <span className="text-lg font-bold">Grand Total</span>
+            <span className="text-2xl font-bold text-[#FCB033]">{formatCurrency(preview.grandTotal)}</span>
+          </div>
+        )}
 
         {/* Terms */}
         <div>

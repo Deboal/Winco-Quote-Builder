@@ -57,6 +57,9 @@ const newQuoteSchema = z
     endDate: z.string().optional(),
     estimatedWeeks: z.coerce.number().optional(),
     pricingPath: z.nativeEnum(QuoteInputPricingPath),
+    quoteType: z
+      .enum(["project_total", "weekly_indicative"])
+      .default("project_total"),
     crewSize: z.coerce.number().int().min(1).default(6),
     linemanCount: z.coerce.number().int().min(0).default(4),
     truckCount: z.coerce.number().int().min(0).default(3),
@@ -206,6 +209,7 @@ export default function NewQuote() {
       endDate: "",
       estimatedWeeks: undefined,
       pricingPath: QuoteInputPricingPath.standard,
+      quoteType: "project_total",
       crewSize: 6,
       linemanCount: 4,
       truckCount: 3,
@@ -505,6 +509,33 @@ export default function NewQuote() {
                       </Select>
                       <FormDescription>
                         Standard uses pre-defined rate schedules. Large Project uses built-up costs from aircraft + margin.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="quoteType"
+                  render={({ field }) => (
+                    <FormItem className="col-span-1 md:col-span-2">
+                      <FormLabel>Quote Type</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="project_total">Full project total</SelectItem>
+                          <SelectItem value="weekly_indicative">Per-week (indicative)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        {field.value === "weekly_indicative"
+                          ? "Shows an indicative weekly cost only — no project subtotal or grand total."
+                          : "Shows extended weekly costs, a per-year project subtotal, and a grand total. Multi-year quotes always carry a subtotal."}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

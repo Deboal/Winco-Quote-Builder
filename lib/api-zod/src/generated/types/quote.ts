@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { QuotePricingPath } from './quotePricingPath';
+import type { QuoteQuoteType } from './quoteQuoteType';
 import type { QuoteStatus } from './quoteStatus';
 
 export interface Quote {
@@ -46,6 +47,7 @@ export interface Quote {
   startYear: number;
   numYears: number;
   pricingPath: QuotePricingPath;
+  quoteType?: QuoteQuoteType;
   /** @nullable */
   rateScheduleId?: number | null;
   /** @nullable */

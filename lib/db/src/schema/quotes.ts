@@ -35,6 +35,7 @@ export const quotesTable = pgTable("quotes", {
   rateScheduleId: integer("rate_schedule_id"),
   marginTierId: integer("margin_tier_id"),
   weeksOnProject: doublePrecision("weeks_on_project"),
+  quoteType: text("quote_type").notNull().default("project_total"),
   showProjectTotal: boolean("show_project_total").notNull().default(true),
   status: text("status").notNull().default("draft"),
   rateVersionNote: text("rate_version_note"),

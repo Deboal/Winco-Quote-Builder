@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { QuoteUpdatePricingPath } from './quoteUpdatePricingPath';
+import type { QuoteUpdateQuoteType } from './quoteUpdateQuoteType';
 import type { QuoteUpdateStatus } from './quoteUpdateStatus';
 
 export interface QuoteUpdate {
@@ -28,6 +29,7 @@ export interface QuoteUpdate {
   startYear?: number;
   numYears?: number;
   pricingPath?: QuoteUpdatePricingPath;
+  quoteType?: QuoteUpdateQuoteType;
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
@@ -37,7 +39,6 @@ export interface QuoteUpdate {
   mobTruckMiles?: number;
   mobPerDiemDays?: number;
   mobLinemanHours?: number;
-  showProjectTotal?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
   /** @nullable */

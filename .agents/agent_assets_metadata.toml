@@ -12,3 +12,9 @@ id = "yskCRKA_dHKY7uUPLQzWP"
 uri = "file://attached_assets/generated/Irby_Arklahoma_Quote_regenerated.pdf"
 type = "pdf"
 title = "Irby / OGE Arklahoma 2027-2028 Quote (regenerated, WQ-2027-0050)"
+
+[[outputs]]
+id = "4q2oBokYf3RBIYxS1ny7v"
+uri = "file://attached_assets/generated/Irby_Arklahoma_Quote_weekly_indicative.pdf"
+type = "pdf"
+title = "Irby Arklahoma Quote — Per-Week Indicative"

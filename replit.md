@@ -68,6 +68,8 @@ Notes:
 
 Guided multi-step quote workflow with two pricing engines, an embedded Lineman Rate Builder, versioned/cloneable rate tables, PDF + Excel generation matching the Winco format, role-based access (Administrator / Estimator / Viewer), an admin console (DB viewer + audit logs), audit logging, and Resend email delivery.
 
+Each quote has a `quoteType` (orthogonal to pricing engine): **Full project total** (`project_total`, default) shows per-week extension rows, per-year project subtotals, and a grand total; **Per-week indicative** (`weekly_indicative`) shows only per-week section totals (no extension rows, no project subtotal, no grand total). This lets multi-year quotes be issued as weekly-rate indications without a project subtotal. `showProjectTotal` is derived from `quoteType` server-side (never set directly) and applied consistently across the on-screen preview, PDF, and Excel.
+
 ## User preferences
 
 - Auth must be LOCAL session-based, NOT Clerk.

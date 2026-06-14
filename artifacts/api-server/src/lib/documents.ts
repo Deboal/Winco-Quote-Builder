@@ -304,7 +304,7 @@ function buildHtml(
                 ? yr.linemanTotal
                 : null;
           const extRow =
-            extended != null
+            extended != null && quote.showProjectTotal
               ? `<tr class="subtotal-ext"><td colspan="3">&times; ${round2(yr.weeks)} weeks on project</td><td class="num">$${money(extended)}</td></tr>`
               : "";
           return `
@@ -329,8 +329,11 @@ function buildHtml(
           <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)</td><td class="num">$${money(yr.projectTotal)}</td></tr>
         </tfoot></table>`
         : "";
+      const bannerText = quote.showProjectTotal
+        ? `${yr.year} PROJECT ESTIMATE &mdash; ${round2(yr.weeks)} weeks on project`
+        : `${yr.year} PROJECT ESTIMATE`;
       return `
-        <div class="year-banner">${yr.year} PROJECT ESTIMATE &mdash; ${round2(yr.weeks)} weeks on project</div>
+        <div class="year-banner">${bannerText}</div>
         ${sectionTables}
         ${projectTotalRow}`;
     })
@@ -557,7 +560,9 @@ export async function generateExcel(
   const currency = '$#,##0.00';
   for (const yr of preview.years) {
     const banner = ws.getCell(`A${r}`);
-    banner.value = `${yr.year} PROJECT ESTIMATE — ${round2(yr.weeks)} weeks on project`;
+    banner.value = quote.showProjectTotal
+      ? `${yr.year} PROJECT ESTIMATE — ${round2(yr.weeks)} weeks on project`
+      : `${yr.year} PROJECT ESTIMATE`;
     banner.font = { bold: true, size: 13, color: { argb: CHARCOAL } };
     banner.fill = fill(GOLD);
     ws.mergeCells(`A${r}:D${r}`);
@@ -607,7 +612,8 @@ export async function generateExcel(
       ws.getCell(r, 4).font = { bold: true };
       r += 1;
       // Extension math: per-week subtotal × this year's weeks = extended total.
-      if (isPerWeek) {
+      // Suppressed for weekly-indicative quotes (showProjectTotal === false).
+      if (isPerWeek && quote.showProjectTotal) {
         const extended =
           sec.section === "weekly" ? yr.weeklyTotal : yr.linemanTotal;
         ws.getCell(r, 1).value = `× ${round2(yr.weeks)} weeks on project`;

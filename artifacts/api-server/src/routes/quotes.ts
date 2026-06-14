@@ -112,6 +112,7 @@ router.post("/quotes", requireEditor, async (req, res) => {
       startYear,
       numYears,
       pricingPath: body.pricingPath,
+      quoteType: body.quoteType ?? "project_total",
       rateScheduleId: body.rateScheduleId ?? null,
       marginTierId: body.marginTierId ?? null,
       weeksOnProject,
@@ -121,7 +122,9 @@ router.post("/quotes", requireEditor, async (req, res) => {
       mobTruckMiles: body.mobTruckMiles ?? null,
       mobPerDiemDays: body.mobPerDiemDays ?? null,
       mobLinemanHours: body.mobLinemanHours ?? null,
-      showProjectTotal: weeksOnProject != null && weeksOnProject > 0,
+      // Project-total quotes carry a subtotal/grand total; weekly-indicative
+      // quotes show only the per-week section totals.
+      showProjectTotal: (body.quoteType ?? "project_total") === "project_total",
       status: "draft",
       estimateDetails: defaultEstimateDetails,
       createdBy: req.currentUser?.id ?? null,
@@ -242,6 +245,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "startYear",
     "numYears",
     "pricingPath",
+    "quoteType",
     "rateScheduleId",
     "marginTierId",
     "weeksOnProject",
@@ -251,7 +255,6 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "mobTruckMiles",
     "mobPerDiemDays",
     "mobLinemanHours",
-    "showProjectTotal",
     "status",
     "rateVersionNote",
     "customerLogoPath",
@@ -273,14 +276,13 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     if (d.startYear !== undefined) update.startYear = d.startYear;
     if (d.numYears !== undefined) update.numYears = d.numYears;
     if (d.weeks !== undefined) update.weeksOnProject = d.weeks;
-    // Auto-update showProjectTotal when schedule changes, unless explicitly overridden
-    if (body.showProjectTotal === undefined) {
-      const resolvedWeeks = d.weeks ?? (body.weeksOnProject ?? prev.weeksOnProject);
-      update.showProjectTotal = resolvedWeeks != null && resolvedWeeks > 0;
-    }
-  } else if (body.weeksOnProject !== undefined && body.showProjectTotal === undefined) {
-    update.showProjectTotal = body.weeksOnProject > 0;
   }
+  // Quote type is the SOLE source of truth for whether a project total / grand
+  // total is shown: project_total carries it, weekly_indicative shows only
+  // per-week totals. showProjectTotal is always derived, never set directly, and
+  // is recomputed on every patch so schedule edits can't flip it back.
+  const effectiveQuoteType = body.quoteType ?? prev.quoteType;
+  update.showProjectTotal = effectiveQuoteType === "project_total";
   // Bump the pricing-inputs marker only when a field that affects generated
   // line items changes, so the preview-staleness indicator ignores cosmetic
   // edits (customer, contact, signatory, terms, etc.).
@@ -1113,7 +1115,8 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       mobTruckMiles: source.mobTruckMiles,
       mobPerDiemDays: source.mobPerDiemDays,
       mobLinemanHours: source.mobLinemanHours,
-      showProjectTotal: source.showProjectTotal,
+      quoteType: source.quoteType,
+      showProjectTotal: source.quoteType === "project_total",
       status: "draft",
       rateVersionNote: source.rateVersionNote,
       customerLogoPath: source.customerLogoPath,

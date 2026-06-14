@@ -785,6 +785,14 @@ export const QuotePricingPath = {
   large_project: 'large_project',
 } as const;
 
+export type QuoteQuoteType = typeof QuoteQuoteType[keyof typeof QuoteQuoteType];
+
+
+export const QuoteQuoteType = {
+  project_total: 'project_total',
+  weekly_indicative: 'weekly_indicative',
+} as const;
+
 export type QuoteStatus = typeof QuoteStatus[keyof typeof QuoteStatus];
 
 
@@ -832,6 +840,7 @@ export interface Quote {
   startYear: number;
   numYears: number;
   pricingPath: QuotePricingPath;
+  quoteType?: QuoteQuoteType;
   /** @nullable */
   rateScheduleId?: number | null;
   /** @nullable */
@@ -868,6 +877,14 @@ export const QuoteInputPricingPath = {
   large_project: 'large_project',
 } as const;
 
+export type QuoteInputQuoteType = typeof QuoteInputQuoteType[keyof typeof QuoteInputQuoteType];
+
+
+export const QuoteInputQuoteType = {
+  project_total: 'project_total',
+  weekly_indicative: 'weekly_indicative',
+} as const;
+
 export interface QuoteInput {
   customer: string;
   contactName?: string;
@@ -888,6 +905,7 @@ export interface QuoteInput {
   startYear?: number;
   numYears?: number;
   pricingPath: QuoteInputPricingPath;
+  quoteType?: QuoteInputQuoteType;
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
@@ -905,6 +923,14 @@ export type QuoteUpdatePricingPath = typeof QuoteUpdatePricingPath[keyof typeof 
 export const QuoteUpdatePricingPath = {
   standard: 'standard',
   large_project: 'large_project',
+} as const;
+
+export type QuoteUpdateQuoteType = typeof QuoteUpdateQuoteType[keyof typeof QuoteUpdateQuoteType];
+
+
+export const QuoteUpdateQuoteType = {
+  project_total: 'project_total',
+  weekly_indicative: 'weekly_indicative',
 } as const;
 
 export type QuoteUpdateStatus = typeof QuoteUpdateStatus[keyof typeof QuoteUpdateStatus];
@@ -936,6 +962,7 @@ export interface QuoteUpdate {
   startYear?: number;
   numYears?: number;
   pricingPath?: QuoteUpdatePricingPath;
+  quoteType?: QuoteUpdateQuoteType;
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
@@ -945,7 +972,6 @@ export interface QuoteUpdate {
   mobTruckMiles?: number;
   mobPerDiemDays?: number;
   mobLinemanHours?: number;
-  showProjectTotal?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
   /** @nullable */

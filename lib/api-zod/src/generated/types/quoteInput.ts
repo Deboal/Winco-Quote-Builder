@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { QuoteInputPricingPath } from './quoteInputPricingPath';
+import type { QuoteInputQuoteType } from './quoteInputQuoteType';
 
 export interface QuoteInput {
   customer: string;
@@ -27,6 +28,7 @@ export interface QuoteInput {
   startYear?: number;
   numYears?: number;
   pricingPath: QuoteInputPricingPath;
+  quoteType?: QuoteInputQuoteType;
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
