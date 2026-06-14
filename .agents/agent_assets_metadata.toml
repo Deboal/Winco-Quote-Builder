@@ -6,3 +6,9 @@ id = "q_D1CE-x63BNwTY7IBiJy"
 uri = "file://artifacts/winco-demo-video/public/audio/bg_music.mp3"
 type = "audio"
 title = "background music"
+
+[[outputs]]
+id = "yskCRKA_dHKY7uUPLQzWP"
+uri = "file://attached_assets/generated/Irby_Arklahoma_Quote_regenerated.pdf"
+type = "pdf"
+title = "Irby / OGE Arklahoma 2027-2028 Quote (regenerated, WQ-2027-0050)"
