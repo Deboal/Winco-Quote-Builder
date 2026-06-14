@@ -12,6 +12,7 @@ A web app for Winco Powerline Services to build, confirm, and produce quotes for
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `SOURCE_DATABASE_URL=<dev/test url> TARGET_DATABASE_URL=<prod url> pnpm --filter @workspace/scripts run copy-config-to-prod` — copy config + user accounts from test into production (see "Publishing" below)
+- `SOURCE_DATABASE_URL=<dev/test url> TARGET_DATABASE_URL=<prod url> QUOTE_ID=<id> pnpm --filter @workspace/scripts run copy-quote-to-prod` — copy ONE specific quote (+ its aircraft, line items, lineman detail, documents) into production; run AFTER copy-config-to-prod (see "Publishing" below)
 - Required env: `DATABASE_URL` — Postgres connection string; `SESSION_SECRET` — required in production (server refuses to boot without it)
 - Optional env: `RESEND_API_KEY` — enables the quote email feature (the email route errors clearly until set)
 - Seeded admin login: `admin@winco.com` / `winco123`
@@ -57,6 +58,23 @@ Production runs against its own separate, empty database. On first boot the serv
    ```
 
 This copies **configuration + user accounts only** (`users`, `aircraft`, rate schedules + items + values, `pricing_config`, large-project cost basis + margin tiers, locals + rate years + role wages, `burden_config`, `classifications`). It deliberately leaves **quotes, quote documents, and audit logs empty** in production.
+
+### Carry a specific quote into production
+
+To make ONE already-produced quote available in the published app (e.g. to share with the team), run the quote-copy script **after** `copy-config-to-prod`:
+
+```
+SOURCE_DATABASE_URL=<dev/test connection string> \
+TARGET_DATABASE_URL=<production connection string> \
+QUOTE_ID=<id> \
+pnpm --filter @workspace/scripts run copy-quote-to-prod
+```
+
+This copies just that quote and its `quote_aircraft`, `quote_line_items`, `quote_lineman_detail`, and `quote_documents`, preserving ids/links. The produced PDF/Excel live in the repl's shared object-storage bucket (same id in dev and production), so the copied document rows are downloadable in production without re-producing. If a download 404s (production on a different bucket), open the quote in the published app and click **Produce** to regenerate the documents into production storage.
+
+Notes on the quote copy:
+- Must run **after** `copy-config-to-prod` — the quote references config rows (rate schedule, margin tier, locals, classifications, aircraft, created-by user) by id. The script pre-checks the rate schedule / margin tier exist in the target and refuses with a clear message if config is missing.
+- Same safety guards as the config copy: requires BOTH connection strings, refuses same-database, single transaction (rollback on failure), idempotent (re-running replaces only that quote's rows and resets the quote-table identity sequences).
 
 Notes:
 - The script replaces the seeded defaults (clears the config/user tables, then inserts the test rows with their original primary keys and resets identity sequences) — no duplicate aircraft, no leftover seed admin.

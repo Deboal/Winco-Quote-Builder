@@ -7,6 +7,7 @@
     "hello": "tsx ./src/hello.ts",
     "migrate": "tsx ./src/migrate.ts",
     "copy-config-to-prod": "tsx ./src/copy-config-to-prod.ts",
+    "copy-quote-to-prod": "tsx ./src/copy-quote-to-prod.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
