@@ -1,0 +1,58 @@
+# Winco Quote Builder — Round 2 Updates
+
+Modify the existing application. Preserve all current functionality. Do not regenerate the database from empty; migrate it.
+
+## 1. Generalize the rate model into named "rate sets" (this is the core change)
+
+Today the app effectively hard-codes two rate worlds: the Standard Rate Schedule and the Large Project path. Replace that with a single, general "rate set" abstraction so we can hold any number of named rate worlds (Standard Winco, Large Project, Brink, and future ones) without code changes.
+
+Create a `rate_sets` table. Each rate set has:
+- name (e.g., "Standard Winco", "Large Project", "Brink")
+- method: either "escalator" or "schedule"
+- For method = "escalator": a base_year, an annual_rate (escalator %), and a set of base-year rates per line-item type. Resolving a rate for a target year compounds the base rate forward: rate = base_rate * (1 + annual_rate) ^ (target_year - base_year).
+- For method = "schedule": an explicit per-year value for each line-item type and year. Resolving a rate looks up the exact stored value for the target year and DOES NOT extrapolate. If the requested year is missing, surface a clear error to the estimator rather than guessing.
+- active (boolean), created_at, updated_at, created_by, plus version history (clone-on-edit, same pattern already used for the standard schedule).
+
+The Large Project path keeps its current behavior but expressed through this model: it is an "escalator" rate set on a 2024 cost basis at 5% annual inflation, with the corporate target-margin step applied as sell = escalated_cost / (1 - margin). Margin and cost basis remain Estimator/Admin inputs and must NEVER print on the customer document.
+
+Implement a single rate-resolution function used everywhere a rate is needed:
+- resolveRate(rateSet, year): dispatches on method ("escalator" -> compound forward; "schedule" -> exact lookup).
+Both the quote builder and the calculation preview must call this one function. No duplicate rate math anywhere.
+
+Admin console: add a "Rate Sets" manager where an Administrator can create/edit/clone rate sets, choose the method per set, and enter either the base rate + escalator or the full annual schedule. Show which method a set uses and a preview of the resolved rates across the next several years.
+
+## 2. Add "Brink" as a selectable rate set
+
+Seed a rate set named "Brink" and make it selectable wherever the estimator picks a rate world (the rate-schedule selector at the top of the quote). Leave its method and values admin-editable. IMPORTANT: do not invent Brink numbers — create the Brink rate set as a placeholder (method configurable, rates editable in the admin Rate Sets manager) so the authoritative values can be loaded once provided. The selector must list Standard Winco, Large Project, and Brink.
+
+## 3. Crew tab fixes
+
+- **Stop re-asking for context.** Customer project name and estimation date are entered on the Info tab. On the Crew tab, display them as read-only carried-forward values. Remove the duplicate input fields on the Crew tab.
+- **Clarify the Crew tab's role.** Add a one-line helper at the top of the Crew tab: linemen are priced as line items using the standard weekly lineman rates; the Crew tab is for crew composition and per-diem/logistics, not for entering lineman billing. (This resolves the confusion about where linemen go.)
+- **Per diem default — make it configurable, do not hard-code.** Add two admin settings: a default "apply per diem automatically" toggle and a default per-diem day count. On a new quote, the Crew tab reflects those defaults (per diem prefilled with the default day count) and the estimator can override per quote. Do not bake in a fixed 7-day assumption in code; the default lives in config.
+- **IBEW fringe picker.** Fix the dropdown so the list scrolls when it overflows (the local list container must be vertically scrollable). The picker shows all seeded IBEW locals. Adding or editing a local is an Administrator action in the existing IBEW Local Rate Templates manager in the admin console — it must NOT appear on the estimator's picker.
+
+## 4. Signatory — two signature blocks
+
+Provide two signature lines on the produced quote: a Project Manager block and a President block, each with name, title, and signature/date area. Make the labels editable. Add a `signatories` table (or extend the existing quote/signature model) so both blocks are saved with the quote and included in the PDF and Excel output.
+
+## 5. Customer logo on the quote
+
+Ensure the estimator can upload a customer logo that renders in the Prepared-For box on both the PDF and the Excel output. If this field already exists, surface it clearly on the Info tab and confirm it flows to both output formats. Accept PNG/JPG, constrain display size, and store the asset with the quote.
+
+## 6. Keep the standard infrastructure intact
+
+- Every new mutation (rate_sets edits, signatory edits, per-diem default changes, logo uploads) writes to audit_logs with user, table, record, previous value, new value.
+- The database extract must include the new tables (rate_sets, signatories, and any new settings table); the load must restore them. Re-verify extract/load after this round.
+- Update the user-facing help guide to cover: picking a rate set (including Brink), the Crew tab's purpose, the per-diem default, and the two signature blocks.
+- Role gating unchanged: Estimator builds quotes; only Administrator sees Rate Sets, IBEW template editing, and the rest of the admin console.
+
+## 7. Acceptance criteria
+- A new rate set can be created with either method and resolves correctly across years (escalator compounds; schedule is an exact lookup).
+- Brink appears in the rate-set selector and resolves through the same engine as the others.
+- The Crew tab no longer prompts for customer project name or estimation date and shows them read-only.
+- Per-diem default is driven by admin config, prefilled on new quotes, and overridable per quote.
+- The IBEW local picker scrolls; adding a local is admin-only.
+- The produced quote shows two signature blocks (PM and President) and the customer logo.
+- The Large Project customer document shows no margin and no cost basis.
+- Extract/load roundtrips all tables including the new ones.
