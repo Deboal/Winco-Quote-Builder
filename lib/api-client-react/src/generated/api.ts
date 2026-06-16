@@ -79,6 +79,7 @@ import type {
   RateScheduleValue,
   RateSet,
   RateSetInput,
+  RateSetPreviewResult,
   RateSetUpdate,
   RateValueUpdate,
   Signatory,
@@ -1849,6 +1850,77 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getCloneRateSetMutationOptions(options));
     }
+
+export const getPreviewRateSetUrl = (id: number,) => {
+
+
+
+
+  return `/api/rate-sets/${id}/preview`
+}
+
+export const previewRateSet = async (id: number, options?: RequestInit): Promise<RateSetPreviewResult> => {
+
+  return customFetch<RateSetPreviewResult>(getPreviewRateSetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getPreviewRateSetQueryKey = (id: number,) => {
+    return [
+    `/api/rate-sets/${id}/preview`
+    ] as const;
+    }
+
+
+export const getPreviewRateSetQueryOptions = <TData = Awaited<ReturnType<typeof previewRateSet>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewRateSet>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPreviewRateSetQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewRateSet>>> = ({ signal }) => previewRateSet(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewRateSet>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type PreviewRateSetQueryResult = NonNullable<Awaited<ReturnType<typeof previewRateSet>>>
+export type PreviewRateSetQueryError = ErrorType<unknown>
+
+
+
+export function usePreviewRateSet<TData = Awaited<ReturnType<typeof previewRateSet>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewRateSet>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getPreviewRateSetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListLargeProjectCostBasisUrl = () => {
 

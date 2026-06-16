@@ -51,6 +51,7 @@ import { buildQuotePreview } from "../lib/quotePreview";
 import {
   generateStandardLines,
   generateLargeProjectLines,
+  RateResolutionError,
   computeLineman,
   deriveSchedule,
   splitWeeksByYear,
@@ -399,6 +400,10 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
   // pricingPath/rateScheduleId/marginTier so existing quotes price identically.
   let pricingPath = quote.pricingPath;
   let derivedScheduleId = quote.rateScheduleId;
+  // When an explicit schedule-backed rate set is selected, rate lookups must be
+  // exact: a missing year/item rate is a configuration error to surface, not a
+  // silent $0. The legacy default path keeps the soft behavior (golden suite).
+  let strictSchedule = false;
   if (quote.rateSetId != null) {
     const [set] = await db
       .select()
@@ -416,6 +421,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     pricingPath = set.pricingPath;
     if (set.method === "schedule") {
       derivedScheduleId = set.scheduleId ?? derivedScheduleId;
+      strictSchedule = true;
     }
   }
 
@@ -435,22 +441,31 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       res.status(400).json({ error: "No rate schedule available" });
       return;
     }
-    lines = await generateStandardLines(
-      scheduleId,
-      quote.startYear,
-      quote.numYears,
-      specs,
-      yearWeeks,
-      totalWeeks,
-      quote.crewSize,
-      quote.linemanCount,
-      quote.truckCount,
-      {
-        truckMiles: quote.mobTruckMiles ?? undefined,
-        perDiemDays: quote.mobPerDiemDays ?? undefined,
-        linemanHours: quote.mobLinemanHours ?? undefined,
-      },
-    );
+    try {
+      lines = await generateStandardLines(
+        scheduleId,
+        quote.startYear,
+        quote.numYears,
+        specs,
+        yearWeeks,
+        totalWeeks,
+        quote.crewSize,
+        quote.linemanCount,
+        quote.truckCount,
+        {
+          truckMiles: quote.mobTruckMiles ?? undefined,
+          perDiemDays: quote.mobPerDiemDays ?? undefined,
+          linemanHours: quote.mobLinemanHours ?? undefined,
+        },
+        strictSchedule,
+      );
+    } catch (err) {
+      if (err instanceof RateResolutionError) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
   } else {
     let marginTierId = quote.marginTierId;
     if (marginTierId == null) {

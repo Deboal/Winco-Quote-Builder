@@ -284,7 +284,13 @@ export async function generateStandardLines(
   linemanCount?: number | null,
   truckCount?: number | null,
   mobConfig?: MobConfig | null,
+  strictMissing?: boolean,
 ): Promise<GeneratedLine[]> {
+  // When an explicit schedule-backed rate set is selected, a missing year/item
+  // rate is a configuration error and must surface clearly rather than silently
+  // pricing at $0. The legacy default path keeps the soft "zero" behavior so the
+  // golden regression suite is untouched.
+  const missingMode: "throw" | "zero" = strictMissing ? "throw" : "zero";
   const effectiveCrew = (crewSize != null && crewSize > 0) ? crewSize : 6;
   const effectiveLineman = (linemanCount != null && linemanCount > 0) ? linemanCount : 4;
   const effectiveTruck = (truckCount != null && truckCount > 0) ? truckCount : 3;
@@ -353,7 +359,7 @@ export async function generateStandardLines(
         itemKey: def.itemKey,
         year,
         rates,
-        missing: "zero",
+        missing: missingMode,
       });
       const extension = round2(timeDistance * (def.dayFactor ?? 1) * units * rate);
       lines.push({
@@ -379,13 +385,13 @@ export async function generateStandardLines(
       itemKey: "weekly_ac",
       year,
       rates,
-      missing: "zero",
+      missing: missingMode,
     });
     const hourlyRate = await resolveRate(setLike, {
       itemKey: "ac_hourly",
       year,
       rates,
-      missing: "zero",
+      missing: missingMode,
     });
     for (let acIdx = 0; acIdx < aircraft.length; acIdx++) {
       const ac = aircraft[acIdx];

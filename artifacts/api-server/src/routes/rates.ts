@@ -51,7 +51,11 @@ import {
   mapRateSet,
 } from "../lib/serializers";
 import { ListConfigHistoryQueryParams } from "@workspace/api-zod";
-import { computeLargeProjectRate } from "../lib/pricing";
+import {
+  computeLargeProjectRate,
+  getScheduleRateMap,
+  escalate,
+} from "../lib/pricing";
 import { round2 } from "../lib/money";
 import type { RateScheduleValueRow } from "@workspace/db";
 
@@ -474,6 +478,90 @@ router.post("/rate-sets/:id/clone", requireAdmin, async (req, res) => {
   res.status(201).json(mapRateSet(clone));
 });
 
+// Resolved-rate preview across upcoming years. Always routes through the single
+// `resolveRate` math (schedule = exact per-year lookup, missing flagged not
+// invented; escalator = base-year factor compounded forward). No customer
+// cost/margin is involved — this is the admin manager's rate inspector.
+router.get("/rate-sets/:id/preview", requireAuth, async (req, res) => {
+  const params = UpdateRateSetParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [set] = await db
+    .select()
+    .from(rateSetsTable)
+    .where(eq(rateSetsTable.id, params.data.id))
+    .limit(1);
+  if (!set) {
+    res.status(404).json({ error: "Rate set not found" });
+    return;
+  }
+  const startYear = new Date().getFullYear();
+  const numYears = 5;
+  const years = Array.from({ length: numYears }, (_, i) => startYear + i);
+
+  if (set.method === "escalator") {
+    const baseYear = set.baseYear ?? startYear;
+    const annualRate = set.annualRate ?? 0;
+    const rows = [
+      {
+        itemKey: "escalation_factor",
+        label: "Escalation factor (× base-year rate)",
+        values: years.map((year) => ({
+          year,
+          rate: Math.round(escalate(1, annualRate, baseYear, year) * 1e4) / 1e4,
+          missing: false,
+        })),
+      },
+    ];
+    res.json({
+      rateSetId: set.id,
+      method: set.method,
+      note: `Escalator: base year ${baseYear}, ${(annualRate * 100).toFixed(2)}% annual. Each year multiplies the base-year rate by this factor.`,
+      years,
+      rows,
+    });
+    return;
+  }
+
+  // "schedule" method — exact per-year lookup; a missing year is flagged, never
+  // back-filled with a guessed number.
+  if (set.scheduleId == null) {
+    res.json({
+      rateSetId: set.id,
+      method: set.method,
+      note: "This schedule rate set is not linked to a rate schedule.",
+      years,
+      rows: [],
+    });
+    return;
+  }
+  const items = await db
+    .select()
+    .from(rateScheduleItemsTable)
+    .where(eq(rateScheduleItemsTable.scheduleId, set.scheduleId));
+  items.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const { rates } = await getScheduleRateMap(set.scheduleId);
+  const rows = items.map((it) => ({
+    itemKey: it.itemKey,
+    label: it.label,
+    values: years.map((year) => {
+      const rate = rates.get(it.itemKey)?.get(year);
+      return rate == null
+        ? { year, rate: null, missing: true }
+        : { year, rate: round2(rate), missing: false };
+    }),
+  }));
+  res.json({
+    rateSetId: set.id,
+    method: set.method,
+    note: null,
+    years,
+    rows,
+  });
+});
+
 router.post("/rate-schedules/:id/extend-year", requireEditor, async (req, res) => {
   const params = ExtendRateScheduleYearParams.safeParse(req.params);
   if (!params.success) {
@@ -600,6 +688,10 @@ router.patch("/pricing-config", requireEditor, async (req, res) => {
   if (body.annualInflation !== undefined) update.annualInflation = body.annualInflation;
   if (body.perDiemDirectbillThreshold !== undefined)
     update.perDiemDirectbillThreshold = body.perDiemDirectbillThreshold;
+  if (body.weeklyPerDiemEnabled !== undefined)
+    update.weeklyPerDiemEnabled = body.weeklyPerDiemEnabled;
+  if (body.weeklyPerDiemDays !== undefined)
+    update.weeklyPerDiemDays = body.weeklyPerDiemDays;
   const [row] = await db
     .update(pricingConfigTable)
     .set(update)

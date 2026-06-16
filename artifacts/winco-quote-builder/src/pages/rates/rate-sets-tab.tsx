@@ -7,6 +7,7 @@ import {
   useUpdateRateSet,
   useDeleteRateSet,
   useCloneRateSet,
+  usePreviewRateSet,
   type RateSet,
   type RateSchedule,
 } from "@workspace/api-client-react";
@@ -30,8 +31,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Pencil, Plus, Star, Copy, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Plus, Star, Copy, Trash2, Eye } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { formatCurrency } from "@/lib/utils";
 
 const RATE_SETS_QUERY_KEY = ["/api/rate-sets"];
 
@@ -391,6 +393,7 @@ export function RateSetsTab({
   const cloneMutation = useCloneRateSet();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [previewId, setPreviewId] = useState<number | null>(null);
   const sorted = [...rateSets].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
 
   const scheduleName = (id: number | null | undefined) =>
@@ -466,7 +469,8 @@ export function RateSetsTab({
                   />
                 </li>
               ) : (
-                <li key={set.id} className="p-4 flex items-center justify-between gap-4">
+                <li key={set.id} className="p-4">
+                  <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium">{set.name}</span>
@@ -491,32 +495,44 @@ export function RateSetsTab({
                       {set.description ? ` · ${set.description}` : ""}
                     </div>
                   </div>
-                  {canEdit && (
-                    <div className="flex items-center gap-1 shrink-0">
-                      {!set.isDefault && (
-                        <Button variant="ghost" size="sm" onClick={() => setDefault(set)} disabled={updateMutation.isPending}>
-                          <Star className="mr-1 h-3.5 w-3.5" /> Default
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setPreviewId((cur) => (cur === set.id ? null : set.id))}
+                    >
+                      <Eye className="mr-1 h-3.5 w-3.5" />
+                      {previewId === set.id ? "Hide" : "Preview"}
+                    </Button>
+                    {canEdit && (
+                      <>
+                        {!set.isDefault && (
+                          <Button variant="ghost" size="sm" onClick={() => setDefault(set)} disabled={updateMutation.isPending}>
+                            <Star className="mr-1 h-3.5 w-3.5" /> Default
+                          </Button>
+                        )}
+                        <Button variant="ghost" size="sm" onClick={() => clone(set)} disabled={cloneMutation.isPending}>
+                          <Copy className="mr-1 h-3.5 w-3.5" /> Clone
                         </Button>
-                      )}
-                      <Button variant="ghost" size="sm" onClick={() => clone(set)} disabled={cloneMutation.isPending}>
-                        <Copy className="mr-1 h-3.5 w-3.5" /> Clone
-                      </Button>
-                      <Button variant="outline" size="sm" onClick={() => setEditingId(set.id)}>
-                        <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
-                      </Button>
-                      {!set.isDefault && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-red-600 hover:text-red-700"
-                          onClick={() => remove(set)}
-                          disabled={deleteMutation.isPending}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
+                        <Button variant="outline" size="sm" onClick={() => setEditingId(set.id)}>
+                          <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
                         </Button>
-                      )}
-                    </div>
-                  )}
+                        {!set.isDefault && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => remove(set)}
+                            disabled={deleteMutation.isPending}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  </div>
+                  {previewId === set.id && <RateSetPreview rateSetId={set.id} />}
                 </li>
               ),
             )}
@@ -524,5 +540,68 @@ export function RateSetsTab({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function RateSetPreview({ rateSetId }: { rateSetId: number }) {
+  const { data, isLoading, isError, error } = usePreviewRateSet(rateSetId);
+
+  if (isLoading) {
+    return (
+      <div className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Resolving rates…
+      </div>
+    );
+  }
+  if (isError || !data) {
+    return (
+      <div className="mt-3 text-sm text-red-600">
+        Failed to load preview{error ? `: ${getErrorMessage(error)}` : ""}.
+      </div>
+    );
+  }
+
+  const isEscalator = data.method === "escalator";
+
+  return (
+    <div className="mt-3 rounded-md border bg-muted/30 p-3">
+      {data.note && <p className="mb-2 text-xs text-muted-foreground">{data.note}</p>}
+      {data.rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No rates to preview.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="py-1 pr-4 font-medium">Item</th>
+                {data.years.map((year) => (
+                  <th key={year} className="py-1 px-2 text-right font-medium">
+                    {year}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => (
+                <tr key={row.itemKey} className="border-b last:border-0">
+                  <td className="py-1 pr-4">{row.label}</td>
+                  {row.values.map((cell) => (
+                    <td key={cell.year} className="py-1 px-2 text-right tabular-nums">
+                      {cell.missing || cell.rate == null ? (
+                        <span className="text-amber-600">—</span>
+                      ) : isEscalator ? (
+                        `${cell.rate.toFixed(4)}×`
+                      ) : (
+                        formatCurrency(cell.rate)
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

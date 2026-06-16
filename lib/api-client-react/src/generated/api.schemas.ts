@@ -322,6 +322,36 @@ export interface RateSetUpdate {
   sortOrder?: number;
 }
 
+export interface RateSetPreviewCell {
+  year: number;
+  /** @nullable */
+  rate?: number | null;
+  missing: boolean;
+}
+
+export interface RateSetPreviewRow {
+  itemKey: string;
+  label: string;
+  values: RateSetPreviewCell[];
+}
+
+export type RateSetPreviewResultMethod = typeof RateSetPreviewResultMethod[keyof typeof RateSetPreviewResultMethod];
+
+
+export const RateSetPreviewResultMethod = {
+  schedule: 'schedule',
+  escalator: 'escalator',
+} as const;
+
+export interface RateSetPreviewResult {
+  rateSetId: number;
+  method: RateSetPreviewResultMethod;
+  /** @nullable */
+  note?: string | null;
+  years: number[];
+  rows: RateSetPreviewRow[];
+}
+
 export interface LargeProjectCostBasis {
   id: number;
   aircraftId: number;

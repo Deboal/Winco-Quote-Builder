@@ -451,6 +451,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RateSet"
+  /rate-sets/{id}/preview:
+    get:
+      operationId: previewRateSet
+      tags: [rateSets]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Resolved rates across upcoming years
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateSetPreviewResult"
 
   /large-project/cost-basis:
     get:
@@ -1649,6 +1662,37 @@ components:
         active: { type: boolean }
         isDefault: { type: boolean }
         sortOrder: { type: integer }
+    RateSetPreviewCell:
+      type: object
+      required: [year, missing]
+      properties:
+        year: { type: integer }
+        rate: { type: ["number", "null"] }
+        missing: { type: boolean }
+    RateSetPreviewRow:
+      type: object
+      required: [itemKey, label, values]
+      properties:
+        itemKey: { type: string }
+        label: { type: string }
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateSetPreviewCell"
+    RateSetPreviewResult:
+      type: object
+      required: [rateSetId, method, years, rows]
+      properties:
+        rateSetId: { type: integer }
+        method: { type: string, enum: [schedule, escalator] }
+        note: { type: ["string", "null"] }
+        years:
+          type: array
+          items: { type: integer }
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateSetPreviewRow"
 
     LargeProjectCostBasis:
       type: object

@@ -408,6 +408,27 @@ export const CloneRateSetBody = zod.object({
 })
 
 
+export const PreviewRateSetParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const PreviewRateSetResponse = zod.object({
+  "rateSetId": zod.number(),
+  "method": zod.enum(['schedule', 'escalator']),
+  "note": zod.string().nullish(),
+  "years": zod.array(zod.number()),
+  "rows": zod.array(zod.object({
+  "itemKey": zod.string(),
+  "label": zod.string(),
+  "values": zod.array(zod.object({
+  "year": zod.number(),
+  "rate": zod.number().nullish(),
+  "missing": zod.boolean()
+}))
+}))
+})
+
+
 export const ListLargeProjectCostBasisResponseItem = zod.object({
   "id": zod.number(),
   "aircraftId": zod.number(),
