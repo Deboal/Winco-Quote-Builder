@@ -42,6 +42,7 @@ const TABLES_INSERT_ORDER = [
   "rate_schedules",
   "rate_schedule_items",
   "rate_schedule_values",
+  "rate_sets",
   "pricing_config",
   "large_project_cost_basis",
   "locals",

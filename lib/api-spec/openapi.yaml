@@ -372,6 +372,86 @@ paths:
               schema:
                 $ref: "#/components/schemas/PricingConfig"
 
+  /rate-sets:
+    get:
+      operationId: listRateSets
+      tags: [rateSets]
+      responses:
+        "200":
+          description: Rate sets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RateSet"
+    post:
+      operationId: createRateSet
+      tags: [rateSets]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateSetInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateSet"
+  /rate-sets/{id}:
+    patch:
+      operationId: updateRateSet
+      tags: [rateSets]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateSetUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateSet"
+    delete:
+      operationId: deleteRateSet
+      tags: [rateSets]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
+  /rate-sets/{id}/clone:
+    post:
+      operationId: cloneRateSet
+      tags: [rateSets]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateScheduleCloneInput"
+      responses:
+        "201":
+          description: Cloned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateSet"
+
   /large-project/cost-basis:
     get:
       operationId: listLargeProjectCostBasis
@@ -1488,18 +1568,87 @@ components:
 
     PricingConfig:
       type: object
-      required: [id, annualInflation, perDiemDirectbillThreshold]
+      required:
+        [
+          id,
+          annualInflation,
+          perDiemDirectbillThreshold,
+          weeklyPerDiemEnabled,
+          weeklyPerDiemDays,
+        ]
       properties:
         id: { type: integer }
         annualInflation: { type: number }
         perDiemDirectbillThreshold: { type: number }
+        weeklyPerDiemEnabled: { type: boolean }
+        weeklyPerDiemDays: { type: integer }
         effectiveDate: { type: ["string", "null"] }
     PricingConfigUpdate:
       type: object
       properties:
         annualInflation: { type: number }
         perDiemDirectbillThreshold: { type: number }
+        weeklyPerDiemEnabled: { type: boolean }
+        weeklyPerDiemDays: { type: integer }
         effectiveDate: { type: string }
+
+    RateSet:
+      type: object
+      required:
+        [
+          id,
+          name,
+          method,
+          pricingPath,
+          appliesMargin,
+          active,
+          isDefault,
+          sortOrder,
+        ]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        method: { type: string, enum: [schedule, escalator] }
+        pricingPath: { type: string, enum: [standard, large_project] }
+        scheduleId: { type: ["integer", "null"] }
+        baseYear: { type: ["integer", "null"] }
+        annualRate: { type: ["number", "null"] }
+        appliesMargin: { type: boolean }
+        active: { type: boolean }
+        isDefault: { type: boolean }
+        sortOrder: { type: integer }
+        seedKey: { type: ["string", "null"] }
+        updatedAt: { type: ["string", "null"] }
+    RateSetInput:
+      type: object
+      required: [name, method, pricingPath]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        method: { type: string, enum: [schedule, escalator] }
+        pricingPath: { type: string, enum: [standard, large_project] }
+        scheduleId: { type: integer }
+        baseYear: { type: integer }
+        annualRate: { type: number }
+        appliesMargin: { type: boolean }
+        active: { type: boolean }
+        isDefault: { type: boolean }
+        sortOrder: { type: integer }
+    RateSetUpdate:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        method: { type: string, enum: [schedule, escalator] }
+        pricingPath: { type: string, enum: [standard, large_project] }
+        scheduleId: { type: ["integer", "null"] }
+        baseYear: { type: ["integer", "null"] }
+        annualRate: { type: ["number", "null"] }
+        appliesMargin: { type: boolean }
+        active: { type: boolean }
+        isDefault: { type: boolean }
+        sortOrder: { type: integer }
 
     LargeProjectCostBasis:
       type: object
@@ -1911,18 +2060,27 @@ components:
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
         quoteType: { type: string, enum: [project_total, weekly_indicative] }
+        rateSetId: { type: ["integer", "null"] }
         rateScheduleId: { type: ["integer", "null"] }
         marginTierId: { type: ["integer", "null"] }
         weeksOnProject: { type: ["number", "null"] }
         crewSize: { type: integer }
         linemanCount: { type: integer }
         truckCount: { type: integer }
+        mobTruckMiles: { type: ["integer", "null"] }
+        mobPerDiemDays: { type: ["integer", "null"] }
+        mobLinemanHours: { type: ["integer", "null"] }
         showProjectTotal: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: ["string", "null"] }
         signatoryName: { type: ["string", "null"] }
         signatoryTitle: { type: ["string", "null"] }
         signatoryEntity: { type: ["string", "null"] }
+        signatoryLabel: { type: ["string", "null"] }
+        signatory2Name: { type: ["string", "null"] }
+        signatory2Title: { type: ["string", "null"] }
+        signatory2Entity: { type: ["string", "null"] }
+        signatory2Label: { type: ["string", "null"] }
         updatedAt: { type: ["string", "null"] }
         lineItemsGeneratedAt: { type: ["string", "null"] }
         pricingInputsUpdatedAt: { type: ["string", "null"] }
@@ -1951,6 +2109,7 @@ components:
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
         quoteType: { type: string, enum: [project_total, weekly_indicative] }
+        rateSetId: { type: integer }
         rateScheduleId: { type: integer }
         marginTierId: { type: integer }
         weeksOnProject: { type: number }
@@ -1983,6 +2142,7 @@ components:
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }
         quoteType: { type: string, enum: [project_total, weekly_indicative] }
+        rateSetId: { type: ["integer", "null"] }
         rateScheduleId: { type: integer }
         marginTierId: { type: integer }
         weeksOnProject: { type: number }
@@ -2005,6 +2165,11 @@ components:
         signatoryName: { type: ["string", "null"] }
         signatoryTitle: { type: ["string", "null"] }
         signatoryEntity: { type: ["string", "null"] }
+        signatoryLabel: { type: ["string", "null"] }
+        signatory2Name: { type: ["string", "null"] }
+        signatory2Title: { type: ["string", "null"] }
+        signatory2Entity: { type: ["string", "null"] }
+        signatory2Label: { type: ["string", "null"] }
     QuoteAircraft:
       type: object
       required: [id, quoteId, aircraftName, weeksOnProject, avgHoursPerWeek, sortOrder]

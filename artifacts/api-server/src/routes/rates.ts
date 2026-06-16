@@ -5,6 +5,7 @@ import {
   rateSchedulesTable,
   rateScheduleItemsTable,
   rateScheduleValuesTable,
+  rateSetsTable,
   pricingConfigTable,
   largeProjectCostBasisTable,
   aircraftTable,
@@ -29,6 +30,12 @@ import {
   CreateMarginTierBody,
   UpdateMarginTierBody,
   UpdateMarginTierParams,
+  CreateRateSetBody,
+  UpdateRateSetBody,
+  UpdateRateSetParams,
+  DeleteRateSetParams,
+  CloneRateSetBody,
+  CloneRateSetParams,
 } from "@workspace/api-zod";
 import { requireEditor, requireAuth, requireAdmin } from "../lib/auth";
 import { parseBody } from "../lib/validate";
@@ -41,6 +48,7 @@ import {
   mapCostBasis,
   mapMarginTier,
   mapAuditLog,
+  mapRateSet,
 } from "../lib/serializers";
 import { ListConfigHistoryQueryParams } from "@workspace/api-zod";
 import { computeLargeProjectRate } from "../lib/pricing";
@@ -284,6 +292,186 @@ router.post("/rate-schedules/:id/clone", requireEditor, async (req, res) => {
   });
   const detail = await loadScheduleDetail(clone.id);
   res.status(201).json(detail);
+});
+
+// ---- Rate sets (unifying registry/selector across pricing methods) ----
+
+router.get("/rate-sets", requireAuth, async (_req, res) => {
+  const rows = await db
+    .select()
+    .from(rateSetsTable)
+    .orderBy(rateSetsTable.sortOrder, rateSetsTable.id);
+  res.json(rows.map(mapRateSet));
+});
+
+router.post("/rate-sets", requireAdmin, async (req, res) => {
+  const body = parseBody(CreateRateSetBody, req.body, res);
+  if (!body) return;
+  if (body.isDefault === true) {
+    await db
+      .update(rateSetsTable)
+      .set({ isDefault: false })
+      .where(eq(rateSetsTable.isDefault, true));
+  }
+  const [row] = await db
+    .insert(rateSetsTable)
+    .values({
+      name: body.name,
+      description: body.description ?? null,
+      method: body.method,
+      pricingPath: body.pricingPath,
+      scheduleId: body.scheduleId ?? null,
+      baseYear: body.baseYear ?? null,
+      annualRate: body.annualRate ?? null,
+      appliesMargin: body.appliesMargin ?? false,
+      active: body.active ?? true,
+      isDefault: body.isDefault ?? false,
+      sortOrder: body.sortOrder ?? 0,
+      createdBy: req.currentUser?.id ?? null,
+    })
+    .returning();
+  await writeAudit(req, {
+    action: "INSERT",
+    tableName: "rate_sets",
+    recordId: row.id,
+    newValue: mapRateSet(row),
+  });
+  res.status(201).json(mapRateSet(row));
+});
+
+router.patch("/rate-sets/:id", requireAdmin, async (req, res) => {
+  const params = UpdateRateSetParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(UpdateRateSetBody, req.body, res);
+  if (!body) return;
+  const update: Record<string, unknown> = { updatedAt: new Date() };
+  for (const k of [
+    "name",
+    "description",
+    "method",
+    "pricingPath",
+    "scheduleId",
+    "baseYear",
+    "annualRate",
+    "appliesMargin",
+    "active",
+    "sortOrder",
+  ] as const) {
+    if (body[k] !== undefined) update[k] = body[k];
+  }
+  if (body.isDefault === true) {
+    await db
+      .update(rateSetsTable)
+      .set({ isDefault: false })
+      .where(eq(rateSetsTable.isDefault, true));
+    update.isDefault = true;
+  } else if (body.isDefault === false) {
+    update.isDefault = false;
+  }
+  const [row] = await db
+    .update(rateSetsTable)
+    .set(update)
+    .where(eq(rateSetsTable.id, params.data.id))
+    .returning();
+  if (!row) {
+    res.status(404).json({ error: "Rate set not found" });
+    return;
+  }
+  await writeAudit(req, {
+    action: "UPDATE",
+    tableName: "rate_sets",
+    recordId: row.id,
+    newValue: mapRateSet(row),
+  });
+  res.json(mapRateSet(row));
+});
+
+router.delete("/rate-sets/:id", requireAdmin, async (req, res) => {
+  const params = DeleteRateSetParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [set] = await db
+    .select()
+    .from(rateSetsTable)
+    .where(eq(rateSetsTable.id, params.data.id))
+    .limit(1);
+  if (!set) {
+    res.status(404).json({ error: "Rate set not found" });
+    return;
+  }
+  if (set.isDefault) {
+    res.status(409).json({
+      error: "Can't delete the default rate set. Set another rate set as the default first.",
+    });
+    return;
+  }
+  const [usage] = await db
+    .select({ value: count() })
+    .from(quotesTable)
+    .where(eq(quotesTable.rateSetId, set.id));
+  const quoteCount = usage?.value ?? 0;
+  if (quoteCount > 0) {
+    res.status(409).json({
+      error: `Can't delete this rate set because ${quoteCount} quote${quoteCount === 1 ? "" : "s"} reference it. Deactivate it instead to retire it from new quotes.`,
+    });
+    return;
+  }
+  await db.delete(rateSetsTable).where(eq(rateSetsTable.id, set.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "rate_sets",
+    recordId: set.id,
+    previousValue: mapRateSet(set),
+  });
+  res.json({ ok: true });
+});
+
+router.post("/rate-sets/:id/clone", requireAdmin, async (req, res) => {
+  const params = CloneRateSetParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const body = parseBody(CloneRateSetBody, req.body, res);
+  if (!body) return;
+  const [source] = await db
+    .select()
+    .from(rateSetsTable)
+    .where(eq(rateSetsTable.id, params.data.id))
+    .limit(1);
+  if (!source) {
+    res.status(404).json({ error: "Rate set not found" });
+    return;
+  }
+  const [clone] = await db
+    .insert(rateSetsTable)
+    .values({
+      name: body.name,
+      description: body.description ?? source.description,
+      method: source.method,
+      pricingPath: source.pricingPath,
+      scheduleId: source.scheduleId,
+      baseYear: source.baseYear,
+      annualRate: source.annualRate,
+      appliesMargin: source.appliesMargin,
+      active: true,
+      isDefault: false,
+      sortOrder: source.sortOrder,
+      createdBy: req.currentUser?.id ?? null,
+    })
+    .returning();
+  await writeAudit(req, {
+    action: "INSERT",
+    tableName: "rate_sets",
+    recordId: clone.id,
+    newValue: { clonedFrom: source.id, name: clone.name },
+  });
+  res.status(201).json(mapRateSet(clone));
 });
 
 router.post("/rate-schedules/:id/extend-year", requireEditor, async (req, res) => {

@@ -205,6 +205,8 @@ export interface PricingConfig {
   id: number;
   annualInflation: number;
   perDiemDirectbillThreshold: number;
+  weeklyPerDiemEnabled: boolean;
+  weeklyPerDiemDays: number;
   /** @nullable */
   effectiveDate?: string | null;
 }
@@ -212,7 +214,112 @@ export interface PricingConfig {
 export interface PricingConfigUpdate {
   annualInflation?: number;
   perDiemDirectbillThreshold?: number;
+  weeklyPerDiemEnabled?: boolean;
+  weeklyPerDiemDays?: number;
   effectiveDate?: string;
+}
+
+export type RateSetMethod = typeof RateSetMethod[keyof typeof RateSetMethod];
+
+
+export const RateSetMethod = {
+  schedule: 'schedule',
+  escalator: 'escalator',
+} as const;
+
+export type RateSetPricingPath = typeof RateSetPricingPath[keyof typeof RateSetPricingPath];
+
+
+export const RateSetPricingPath = {
+  standard: 'standard',
+  large_project: 'large_project',
+} as const;
+
+export interface RateSet {
+  id: number;
+  name: string;
+  /** @nullable */
+  description?: string | null;
+  method: RateSetMethod;
+  pricingPath: RateSetPricingPath;
+  /** @nullable */
+  scheduleId?: number | null;
+  /** @nullable */
+  baseYear?: number | null;
+  /** @nullable */
+  annualRate?: number | null;
+  appliesMargin: boolean;
+  active: boolean;
+  isDefault: boolean;
+  sortOrder: number;
+  /** @nullable */
+  seedKey?: string | null;
+  /** @nullable */
+  updatedAt?: string | null;
+}
+
+export type RateSetInputMethod = typeof RateSetInputMethod[keyof typeof RateSetInputMethod];
+
+
+export const RateSetInputMethod = {
+  schedule: 'schedule',
+  escalator: 'escalator',
+} as const;
+
+export type RateSetInputPricingPath = typeof RateSetInputPricingPath[keyof typeof RateSetInputPricingPath];
+
+
+export const RateSetInputPricingPath = {
+  standard: 'standard',
+  large_project: 'large_project',
+} as const;
+
+export interface RateSetInput {
+  name: string;
+  description?: string;
+  method: RateSetInputMethod;
+  pricingPath: RateSetInputPricingPath;
+  scheduleId?: number;
+  baseYear?: number;
+  annualRate?: number;
+  appliesMargin?: boolean;
+  active?: boolean;
+  isDefault?: boolean;
+  sortOrder?: number;
+}
+
+export type RateSetUpdateMethod = typeof RateSetUpdateMethod[keyof typeof RateSetUpdateMethod];
+
+
+export const RateSetUpdateMethod = {
+  schedule: 'schedule',
+  escalator: 'escalator',
+} as const;
+
+export type RateSetUpdatePricingPath = typeof RateSetUpdatePricingPath[keyof typeof RateSetUpdatePricingPath];
+
+
+export const RateSetUpdatePricingPath = {
+  standard: 'standard',
+  large_project: 'large_project',
+} as const;
+
+export interface RateSetUpdate {
+  name?: string;
+  /** @nullable */
+  description?: string | null;
+  method?: RateSetUpdateMethod;
+  pricingPath?: RateSetUpdatePricingPath;
+  /** @nullable */
+  scheduleId?: number | null;
+  /** @nullable */
+  baseYear?: number | null;
+  /** @nullable */
+  annualRate?: number | null;
+  appliesMargin?: boolean;
+  active?: boolean;
+  isDefault?: boolean;
+  sortOrder?: number;
 }
 
 export interface LargeProjectCostBasis {
@@ -842,6 +949,8 @@ export interface Quote {
   pricingPath: QuotePricingPath;
   quoteType?: QuoteQuoteType;
   /** @nullable */
+  rateSetId?: number | null;
+  /** @nullable */
   rateScheduleId?: number | null;
   /** @nullable */
   marginTierId?: number | null;
@@ -850,6 +959,12 @@ export interface Quote {
   crewSize?: number;
   linemanCount?: number;
   truckCount?: number;
+  /** @nullable */
+  mobTruckMiles?: number | null;
+  /** @nullable */
+  mobPerDiemDays?: number | null;
+  /** @nullable */
+  mobLinemanHours?: number | null;
   showProjectTotal?: boolean;
   status: QuoteStatus;
   /** @nullable */
@@ -860,6 +975,16 @@ export interface Quote {
   signatoryTitle?: string | null;
   /** @nullable */
   signatoryEntity?: string | null;
+  /** @nullable */
+  signatoryLabel?: string | null;
+  /** @nullable */
+  signatory2Name?: string | null;
+  /** @nullable */
+  signatory2Title?: string | null;
+  /** @nullable */
+  signatory2Entity?: string | null;
+  /** @nullable */
+  signatory2Label?: string | null;
   /** @nullable */
   updatedAt?: string | null;
   /** @nullable */
@@ -906,6 +1031,7 @@ export interface QuoteInput {
   numYears?: number;
   pricingPath: QuoteInputPricingPath;
   quoteType?: QuoteInputQuoteType;
+  rateSetId?: number;
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
@@ -963,6 +1089,8 @@ export interface QuoteUpdate {
   numYears?: number;
   pricingPath?: QuoteUpdatePricingPath;
   quoteType?: QuoteUpdateQuoteType;
+  /** @nullable */
+  rateSetId?: number | null;
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
@@ -986,6 +1114,16 @@ export interface QuoteUpdate {
   signatoryTitle?: string | null;
   /** @nullable */
   signatoryEntity?: string | null;
+  /** @nullable */
+  signatoryLabel?: string | null;
+  /** @nullable */
+  signatory2Name?: string | null;
+  /** @nullable */
+  signatory2Title?: string | null;
+  /** @nullable */
+  signatory2Entity?: string | null;
+  /** @nullable */
+  signatory2Label?: string | null;
 }
 
 export interface QuoteAircraft {

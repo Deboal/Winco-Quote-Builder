@@ -7,12 +7,14 @@ import {
   useGetBurdenConfig,
   useListLargeProjectCostBasis,
   useListMarginTiers,
+  useListRateSets,
 } from "@workspace/api-client-react";
 import { Loader2, ChevronRight } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ScheduleDetailDialog } from "./schedule-detail-dialog";
 import { ConfigTab } from "./config-tab";
 import { LargeProjectTab, MarginTiersTab } from "./large-project-tab";
+import { RateSetsTab } from "./rate-sets-tab";
 
 const ADMIN_ROLES = ["Administrator"];
 const EDITOR_ROLES = ["Administrator", "Estimator"];
@@ -34,8 +36,9 @@ export default function RatesPricing() {
   const { data: burdenConfig, isLoading: isLoadingBurden } = useGetBurdenConfig({ query: { queryKey: ["/api/config/burden"] } });
   const { data: costBasis, isLoading: isLoadingCostBasis } = useListLargeProjectCostBasis({ query: { queryKey: ["/api/large-project/cost-basis"] } });
   const { data: marginTiers, isLoading: isLoadingTiers } = useListMarginTiers({ query: { queryKey: ["/api/margin-tiers"] } });
+  const { data: rateSets, isLoading: isLoadingRateSets } = useListRateSets({ query: { queryKey: ["/api/rate-sets"] } });
 
-  if (isLoadingSchedules || isLoadingPricing || isLoadingBurden || isLoadingCostBasis || isLoadingTiers) {
+  if (isLoadingSchedules || isLoadingPricing || isLoadingBurden || isLoadingCostBasis || isLoadingTiers || isLoadingRateSets) {
     return <div className="p-8 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
   }
 
@@ -47,12 +50,21 @@ export default function RatesPricing() {
       </div>
 
       <Tabs defaultValue="schedules" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 lg:w-[600px] bg-gray-100 p-1 rounded-md">
+        <TabsList className="grid w-full grid-cols-5 lg:w-[760px] bg-gray-100 p-1 rounded-md">
+          <TabsTrigger value="rate-sets">Rate Sets</TabsTrigger>
           <TabsTrigger value="schedules">Rate Schedules</TabsTrigger>
           <TabsTrigger value="large-project">Large Project</TabsTrigger>
           <TabsTrigger value="margin-tiers">Margin Tiers</TabsTrigger>
           <TabsTrigger value="config">Config</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="rate-sets" className="mt-6">
+          <RateSetsTab
+            rateSets={rateSets ?? []}
+            schedules={schedules ?? []}
+            canEdit={canManageSchedules}
+          />
+        </TabsContent>
         
         <TabsContent value="schedules" className="mt-6">
           <Card>

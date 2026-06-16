@@ -5,6 +5,7 @@ import {
   rateSchedulesTable,
   rateScheduleItemsTable,
   rateScheduleValuesTable,
+  rateSetsTable,
   pricingConfigTable,
   largeProjectCostBasisTable,
   marginTiersTable,
@@ -75,6 +76,145 @@ export async function migrateFleetToMd500530(): Promise<void> {
     { removed: toRemove.map((a) => a.name) },
     "Removed non-Winco aircraft from fleet",
   );
+}
+
+// Idempotent migration that backfills the rate_sets registry — the unifying
+// pricing selector that references existing structures. seedIfEmpty
+// short-circuits once a user exists, so this runs separately on every boot and
+// guards each built-in set by its stable seed_key, never overwriting a set an
+// admin has since edited. Creates:
+//   - one "schedule" set per existing rate_schedule (delegates lookups to it)
+//   - one "escalator" set ("Large Project") driven by pricing_config inflation
+//   - a "Brink" placeholder: a schedule set backed by a CLONE of the default
+//     schedule's item structure with every rate ZEROED (no invented numbers)
+export async function migrateRateSets(): Promise<void> {
+  const schedules = await db.select().from(rateSchedulesTable);
+  if (schedules.length === 0) return; // nothing to reference yet
+
+  const existingSets = await db.select().from(rateSetsTable);
+  const bySeedKey = new Map(
+    existingSets
+      .filter((s) => s.seedKey)
+      .map((s) => [s.seedKey as string, s] as const),
+  );
+
+  // One schedule-backed set per existing rate schedule.
+  let order = 1;
+  for (const sch of schedules) {
+    const seedKey = `schedule:${sch.id}`;
+    if (!bySeedKey.has(seedKey)) {
+      await db.insert(rateSetsTable).values({
+        name: sch.isDefault ? "Standard Winco" : sch.name,
+        description: sch.description ?? null,
+        method: "schedule",
+        pricingPath: "standard",
+        scheduleId: sch.id,
+        appliesMargin: false,
+        active: sch.active,
+        isDefault: sch.isDefault,
+        sortOrder: order,
+        seedKey,
+      });
+    }
+    order += 1;
+  }
+
+  // Escalator set for Large Project pricing (base-year cost compounded yearly).
+  if (!bySeedKey.has("large-project")) {
+    const [cfg] = await db.select().from(pricingConfigTable).limit(1);
+    const [basis] = await db
+      .select()
+      .from(largeProjectCostBasisTable)
+      .limit(1);
+    await db.insert(rateSetsTable).values({
+      name: "Large Project",
+      description: "Escalator pricing: base-year cost compounded annually.",
+      method: "escalator",
+      pricingPath: "large_project",
+      baseYear: basis?.baseYear ?? 2024,
+      annualRate: cfg?.annualInflation ?? 0.05,
+      appliesMargin: true,
+      active: true,
+      isDefault: false,
+      sortOrder: 50,
+      seedKey: "large-project",
+    });
+  }
+
+  // Brink placeholder — a schedule set backed by a zero-valued clone of the
+  // default schedule's structure. Intentionally seeds ZEROS (placeholders),
+  // never invented Brink numbers; an estimator fills these in later.
+  if (!bySeedKey.has("brink")) {
+    const defaultSchedule = schedules.find((s) => s.isDefault) ?? schedules[0];
+    const items = await db
+      .select()
+      .from(rateScheduleItemsTable)
+      .where(eq(rateScheduleItemsTable.scheduleId, defaultSchedule.id));
+    const [brinkSchedule] = await db
+      .insert(rateSchedulesTable)
+      .values({
+        name: "Brink (placeholder)",
+        description:
+          "Placeholder Brink schedule — all rates zero until provided.",
+        isDefault: false,
+        active: true,
+      })
+      .returning();
+    if (items.length > 0) {
+      const newItems = await db
+        .insert(rateScheduleItemsTable)
+        .values(
+          items.map((it) => ({
+            scheduleId: brinkSchedule.id,
+            itemKey: it.itemKey,
+            label: it.label,
+            section: it.section,
+            unit: it.unit,
+            minNote: it.minNote,
+            sortOrder: it.sortOrder,
+            derivedRule: it.derivedRule,
+          })),
+        )
+        .returning();
+      const srcValues = await db
+        .select()
+        .from(rateScheduleValuesTable)
+        .where(
+          inArray(
+            rateScheduleValuesTable.scheduleItemId,
+            items.map((it) => it.id),
+          ),
+        );
+      const years = [...new Set(srcValues.map((v) => v.year))];
+      const zeroValues: {
+        scheduleItemId: number;
+        year: number;
+        rate: number;
+      }[] = [];
+      for (const it of newItems) {
+        for (const yr of years) {
+          zeroValues.push({ scheduleItemId: it.id, year: yr, rate: 0 });
+        }
+      }
+      if (zeroValues.length > 0) {
+        await db.insert(rateScheduleValuesTable).values(zeroValues);
+      }
+    }
+    await db.insert(rateSetsTable).values({
+      name: "Brink",
+      description: "Brink pricing (placeholder — rates not yet provided).",
+      method: "schedule",
+      pricingPath: "standard",
+      scheduleId: brinkSchedule.id,
+      appliesMargin: false,
+      active: true,
+      isDefault: false,
+      sortOrder: 60,
+      seedKey: "brink",
+    });
+  }
+
+  logger.info("Rate sets registry ensured.");
 }
 
 // Appendix A1 — columns in order

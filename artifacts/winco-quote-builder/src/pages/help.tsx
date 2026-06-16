@@ -44,6 +44,54 @@ export default function Help() {
             </ul>
           </CardContent>
         </Card>
+
+        <Card className="shadow-sm md:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-gray-500" />
+              Rate Sets &amp; Newer Features
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm text-gray-600 leading-relaxed">
+            <p>
+              <strong>Rate Sets:</strong> A Rate Set is a named, selectable pricing
+              source managed under <em>Rates &amp; Config → Rate Sets</em>. Each set is
+              either a <strong>schedule</strong> set (rates come from a linked rate
+              schedule) or an <strong>escalator</strong> set (a base value grown by a
+              fixed annual rate from a base year). On a quote's <em>Pricing</em> tab,
+              pick a Rate Set to drive both the live preview and the generated
+              documents; leave it unset to keep the legacy pricing-path /
+              schedule / margin-tier behavior. Sets can be cloned and marked as the
+              default. Built-in sets include <strong>Standard Winco</strong>,
+              <strong> Winco Large Project</strong>, and <strong>Brink</strong> (a
+              zero-valued placeholder — fill in its rates before using it).
+            </p>
+            <p>
+              <strong>Per-diem defaults:</strong> The weekly per-diem default
+              (on/off and number of days) is configured under <em>Rates &amp; Config
+              → Pricing Config</em> and prefills the Crew builder. It is overridable
+              per quote — there is no fixed 7-day assumption baked into the system.
+            </p>
+            <p>
+              <strong>Crew tab:</strong> Customer and estimation date are carried
+              forward from the quote's Info tab (edit them there). Union locals are
+              chosen from the seeded list (admins add or edit locals under Union
+              Locals). Linemen are priced as customer-facing line items; the Crew tab
+              covers crew composition plus per-diem and logistics.
+            </p>
+            <p>
+              <strong>Two signatories:</strong> The Info tab supports up to two
+              signature blocks (e.g. Project Manager and President), each with a role
+              label, name, title, and entity. Both render side by side on the produced
+              PDF and Excel.
+            </p>
+            <p>
+              <strong>Customer logo:</strong> Upload the customer's logo on the Info
+              tab. It appears in the "Prepared For" area of the PDF and the header of
+              the Excel export.
+            </p>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

@@ -9,5 +9,7 @@
 export interface PricingConfigUpdate {
   annualInflation?: number;
   perDiemDirectbillThreshold?: number;
+  weeklyPerDiemEnabled?: boolean;
+  weeklyPerDiemDays?: number;
   effectiveDate?: string;
 }

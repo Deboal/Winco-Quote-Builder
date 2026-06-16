@@ -238,6 +238,53 @@ function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;");
 }
 
+/**
+ * One customer-facing signature block (signing line + the signatory's
+ * name/title/entity). `label` is the role caption (e.g. "Project Manager",
+ * "President"). When no name is set, `fallback` is shown (or an empty signing
+ * line for the optional second signatory).
+ */
+function sigBlock(
+  label: string | null | undefined,
+  name: string | null | undefined,
+  title: string | null | undefined,
+  entity: string | null | undefined,
+  fallback: string,
+): string {
+  // Only show the role caption when there is an actual signer; a disabled
+  // signatory must never leave a stale label on the customer document.
+  const cap = name && label ? `<div class="sig-cap">${escapeHtml(label)}</div>` : "";
+  const body = name
+    ? `${escapeHtml(name)}<br/>${escapeHtml(title ?? "")}<br/>${escapeHtml(entity ?? "")}`
+    : fallback
+      ? escapeHtml(fallback)
+      : "&nbsp;";
+  return `<div class="line">${cap}${body}</div>`;
+}
+
+/**
+ * Excel equivalent of {@link sigBlock}: returns the stacked text lines for one
+ * signature block (caption, then name/title/entity, or the fallback).
+ */
+function excelSigLines(
+  label: string | null | undefined,
+  name: string | null | undefined,
+  title: string | null | undefined,
+  entity: string | null | undefined,
+  fallback: string,
+): string[] {
+  const lines: string[] = [];
+  if (name) {
+    if (label) lines.push(label);
+    lines.push(name);
+    if (title) lines.push(title);
+    if (entity) lines.push(entity);
+  } else if (fallback) {
+    lines.push(fallback);
+  }
+  return lines;
+}
+
 export interface DocAircraft {
   aircraftName: string;
   weeksOnProject: number;
@@ -380,6 +427,7 @@ function buildHtml(
     .page-break { page-break-before: always; }
     .sig { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; }
     .sig .line { border-top: 1px solid #212934; padding-top: 4px; width: 45%; font-size: 10px; }
+    .sig .sig-cap { font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 8px; color: #555; margin-bottom: 2px; }
     .footer-band { background: ${CHARCOAL_HEX}; color: #fff; text-align: center; padding: 8px; font-size: 9px; letter-spacing: 2px; text-transform: uppercase; margin-top: 20px; }
   </style></head><body>
     <div class="band">
@@ -424,8 +472,8 @@ function buildHtml(
       <div class="title">Terms &amp; Conditions</div>
       <ul class="terms">${termsList}</ul>
       <div class="sig">
-        <div class="line">Issued By: ${escapeHtml(quote.issuedBy ?? "")}</div>
-        <div class="line">${quote.signatoryName ? `${escapeHtml(quote.signatoryName)}<br/>${escapeHtml(quote.signatoryTitle ?? "")}<br/>${escapeHtml(quote.signatoryEntity ?? "")}` : "Winco Powerline Services"}</div>
+        ${sigBlock(quote.signatoryLabel, quote.signatoryName, quote.signatoryTitle, quote.signatoryEntity, "Winco Powerline Services")}
+        ${sigBlock(quote.signatory2Label, quote.signatory2Name, quote.signatory2Title, quote.signatory2Entity, "")}
       </div>
     </div>
     <div class="footer-band">Winco Powerline Services &mdash; A Quanta Services Company</div>
@@ -650,6 +698,36 @@ export async function generateExcel(
     ws.mergeCells(`A${r}:D${r}`);
     r += 1;
   }
+
+  // Two signature blocks (e.g. Project Manager + President), side by side.
+  r += 1;
+  const sig1Lines = excelSigLines(
+    quote.signatoryLabel,
+    quote.signatoryName,
+    quote.signatoryTitle,
+    quote.signatoryEntity,
+    "Winco Powerline Services",
+  );
+  const sig2Lines = excelSigLines(
+    quote.signatory2Label,
+    quote.signatory2Name,
+    quote.signatory2Title,
+    quote.signatory2Entity,
+    "",
+  );
+  const sigRows = Math.max(sig1Lines.length, sig2Lines.length);
+  // Underline row for the signing lines.
+  ws.getCell(r, 1).border = { top: { style: "thin", color: { argb: CHARCOAL } } };
+  ws.getCell(r, 3).border = { top: { style: "thin", color: { argb: CHARCOAL } } };
+  for (let i = 0; i < sigRows; i += 1) {
+    const c1 = ws.getCell(r + i, 1);
+    c1.value = sig1Lines[i] ?? "";
+    if (i === 0) c1.font = { bold: true };
+    const c3 = ws.getCell(r + i, 3);
+    c3.value = sig2Lines[i] ?? "";
+    if (i === 0) c3.font = { bold: true };
+  }
+  r += sigRows + 1;
 
   const fileName = `quote-${quote.id}-${Date.now()}.xlsx`;
   const buf = await wb.xlsx.writeBuffer();

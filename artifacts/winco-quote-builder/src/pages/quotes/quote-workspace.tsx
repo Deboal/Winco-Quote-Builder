@@ -15,6 +15,7 @@ import {
   useDuplicateQuote,
   useListRateSchedules, 
   useListMarginTiers, 
+  useListRateSets,
   useListAircraft,
   useListLargeProjectCostBasis,
   useListClassifications,
@@ -159,7 +160,13 @@ export default function QuoteWorkspace() {
     signatoryName: string;
     signatoryTitle: string;
     signatoryEntity: string;
+    signatoryLabel: string;
     signatoryPreset: string;
+    signatory2Name: string;
+    signatory2Title: string;
+    signatory2Entity: string;
+    signatory2Label: string;
+    signatory2Preset: string;
   } | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
@@ -208,7 +215,13 @@ export default function QuoteWorkspace() {
     signatoryName: quote.signatoryName || "",
     signatoryTitle: quote.signatoryTitle || "",
     signatoryEntity: quote.signatoryEntity || "",
+    signatoryLabel: quote.signatoryLabel || "",
     signatoryPreset: deriveSignatoryPreset(quote.signatoryName, quote.signatoryTitle, quote.signatoryEntity),
+    signatory2Name: quote.signatory2Name || "",
+    signatory2Title: quote.signatory2Title || "",
+    signatory2Entity: quote.signatory2Entity || "",
+    signatory2Label: quote.signatory2Label || "",
+    signatory2Preset: deriveSignatoryPreset(quote.signatory2Name, quote.signatory2Title, quote.signatory2Entity),
   };
 
   const handleSaveInfo = async () => {
@@ -234,6 +247,11 @@ export default function QuoteWorkspace() {
           signatoryName: info.signatoryName || null,
           signatoryTitle: info.signatoryTitle || null,
           signatoryEntity: info.signatoryEntity || null,
+          signatoryLabel: info.signatoryLabel || null,
+          signatory2Name: info.signatory2Name || null,
+          signatory2Title: info.signatory2Title || null,
+          signatory2Entity: info.signatory2Entity || null,
+          signatory2Label: info.signatory2Label || null,
         },
       });
       queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
@@ -632,67 +650,154 @@ export default function QuoteWorkspace() {
                   </div>
                   <div className="space-y-3 pt-2 border-t">
                     <div>
-                      <Label>Signatory</Label>
+                      <Label>Signatories</Label>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        Name shown in the signature block of the produced PDF.
+                        Up to two signature blocks shown on the produced PDF and
+                        Excel (e.g. Project Manager and President).
                       </p>
                     </div>
-                    <Select
-                      value={info.signatoryPreset}
-                      onValueChange={(val) => {
-                        if (val === "none") {
-                          setInfoForm({ ...info, signatoryPreset: "none", signatoryName: "", signatoryTitle: "", signatoryEntity: "" });
-                        } else if (val === "custom") {
-                          setInfoForm({ ...info, signatoryPreset: "custom" });
-                        } else {
-                          const sig = activeSignatories.find((s) => `sig-${s.id}` === val);
-                          if (sig) {
-                            setInfoForm({ ...info, signatoryPreset: val, signatoryName: sig.name, signatoryTitle: sig.title, signatoryEntity: sig.entity });
+
+                    {/* Signatory 1 */}
+                    <div className="space-y-2">
+                      <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Signatory 1
+                      </Label>
+                      <Select
+                        value={info.signatoryPreset}
+                        onValueChange={(val) => {
+                          if (val === "none") {
+                            setInfoForm({ ...info, signatoryPreset: "none", signatoryName: "", signatoryTitle: "", signatoryEntity: "", signatoryLabel: "" });
+                          } else if (val === "custom") {
+                            setInfoForm({ ...info, signatoryPreset: "custom" });
+                          } else {
+                            const sig = activeSignatories.find((s) => `sig-${s.id}` === val);
+                            if (sig) {
+                              setInfoForm({ ...info, signatoryPreset: val, signatoryName: sig.name, signatoryTitle: sig.title, signatoryEntity: sig.entity });
+                            }
                           }
-                        }
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select signatory…" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">— None (generic) —</SelectItem>
-                        {activeSignatories.map((s) => (
-                          <SelectItem key={s.id} value={`sig-${s.id}`}>
-                            {s.name}{s.title || s.entity ? ` — ${[s.title, s.entity].filter(Boolean).join(", ")}` : ""}
-                          </SelectItem>
-                        ))}
-                        <SelectItem value="custom">Custom…</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {info.signatoryPreset !== "none" && (
-                      <div className="grid grid-cols-3 gap-3">
-                        <div className="space-y-1">
-                          <Label className="text-xs">Name</Label>
-                          <Input
-                            value={info.signatoryName}
-                            onChange={(e) => setInfoForm({ ...info, signatoryName: e.target.value })}
-                            placeholder="Full name"
-                          />
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select signatory…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">— None (generic) —</SelectItem>
+                          {activeSignatories.map((s) => (
+                            <SelectItem key={s.id} value={`sig-${s.id}`}>
+                              {s.name}{s.title || s.entity ? ` — ${[s.title, s.entity].filter(Boolean).join(", ")}` : ""}
+                            </SelectItem>
+                          ))}
+                          <SelectItem value="custom">Custom…</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {info.signatoryPreset !== "none" && (
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Role label</Label>
+                            <Input
+                              value={info.signatoryLabel}
+                              onChange={(e) => setInfoForm({ ...info, signatoryLabel: e.target.value })}
+                              placeholder="Project Manager"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Name</Label>
+                            <Input
+                              value={info.signatoryName}
+                              onChange={(e) => setInfoForm({ ...info, signatoryName: e.target.value })}
+                              placeholder="Full name"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Title</Label>
+                            <Input
+                              value={info.signatoryTitle}
+                              onChange={(e) => setInfoForm({ ...info, signatoryTitle: e.target.value })}
+                              placeholder="President"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Entity</Label>
+                            <Input
+                              value={info.signatoryEntity}
+                              onChange={(e) => setInfoForm({ ...info, signatoryEntity: e.target.value })}
+                              placeholder="Winco, Inc."
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs">Title</Label>
-                          <Input
-                            value={info.signatoryTitle}
-                            onChange={(e) => setInfoForm({ ...info, signatoryTitle: e.target.value })}
-                            placeholder="President"
-                          />
+                      )}
+                    </div>
+
+                    {/* Signatory 2 */}
+                    <div className="space-y-2 pt-2 border-t">
+                      <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Signatory 2 (optional)
+                      </Label>
+                      <Select
+                        value={info.signatory2Preset}
+                        onValueChange={(val) => {
+                          if (val === "none") {
+                            setInfoForm({ ...info, signatory2Preset: "none", signatory2Name: "", signatory2Title: "", signatory2Entity: "", signatory2Label: "" });
+                          } else if (val === "custom") {
+                            setInfoForm({ ...info, signatory2Preset: "custom" });
+                          } else {
+                            const sig = activeSignatories.find((s) => `sig-${s.id}` === val);
+                            if (sig) {
+                              setInfoForm({ ...info, signatory2Preset: val, signatory2Name: sig.name, signatory2Title: sig.title, signatory2Entity: sig.entity });
+                            }
+                          }
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select signatory…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">— None —</SelectItem>
+                          {activeSignatories.map((s) => (
+                            <SelectItem key={s.id} value={`sig-${s.id}`}>
+                              {s.name}{s.title || s.entity ? ` — ${[s.title, s.entity].filter(Boolean).join(", ")}` : ""}
+                            </SelectItem>
+                          ))}
+                          <SelectItem value="custom">Custom…</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {info.signatory2Preset !== "none" && (
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Role label</Label>
+                            <Input
+                              value={info.signatory2Label}
+                              onChange={(e) => setInfoForm({ ...info, signatory2Label: e.target.value })}
+                              placeholder="President"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Name</Label>
+                            <Input
+                              value={info.signatory2Name}
+                              onChange={(e) => setInfoForm({ ...info, signatory2Name: e.target.value })}
+                              placeholder="Full name"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Title</Label>
+                            <Input
+                              value={info.signatory2Title}
+                              onChange={(e) => setInfoForm({ ...info, signatory2Title: e.target.value })}
+                              placeholder="President"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Entity</Label>
+                            <Input
+                              value={info.signatory2Entity}
+                              onChange={(e) => setInfoForm({ ...info, signatory2Entity: e.target.value })}
+                              placeholder="Winco, Inc."
+                            />
+                          </div>
                         </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs">Entity</Label>
-                          <Input
-                            value={info.signatoryEntity}
-                            onChange={(e) => setInfoForm({ ...info, signatoryEntity: e.target.value })}
-                            placeholder="Winco, Inc."
-                          />
-                        </div>
-                      </div>
-                    )}
+                      )}
+                    </div>
                   </div>
                   <Button onClick={handleSaveInfo} disabled={updateQuote.isPending}>
                     {updateQuote.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />} Save Info
@@ -1206,12 +1311,20 @@ function CrewTab({
             Internal cost and margin stay private — customers only ever see the
             sell-rate line items.
           </CardDescription>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Linemen are priced as customer-facing line items. This tab is for crew
+            composition plus per-diem and logistics — not pricing display.
+          </p>
         </CardHeader>
         <CardContent>
           <LinemanRateBuilder
             showPageHeader={false}
             onConfigChange={setCfg}
             initialLineman={lineman}
+            metaOverride={{
+              customer: quote.customer,
+              date: quote.dateIssued ?? "",
+            }}
             extraActions={
               <Button
                 onClick={handleFuse}
@@ -2011,10 +2124,17 @@ function PricingConfigTab({
   const { data: marginTiers = [] } = useListMarginTiers({
     query: { queryKey: ["/api/margin-tiers"] },
   });
+  const { data: rateSets = [] } = useListRateSets({
+    query: { queryKey: ["/api/rate-sets"] },
+  });
 
   const defaultTier = marginTiers.find((t) => t.isDefault);
+  const activeRateSets = rateSets
+    .filter((s) => s.active || s.id === quote.rateSetId)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
 
   const [pricingPath, setPricingPath] = useState(quote.pricingPath);
+  const [rateSetId, setRateSetId] = useState<number | null>(quote.rateSetId ?? null);
   const [startDate, setStartDate] = useState(quote.startDate ?? "");
   const [endDate, setEndDate] = useState(quote.endDate ?? "");
   const [marginTierId, setMarginTierId] = useState<number | null>(quote.marginTierId ?? null);
@@ -2022,7 +2142,14 @@ function PricingConfigTab({
   const [linemanCount, setLinemanCount] = useState(String(quote.linemanCount ?? 4));
   const [truckCount, setTruckCount] = useState(String(quote.truckCount ?? 3));
 
-  const isLargeProject = pricingPath === "large_project";
+  const selectedSet = activeRateSets.find((s) => s.id === rateSetId) ?? null;
+  const effectiveIsLargeProject = selectedSet
+    ? selectedSet.pricingPath === "large_project"
+    : pricingPath === "large_project";
+  const showMarginTier = selectedSet
+    ? selectedSet.pricingPath === "large_project" && selectedSet.appliesMargin
+    : pricingPath === "large_project";
+  const isLargeProject = effectiveIsLargeProject;
   const effectiveTierId = marginTierId ?? defaultTier?.id ?? null;
   const weeks = derivedWeeks(startDate, endDate);
 
@@ -2040,12 +2167,13 @@ function PricingConfigTab({
         id: quoteId,
         data: {
           pricingPath,
+          rateSetId,
           startDate,
           endDate,
           crewSize: Math.max(1, parseInt(crewSize, 10) || 6),
           linemanCount: Math.max(0, parseInt(linemanCount, 10) || 0),
           truckCount: Math.max(0, parseInt(truckCount, 10) || 0),
-          ...(isLargeProject && effectiveTierId != null
+          ...(showMarginTier && effectiveTierId != null
             ? { marginTierId: effectiveTierId }
             : {}),
         },
@@ -2065,12 +2193,47 @@ function PricingConfigTab({
           <CardDescription>Configure how this quote is priced.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Rate Set</Label>
+            <Select
+              value={rateSetId != null ? String(rateSetId) : "none"}
+              onValueChange={(v) => {
+                if (v === "none") {
+                  setRateSetId(null);
+                } else {
+                  const id = parseInt(v, 10);
+                  setRateSetId(id);
+                  const set = activeRateSets.find((s) => s.id === id);
+                  if (set) setPricingPath(set.pricingPath as Quote["pricingPath"]);
+                }
+              }}
+            >
+              <SelectTrigger><SelectValue placeholder="Select rate set…" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">— Manual (use pricing path below) —</SelectItem>
+                {activeRateSets.map((s) => (
+                  <SelectItem key={s.id} value={String(s.id)}>
+                    {s.name}
+                    {s.isDefault ? " (default)" : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {selectedSet
+                ? selectedSet.method === "escalator"
+                  ? `Escalator: base ${selectedSet.baseYear ?? "—"} grown ${((selectedSet.annualRate ?? 0) * 100).toFixed(1)}%/yr${selectedSet.appliesMargin ? ", then target margin applied" : ""}.`
+                  : "Looks up rates from the linked rate schedule for each pricing year."
+                : "Pick a named rate set, or leave on Manual to use the pricing path below."}
+            </p>
+          </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Pricing Path</Label>
               <Select
                 value={pricingPath}
                 onValueChange={(v) => setPricingPath(v as Quote["pricingPath"])}
+                disabled={selectedSet != null}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -2078,6 +2241,9 @@ function PricingConfigTab({
                   <SelectItem value="large_project">Large Project</SelectItem>
                 </SelectContent>
               </Select>
+              {selectedSet && (
+                <p className="text-xs text-muted-foreground">Set by the selected rate set.</p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Project Start Date</Label>

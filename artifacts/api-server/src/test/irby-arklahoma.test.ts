@@ -147,6 +147,47 @@ beforeAll(async () => {
   await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "mob_per_diem_days" integer;`);
   await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "mob_lineman_hours" integer;`);
 
+  // Ensure rate-set selector + second-signatory columns exist (mirrors boot DDL; idempotent).
+  await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "rate_set_id"        integer;`);
+  await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory_label"    text;`);
+  await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory2_name"    text;`);
+  await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory2_title"   text;`);
+  await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory2_entity"  text;`);
+  await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory2_label"   text;`);
+
+  // Ensure per-diem admin-default columns exist on pricing_config (mirrors boot DDL; idempotent).
+  await pool.query(
+    `ALTER TABLE "pricing_config" ADD COLUMN IF NOT EXISTS "weekly_per_diem_enabled" boolean NOT NULL DEFAULT true;`,
+  );
+  await pool.query(
+    `ALTER TABLE "pricing_config" ADD COLUMN IF NOT EXISTS "weekly_per_diem_days" integer NOT NULL DEFAULT 7;`,
+  );
+
+  // Ensure the rate_sets registry table exists (mirrors boot DDL; idempotent).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "rate_sets" (
+      "id"            serial PRIMARY KEY,
+      "name"          text NOT NULL,
+      "description"   text,
+      "method"        text NOT NULL DEFAULT 'schedule',
+      "pricing_path"  text NOT NULL DEFAULT 'standard',
+      "schedule_id"   integer,
+      "base_year"     integer,
+      "annual_rate"   double precision,
+      "applies_margin" boolean NOT NULL DEFAULT false,
+      "active"        boolean NOT NULL DEFAULT true,
+      "is_default"    boolean NOT NULL DEFAULT false,
+      "sort_order"    integer NOT NULL DEFAULT 0,
+      "seed_key"      text,
+      "created_by"    integer,
+      "created_at"    timestamp NOT NULL DEFAULT now(),
+      "updated_at"    timestamp NOT NULL DEFAULT now()
+    );
+  `);
+  await pool.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS "rate_sets_seed_key_idx" ON "rate_sets" ("seed_key");`,
+  );
+
   // ── Fixture: aircraft ───────────────────────────────────────────────────────
   const [ac] = await db
     .insert(aircraftTable)

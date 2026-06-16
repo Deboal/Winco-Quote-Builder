@@ -63,10 +63,50 @@ export const pricingConfigTable = pgTable("pricing_config", {
   perDiemDirectbillThreshold: doublePrecision("per_diem_directbill_threshold")
     .notNull()
     .default(284),
+  // Default weekly per-diem coverage applied by the standard line generator.
+  // When `weeklyPerDiemEnabled` is false a quote carries no weekly per-diem
+  // line; when true it bills `weeklyPerDiemDays` days/week (default 7, matching
+  // the historical hardcoded value so existing quotes price identically).
+  weeklyPerDiemEnabled: boolean("weekly_per_diem_enabled")
+    .notNull()
+    .default(true),
+  weeklyPerDiemDays: integer("weekly_per_diem_days").notNull().default(7),
   effectiveDate: timestamp("effective_date").defaultNow(),
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// A "rate set" is the unifying, user-selectable pricing source. It generalizes
+// the two historical "rate worlds" (the Standard Rate Schedule and the Large
+// Project escalator) into one catalog the admin manages and a quote selects:
+//   - method "schedule": exact per-year lookup, delegated to the linked
+//     rate_schedule (scheduleId). Missing year ⇒ explicit error, never a guess.
+//   - method "escalator": base-year rate compounded forward by annualRate:
+//     base * (1 + annualRate)^(year - baseYear). For Large Project the per-year
+//     base values come from large_project_cost_basis; appliesMargin marks that
+//     the resolved value is a COST and a per-quote margin tier is applied on top.
+// pricingPath ties a set to which line generator runs ("standard" |
+// "large_project"). seedKey identifies seeded sets for idempotent migration.
+export const rateSetsTable = pgTable("rate_sets", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  method: text("method").notNull().default("schedule"),
+  pricingPath: text("pricing_path").notNull().default("standard"),
+  scheduleId: integer("schedule_id"),
+  baseYear: integer("base_year"),
+  annualRate: doublePrecision("annual_rate"),
+  appliesMargin: boolean("applies_margin").notNull().default(false),
+  active: boolean("active").notNull().default(true),
+  isDefault: boolean("is_default").notNull().default(false),
+  sortOrder: integer("sort_order").notNull().default(0),
+  seedKey: text("seed_key"),
+  createdBy: integer("created_by"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => ({
+  rateSetsSeedKeyUnique: uniqueIndex("rate_sets_seed_key_idx").on(t.seedKey),
+}));
 
 export const largeProjectCostBasisTable = pgTable("large_project_cost_basis", {
   id: serial("id").primaryKey(),
@@ -200,6 +240,7 @@ export type RateScheduleRow = typeof rateSchedulesTable.$inferSelect;
 export type RateScheduleItemRow = typeof rateScheduleItemsTable.$inferSelect;
 export type RateScheduleValueRow = typeof rateScheduleValuesTable.$inferSelect;
 export type PricingConfigRow = typeof pricingConfigTable.$inferSelect;
+export type RateSetRow = typeof rateSetsTable.$inferSelect;
 export type LargeProjectCostBasisRow =
   typeof largeProjectCostBasisTable.$inferSelect;
 export type MarginTierRow = typeof marginTiersTable.$inferSelect;

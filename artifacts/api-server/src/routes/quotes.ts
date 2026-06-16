@@ -8,6 +8,7 @@ import {
   quoteLinemanDetailTable,
   quoteDocumentsTable,
   rateSchedulesTable,
+  rateSetsTable,
   aircraftTable,
   marginTiersTable,
   localsTable,
@@ -113,6 +114,7 @@ router.post("/quotes", requireEditor, async (req, res) => {
       numYears,
       pricingPath: body.pricingPath,
       quoteType: body.quoteType ?? "project_total",
+      rateSetId: body.rateSetId ?? null,
       rateScheduleId: body.rateScheduleId ?? null,
       marginTierId: body.marginTierId ?? null,
       weeksOnProject,
@@ -246,6 +248,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "numYears",
     "pricingPath",
     "quoteType",
+    "rateSetId",
     "rateScheduleId",
     "marginTierId",
     "weeksOnProject",
@@ -264,6 +267,11 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "signatoryName",
     "signatoryTitle",
     "signatoryEntity",
+    "signatoryLabel",
+    "signatory2Name",
+    "signatory2Title",
+    "signatory2Entity",
+    "signatory2Label",
   ] as const) {
     if (body[k] !== undefined) update[k] = body[k];
   }
@@ -292,6 +300,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "startYear",
     "numYears",
     "pricingPath",
+    "rateSetId",
     "rateScheduleId",
     "marginTierId",
     "weeksOnProject",
@@ -383,10 +392,37 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     totalWeeks,
   );
 
+  // A selected rate set is the new unifying pricing source and overrides the
+  // legacy pricingPath/scheduleId fields: a "schedule" set drives the standard
+  // generator against its linked rate schedule; an "escalator" set drives the
+  // Large Project generator. Quotes without a rate set fall back to the legacy
+  // pricingPath/rateScheduleId/marginTier so existing quotes price identically.
+  let pricingPath = quote.pricingPath;
+  let derivedScheduleId = quote.rateScheduleId;
+  if (quote.rateSetId != null) {
+    const [set] = await db
+      .select()
+      .from(rateSetsTable)
+      .where(eq(rateSetsTable.id, quote.rateSetId))
+      .limit(1);
+    if (!set) {
+      res.status(400).json({ error: "Selected rate set no longer exists" });
+      return;
+    }
+    if (!set.active) {
+      res.status(400).json({ error: `Rate set "${set.name}" is inactive` });
+      return;
+    }
+    pricingPath = set.pricingPath;
+    if (set.method === "schedule") {
+      derivedScheduleId = set.scheduleId ?? derivedScheduleId;
+    }
+  }
+
   let lines = [] as Awaited<ReturnType<typeof generateStandardLines>>;
   const warnings: string[] = [];
-  if (quote.pricingPath === "standard") {
-    let scheduleId = quote.rateScheduleId;
+  if (pricingPath === "standard") {
+    let scheduleId = derivedScheduleId;
     if (!scheduleId) {
       const [def] = await db
         .select()
@@ -473,7 +509,11 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     action: "UPDATE",
     tableName: "quote_line_items",
     recordId: quote.id,
-    newValue: { generated: lines.length, path: quote.pricingPath },
+    newValue: {
+      generated: lines.length,
+      path: pricingPath,
+      rateSetId: quote.rateSetId ?? null,
+    },
   });
   const envelope = await buildQuoteEnvelope(quote.id);
   res.json({ ...envelope, warnings });
@@ -1106,6 +1146,7 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       startYear: source.startYear,
       numYears: source.numYears,
       pricingPath: source.pricingPath,
+      rateSetId: source.rateSetId,
       rateScheduleId: source.rateScheduleId,
       marginTierId: source.marginTierId,
       weeksOnProject: source.weeksOnProject,
@@ -1126,6 +1167,11 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       signatoryName: source.signatoryName,
       signatoryTitle: source.signatoryTitle,
       signatoryEntity: source.signatoryEntity,
+      signatoryLabel: source.signatoryLabel,
+      signatory2Name: source.signatory2Name,
+      signatory2Title: source.signatory2Title,
+      signatory2Entity: source.signatory2Entity,
+      signatory2Label: source.signatory2Label,
       createdBy: req.currentUser?.id ?? null,
     })
     .returning();

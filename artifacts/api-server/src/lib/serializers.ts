@@ -5,6 +5,7 @@ import type {
   RateScheduleItemRow,
   RateScheduleValueRow,
   PricingConfigRow,
+  RateSetRow,
   LargeProjectCostBasisRow,
   MarginTierRow,
   LocalRow,
@@ -105,7 +106,26 @@ export const mapPricingConfig = (r: PricingConfigRow) => ({
   id: r.id,
   annualInflation: r.annualInflation,
   perDiemDirectbillThreshold: r.perDiemDirectbillThreshold,
+  weeklyPerDiemEnabled: r.weeklyPerDiemEnabled,
+  weeklyPerDiemDays: r.weeklyPerDiemDays,
   effectiveDate: iso(r.effectiveDate),
+});
+
+export const mapRateSet = (r: RateSetRow) => ({
+  id: r.id,
+  name: r.name,
+  description: r.description ?? null,
+  method: r.method,
+  pricingPath: r.pricingPath,
+  scheduleId: r.scheduleId ?? null,
+  baseYear: r.baseYear ?? null,
+  annualRate: r.annualRate ?? null,
+  appliesMargin: r.appliesMargin,
+  active: r.active,
+  isDefault: r.isDefault,
+  sortOrder: r.sortOrder,
+  seedKey: r.seedKey ?? null,
+  updatedAt: iso(r.updatedAt),
 });
 
 export const mapCostBasis = (r: LargeProjectCostBasisRow, aircraftName: string) => ({
@@ -238,6 +258,7 @@ export const mapQuote = (r: QuoteRow) => ({
   numYears: r.numYears,
   pricingPath: r.pricingPath,
   quoteType: r.quoteType,
+  rateSetId: r.rateSetId ?? null,
   rateScheduleId: r.rateScheduleId ?? null,
   marginTierId: r.marginTierId ?? null,
   weeksOnProject: r.weeksOnProject ?? null,
@@ -253,6 +274,11 @@ export const mapQuote = (r: QuoteRow) => ({
   signatoryName: r.signatoryName ?? null,
   signatoryTitle: r.signatoryTitle ?? null,
   signatoryEntity: r.signatoryEntity ?? null,
+  signatoryLabel: r.signatoryLabel ?? null,
+  signatory2Name: r.signatory2Name ?? null,
+  signatory2Title: r.signatory2Title ?? null,
+  signatory2Entity: r.signatory2Entity ?? null,
+  signatory2Label: r.signatory2Label ?? null,
   updatedAt: iso(r.updatedAt),
   lineItemsGeneratedAt: r.lineItemsGeneratedAt ? iso(r.lineItemsGeneratedAt) : null,
   pricingInputsUpdatedAt: r.pricingInputsUpdatedAt

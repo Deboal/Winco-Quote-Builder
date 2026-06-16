@@ -49,6 +49,8 @@ export interface Quote {
   pricingPath: QuotePricingPath;
   quoteType?: QuoteQuoteType;
   /** @nullable */
+  rateSetId?: number | null;
+  /** @nullable */
   rateScheduleId?: number | null;
   /** @nullable */
   marginTierId?: number | null;
@@ -57,6 +59,12 @@ export interface Quote {
   crewSize?: number;
   linemanCount?: number;
   truckCount?: number;
+  /** @nullable */
+  mobTruckMiles?: number | null;
+  /** @nullable */
+  mobPerDiemDays?: number | null;
+  /** @nullable */
+  mobLinemanHours?: number | null;
   showProjectTotal?: boolean;
   status: QuoteStatus;
   /** @nullable */
@@ -67,6 +75,16 @@ export interface Quote {
   signatoryTitle?: string | null;
   /** @nullable */
   signatoryEntity?: string | null;
+  /** @nullable */
+  signatoryLabel?: string | null;
+  /** @nullable */
+  signatory2Name?: string | null;
+  /** @nullable */
+  signatory2Title?: string | null;
+  /** @nullable */
+  signatory2Entity?: string | null;
+  /** @nullable */
+  signatory2Label?: string | null;
   /** @nullable */
   updatedAt?: string | null;
   /** @nullable */

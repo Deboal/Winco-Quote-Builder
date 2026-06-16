@@ -10,6 +10,8 @@ export interface PricingConfig {
   id: number;
   annualInflation: number;
   perDiemDirectbillThreshold: number;
+  weeklyPerDiemEnabled: boolean;
+  weeklyPerDiemDays: number;
   /** @nullable */
   effectiveDate?: string | null;
 }

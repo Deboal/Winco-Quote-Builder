@@ -4,6 +4,7 @@ import {
   useListClassifications,
   useListLocalRateYears,
   useGetBurdenConfig,
+  useGetPricingConfig,
   useComputeLinemanRate,
   type Local,
   type Classification,
@@ -147,11 +148,17 @@ export function LinemanRateBuilder({
   extraActions,
   onConfigChange,
   initialLineman,
+  metaOverride,
 }: {
   showPageHeader?: boolean;
   extraActions?: React.ReactNode;
   onConfigChange?: (cfg: FuseCrewConfig) => void;
   initialLineman?: QuoteLinemanDetail[];
+  /**
+   * When embedded in a quote, the customer/project name and estimation date are
+   * carried forward from the quote (read-only here) rather than re-entered.
+   */
+  metaOverride?: { customer: string; date: string };
 }) {
   const { data: locals, isLoading: loadingLocals } = useListLocals(undefined, {
     query: { queryKey: ["/api/locals"] },
@@ -161,6 +168,9 @@ export function LinemanRateBuilder({
   });
   const { data: burden, isLoading: loadingBurden } = useGetBurdenConfig({
     query: { queryKey: ["/api/config/burden"] },
+  });
+  const { data: pricingConfig } = useGetPricingConfig({
+    query: { queryKey: ["/api/config/pricing"] },
   });
 
   const [localId, setLocalId] = useState<number | null>(null);
@@ -190,9 +200,30 @@ export function LinemanRateBuilder({
   const [perDiemAmount, setPerDiemAmount] = useState(0);
   const [perDiemDays, setPerDiemDays] = useState(5);
   const [perDiemMarkup, setPerDiemMarkup] = useState(false);
-  const [customer, setCustomer] = useState("");
+  const [customer, setCustomer] = useState(metaOverride?.customer ?? "");
   const [estimator, setEstimator] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(
+    () => metaOverride?.date || new Date().toISOString().slice(0, 10),
+  );
+
+  // Prefill per-diem days from the admin-configured default the first time the
+  // config loads (overridable per quote afterward). No hard-coded 7-day default.
+  const perDiemPrefilledRef = useRef(false);
+  useEffect(() => {
+    if (perDiemPrefilledRef.current) return;
+    if (!pricingConfig) return;
+    perDiemPrefilledRef.current = true;
+    if (typeof pricingConfig.weeklyPerDiemDays === "number") {
+      setPerDiemDays(pricingConfig.weeklyPerDiemDays);
+    }
+  }, [pricingConfig]);
+
+  // Keep carried-forward customer/date in sync if the embedding quote changes.
+  useEffect(() => {
+    if (!metaOverride) return;
+    setCustomer(metaOverride.customer);
+    if (metaOverride.date) setDate(metaOverride.date);
+  }, [metaOverride?.customer, metaOverride?.date]);
 
   const [rawResult, setRawResult] = useState<LinemanComputeResult | null>(null);
   const [computing, setComputing] = useState(false);
@@ -548,7 +579,7 @@ export function LinemanRateBuilder({
                   <SelectTrigger>
                     <SelectValue placeholder="Select a local" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="max-h-72 overflow-y-auto">
                     {(locals ?? []).map((l) => (
                       <SelectItem key={l.id} value={String(l.id)}>
                         Local {l.localNumber} — {l.name}
@@ -958,34 +989,50 @@ export function LinemanRateBuilder({
           <Card>
             <CardHeader>
               <CardTitle>Quote Details</CardTitle>
+              {metaOverride && (
+                <CardDescription>
+                  Customer and date are carried forward from the quote (edit them
+                  on the Info tab).
+                </CardDescription>
+              )}
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1.5">
-                  <Label>Customer</Label>
-                  <Input
-                    value={customer}
-                    onChange={(e) => setCustomer(e.target.value)}
-                    placeholder="Customer / project"
+              {metaOverride ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <ReadonlyStat
+                    label="Customer / project"
+                    value={customer || "—"}
                   />
+                  <ReadonlyStat label="Estimation date" value={date || "—"} />
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Estimator</Label>
-                  <Input
-                    value={estimator}
-                    onChange={(e) => setEstimator(e.target.value)}
-                    placeholder="Prepared by"
-                  />
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Customer</Label>
+                    <Input
+                      value={customer}
+                      onChange={(e) => setCustomer(e.target.value)}
+                      placeholder="Customer / project"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Estimator</Label>
+                    <Input
+                      value={estimator}
+                      onChange={(e) => setEstimator(e.target.value)}
+                      placeholder="Prepared by"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Date</Label>
+                    <Input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Date</Label>
-                  <Input
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                  />
-                </div>
-              </div>
+              )}
             </CardContent>
           </Card>
 

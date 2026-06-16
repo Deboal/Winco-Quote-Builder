@@ -6,6 +6,7 @@ import {
   seedIfEmpty,
   flagSeedAdminPasswordChange,
   migrateFleetToMd500530,
+  migrateRateSets,
   syncLocals,
   backfillLocalRateYears,
   migrateQuoteAircraft,
@@ -121,6 +122,67 @@ async function ensureQuoteColumns(): Promise<void> {
   );
   await pool.query(
     `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory_entity" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory_label" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory2_name" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory2_title" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory2_entity" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory2_label" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "rate_set_id" integer;`,
+  );
+}
+
+// Additive DDL for the rate_sets registry (the unifying pricing selector that
+// references existing rate schedules / escalator config). drizzle push is
+// unusable here, so the table + its unique seed-key index are created
+// idempotently with raw DDL. The migration that seeds the built-in sets lives
+// in seed.ts (migrateRateSets), run after seeding.
+async function ensureRateSetsTable(): Promise<void> {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "rate_sets" (
+      "id" serial PRIMARY KEY,
+      "name" text NOT NULL,
+      "description" text,
+      "method" text NOT NULL DEFAULT 'schedule',
+      "pricing_path" text NOT NULL DEFAULT 'standard',
+      "schedule_id" integer,
+      "base_year" integer,
+      "annual_rate" double precision,
+      "applies_margin" boolean NOT NULL DEFAULT false,
+      "active" boolean NOT NULL DEFAULT true,
+      "is_default" boolean NOT NULL DEFAULT false,
+      "sort_order" integer NOT NULL DEFAULT 0,
+      "seed_key" text,
+      "created_by" integer,
+      "created_at" timestamp NOT NULL DEFAULT now(),
+      "updated_at" timestamp NOT NULL DEFAULT now()
+    );
+  `);
+  await pool.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS "rate_sets_seed_key_idx" ON "rate_sets" ("seed_key");`,
+  );
+}
+
+// Additive DDL for the admin weekly per-diem defaults on pricing_config. These
+// replace the previously hardcoded weekly per-diem (7 days). Defaults preserve
+// prior behaviour (enabled, 7 days).
+async function ensurePricingConfigColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "pricing_config" ADD COLUMN IF NOT EXISTS "weekly_per_diem_enabled" boolean NOT NULL DEFAULT true;`,
+  );
+  await pool.query(
+    `ALTER TABLE "pricing_config" ADD COLUMN IF NOT EXISTS "weekly_per_diem_days" integer NOT NULL DEFAULT 7;`,
   );
 }
 
@@ -265,6 +327,16 @@ async function main(): Promise<void> {
     logger.error({ err }, "Failed to ensure quote staleness columns");
   }
   try {
+    await ensureRateSetsTable();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure rate_sets table");
+  }
+  try {
+    await ensurePricingConfigColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure pricing config columns");
+  }
+  try {
     await ensureSignatories();
   } catch (err) {
     logger.error({ err }, "Failed to ensure signatories table");
@@ -298,6 +370,11 @@ async function main(): Promise<void> {
     await migrateFleetToMd500530();
   } catch (err) {
     logger.error({ err }, "Fleet migration failed");
+  }
+  try {
+    await migrateRateSets();
+  } catch (err) {
+    logger.error({ err }, "Rate sets migration failed");
   }
   try {
     await syncLocals();

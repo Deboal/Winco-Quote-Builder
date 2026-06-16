@@ -29,6 +29,7 @@ export interface QuoteInput {
   numYears?: number;
   pricingPath: QuoteInputPricingPath;
   quoteType?: QuoteInputQuoteType;
+  rateSetId?: number;
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;

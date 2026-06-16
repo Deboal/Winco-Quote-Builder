@@ -30,6 +30,8 @@ export interface QuoteUpdate {
   numYears?: number;
   pricingPath?: QuoteUpdatePricingPath;
   quoteType?: QuoteUpdateQuoteType;
+  /** @nullable */
+  rateSetId?: number | null;
   rateScheduleId?: number;
   marginTierId?: number;
   weeksOnProject?: number;
@@ -53,4 +55,14 @@ export interface QuoteUpdate {
   signatoryTitle?: string | null;
   /** @nullable */
   signatoryEntity?: string | null;
+  /** @nullable */
+  signatoryLabel?: string | null;
+  /** @nullable */
+  signatory2Name?: string | null;
+  /** @nullable */
+  signatory2Title?: string | null;
+  /** @nullable */
+  signatory2Entity?: string | null;
+  /** @nullable */
+  signatory2Label?: string | null;
 }

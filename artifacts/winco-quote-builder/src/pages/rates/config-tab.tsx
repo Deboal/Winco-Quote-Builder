@@ -70,6 +70,8 @@ const WC_BASIS_LABELS: Record<string, string> = {
 const pricingSchema = z.object({
   annualInflation: z.coerce.number().min(0, "Must be 0 or greater").max(100, "Must be 100 or less"),
   perDiemDirectbillThreshold: z.coerce.number().min(0, "Must be 0 or greater"),
+  weeklyPerDiemEnabled: z.boolean(),
+  weeklyPerDiemDays: z.coerce.number().min(0, "Must be 0 or greater").max(7, "Must be 7 or less"),
 });
 type PricingFormValues = z.infer<typeof pricingSchema>;
 
@@ -83,6 +85,8 @@ function PricingRulesCard({ config, canEdit }: { config?: PricingConfig; canEdit
     defaultValues: {
       annualInflation: toPct(config?.annualInflation),
       perDiemDirectbillThreshold: config?.perDiemDirectbillThreshold ?? 0,
+      weeklyPerDiemEnabled: config?.weeklyPerDiemEnabled ?? true,
+      weeklyPerDiemDays: config?.weeklyPerDiemDays ?? 7,
     },
   });
 
@@ -91,6 +95,8 @@ function PricingRulesCard({ config, canEdit }: { config?: PricingConfig; canEdit
       form.reset({
         annualInflation: toPct(config?.annualInflation),
         perDiemDirectbillThreshold: config?.perDiemDirectbillThreshold ?? 0,
+        weeklyPerDiemEnabled: config?.weeklyPerDiemEnabled ?? true,
+        weeklyPerDiemDays: config?.weeklyPerDiemDays ?? 7,
       });
     }
   }, [editing, config, form]);
@@ -101,6 +107,8 @@ function PricingRulesCard({ config, canEdit }: { config?: PricingConfig; canEdit
         data: {
           annualInflation: fromPct(values.annualInflation),
           perDiemDirectbillThreshold: values.perDiemDirectbillThreshold,
+          weeklyPerDiemEnabled: values.weeklyPerDiemEnabled,
+          weeklyPerDiemDays: values.weeklyPerDiemDays,
         },
       });
       await queryClient.invalidateQueries({ queryKey: PRICING_QUERY_KEY });
@@ -153,6 +161,37 @@ function PricingRulesCard({ config, canEdit }: { config?: PricingConfig; canEdit
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name="weeklyPerDiemEnabled"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center gap-2 space-y-0">
+                    <FormControl>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 rounded border-gray-300"
+                        checked={field.value}
+                        onChange={(e) => field.onChange(e.target.checked)}
+                      />
+                    </FormControl>
+                    <FormLabel className="!mt-0">Include weekly per diem on auto-generated quotes</FormLabel>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="weeklyPerDiemDays"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Weekly Per Diem Days</FormLabel>
+                    <FormControl>
+                      <Input type="number" step="1" min={0} max={7} {...field} value={field.value as number} />
+                    </FormControl>
+                    <FormDescription>Days of per diem billed per crew member each week (default 7).</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" onClick={() => setEditing(false)} disabled={updateMutation.isPending}>
                   Cancel
@@ -173,6 +212,14 @@ function PricingRulesCard({ config, canEdit }: { config?: PricingConfig; canEdit
             <div className="flex justify-between border-b pb-2">
               <span className="text-gray-600">Per Diem Direct-Bill Threshold</span>
               <span className="font-mono font-medium">{formatCurrency(config?.perDiemDirectbillThreshold)}</span>
+            </div>
+            <div className="flex justify-between border-b pb-2">
+              <span className="text-gray-600">Weekly Per Diem</span>
+              <span className="font-mono font-medium">
+                {(config?.weeklyPerDiemEnabled ?? true)
+                  ? `On · ${config?.weeklyPerDiemDays ?? 7} days/wk`
+                  : "Off"}
+              </span>
             </div>
           </div>
         )}

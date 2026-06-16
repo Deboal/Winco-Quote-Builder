@@ -188,6 +188,91 @@ export async function getScheduleRateMap(
   return { scheduleName: schedule?.name ?? "Rate Schedule", rates };
 }
 
+// Raised when a rate cannot be resolved (e.g. a "schedule" set is missing a
+// value for a requested year). Callers that want soft behavior pass
+// `missing: "zero"`; otherwise the failure is surfaced rather than guessed.
+export class RateResolutionError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RateResolutionError";
+  }
+}
+
+// Minimal shape `resolveRate` needs — satisfied by a `rate_sets` row or an
+// in-memory descriptor (used by the standard generator and computeLargeProjectRate).
+export interface RateSetLike {
+  name: string;
+  method: string; // "schedule" | "escalator"
+  scheduleId?: number | null;
+  baseYear?: number | null;
+  annualRate?: number | null;
+}
+
+// The single escalation formula for the whole app: a base-year value compounded
+// forward by an annual rate. Never lives anywhere else — both the Large Project
+// engine and any "escalator" rate set resolve through here.
+export function escalate(
+  base: number,
+  annualRate: number,
+  baseYear: number,
+  year: number,
+): number {
+  return base * Math.pow(1 + annualRate, Math.max(0, year - baseYear));
+}
+
+// THE single rate-resolution function used by both line generators and the
+// preview/explain endpoints. A "schedule" set is an exact per-year lookup
+// (missing year → error, unless `missing:"zero"` is passed for back-compatible
+// soft behavior in the standard generator); an "escalator" set compounds a
+// caller-supplied base value forward via `escalate`.
+export async function resolveRate(
+  set: RateSetLike,
+  args: {
+    itemKey?: string;
+    baseValue?: number;
+    year: number;
+    rates?: Map<string, Map<number, number>>;
+    missing?: "throw" | "zero";
+  },
+): Promise<number> {
+  if (set.method === "escalator") {
+    if (args.baseValue == null) {
+      throw new RateResolutionError(
+        `Escalator rate set "${set.name}" requires a base value to resolve.`,
+      );
+    }
+    return escalate(
+      args.baseValue,
+      set.annualRate ?? 0,
+      set.baseYear ?? args.year,
+      args.year,
+    );
+  }
+  // "schedule" method.
+  if (args.itemKey == null) {
+    throw new RateResolutionError(
+      `Schedule rate set "${set.name}" requires an item key to resolve.`,
+    );
+  }
+  let rates = args.rates;
+  if (!rates) {
+    if (set.scheduleId == null) {
+      throw new RateResolutionError(
+        `Schedule rate set "${set.name}" is not linked to a rate schedule.`,
+      );
+    }
+    rates = (await getScheduleRateMap(set.scheduleId)).rates;
+  }
+  const rate = rates.get(args.itemKey)?.get(args.year);
+  if (rate == null) {
+    if (args.missing === "zero") return 0;
+    throw new RateResolutionError(
+      `Rate set "${set.name}" has no "${args.itemKey}" rate for ${args.year}.`,
+    );
+  }
+  return rate;
+}
+
 export async function generateStandardLines(
   scheduleId: number,
   startYear: number,
@@ -220,6 +305,19 @@ export async function generateStandardLines(
   }
 
   const { scheduleName, rates } = await getScheduleRateMap(scheduleId);
+  const setLike: RateSetLike = {
+    name: scheduleName,
+    method: "schedule",
+    scheduleId,
+  };
+  // Weekly per-diem coverage is admin-configurable (replaces the old hardcoded
+  // 7 days/week). Defaults keep historical pricing identical: enabled, 7 days.
+  const [pricingConfig] = await db
+    .select()
+    .from(pricingConfigTable)
+    .limit(1);
+  const weeklyPerDiemEnabled = pricingConfig?.weeklyPerDiemEnabled ?? true;
+  const weeklyPerDiemDays = pricingConfig?.weeklyPerDiemDays ?? 7;
   // Per-aircraft weeks split across the project years (proportional to each
   // year's share of the project weeks), so a multi-year job carries only that
   // year's weeks on each line instead of the full project duration every year.
@@ -243,9 +341,20 @@ export async function generateStandardLines(
     // season and rates escalate year-over-year, so each year carries its own
     // mob section at that year's schedule values.
     for (const def of STANDARD_SHARED_OUTLINE) {
+      const isWeeklyPerDiem =
+        def.section === "weekly" && def.itemKey === "per_diem";
+      // Admin can disable the weekly per-diem line entirely.
+      if (isWeeklyPerDiem && !weeklyPerDiemEnabled) continue;
       const units = resolveUnits(def);
-      const timeDistance = resolveMobTimeDistance(def);
-      const rate = rates.get(def.itemKey)?.get(year) ?? 0;
+      const timeDistance = isWeeklyPerDiem
+        ? weeklyPerDiemDays
+        : resolveMobTimeDistance(def);
+      const rate = await resolveRate(setLike, {
+        itemKey: def.itemKey,
+        year,
+        rates,
+        missing: "zero",
+      });
       const extension = round2(timeDistance * (def.dayFactor ?? 1) * units * rate);
       lines.push({
         year,
@@ -266,8 +375,18 @@ export async function generateStandardLines(
     // Per-aircraft weekly + flight-hour lines. Extension is per-week (weeks are
     // NOT baked into the Time/Dist or Units columns); each aircraft carries its
     // own per-year `weeks` factor, applied once in the totals.
-    const weeklyRate = rates.get("weekly_ac")?.get(year) ?? 0;
-    const hourlyRate = rates.get("ac_hourly")?.get(year) ?? 0;
+    const weeklyRate = await resolveRate(setLike, {
+      itemKey: "weekly_ac",
+      year,
+      rates,
+      missing: "zero",
+    });
+    const hourlyRate = await resolveRate(setLike, {
+      itemKey: "ac_hourly",
+      year,
+      rates,
+      missing: "zero",
+    });
     for (let acIdx = 0; acIdx < aircraft.length; acIdx++) {
       const ac = aircraft[acIdx];
       const weeks = Math.max(0, acAlloc[acIdx].get(year) ?? 0);
@@ -327,10 +446,23 @@ export async function computeLargeProjectRate(
   if (!basis) return null;
   const [config] = await db.select().from(pricingConfigTable).limit(1);
   const inflation = config?.annualInflation ?? 0.05;
-  const years = Math.max(0, year - basis.baseYear);
-  const factor = Math.pow(1 + inflation, years);
-  const hourlyCost = basis.hourlyCost * factor;
-  const weeklyCost = basis.weeklyCost * factor;
+  // Large Project is an "escalator" rate set: per-year cost is the base-year
+  // cost compounded forward. Resolve through the single escalation path so the
+  // formula lives in exactly one place (resolveRate → escalate).
+  const escalatorSet: RateSetLike = {
+    name: "Large Project",
+    method: "escalator",
+    baseYear: basis.baseYear,
+    annualRate: inflation,
+  };
+  const hourlyCost = await resolveRate(escalatorSet, {
+    baseValue: basis.hourlyCost,
+    year,
+  });
+  const weeklyCost = await resolveRate(escalatorSet, {
+    baseValue: basis.weeklyCost,
+    year,
+  });
   const divisor = 1 - margin;
   const hourlySell = divisor > 0 ? hourlyCost / divisor : hourlyCost;
   const weeklySell = divisor > 0 ? weeklyCost / divisor : weeklyCost;

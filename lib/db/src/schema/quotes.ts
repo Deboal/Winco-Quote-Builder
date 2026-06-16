@@ -32,6 +32,7 @@ export const quotesTable = pgTable("quotes", {
   startYear: integer("start_year").notNull(),
   numYears: integer("num_years").notNull().default(1),
   pricingPath: text("pricing_path").notNull().default("standard"),
+  rateSetId: integer("rate_set_id"),
   rateScheduleId: integer("rate_schedule_id"),
   marginTierId: integer("margin_tier_id"),
   weeksOnProject: doublePrecision("weeks_on_project"),
@@ -42,9 +43,17 @@ export const quotesTable = pgTable("quotes", {
   estimateDetails: jsonb("estimate_details").$type<string[]>(),
   termsThreshold: doublePrecision("terms_threshold"),
   termsOverride: jsonb("terms_override").$type<string[]>(),
+  // Signature block 1 (default role: Project Manager). The *Label is the
+  // editable role heading shown above the block in the PDF/Excel.
   signatoryName: text("signatory_name"),
   signatoryTitle: text("signatory_title"),
   signatoryEntity: text("signatory_entity"),
+  signatoryLabel: text("signatory_label"),
+  // Signature block 2 (default role: President).
+  signatory2Name: text("signatory2_name"),
+  signatory2Title: text("signatory2_title"),
+  signatory2Entity: text("signatory2_entity"),
+  signatory2Label: text("signatory2_label"),
   crewSize: integer("crew_size").notNull().default(6),
   linemanCount: integer("lineman_count").notNull().default(4),
   truckCount: integer("truck_count").notNull().default(3),

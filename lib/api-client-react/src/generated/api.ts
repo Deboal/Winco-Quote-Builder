@@ -77,6 +77,9 @@ import type {
   RateScheduleInput,
   RateScheduleUpdate,
   RateScheduleValue,
+  RateSet,
+  RateSetInput,
+  RateSetUpdate,
   RateValueUpdate,
   Signatory,
   SignatoryInput,
@@ -1513,6 +1516,338 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdatePricingConfigMutationOptions(options));
+    }
+
+export const getListRateSetsUrl = () => {
+
+
+
+
+  return `/api/rate-sets`
+}
+
+export const listRateSets = async ( options?: RequestInit): Promise<RateSet[]> => {
+
+  return customFetch<RateSet[]>(getListRateSetsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRateSetsQueryKey = () => {
+    return [
+    `/api/rate-sets`
+    ] as const;
+    }
+
+
+export const getListRateSetsQueryOptions = <TData = Awaited<ReturnType<typeof listRateSets>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRateSets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRateSetsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRateSets>>> = ({ signal }) => listRateSets({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRateSets>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRateSetsQueryResult = NonNullable<Awaited<ReturnType<typeof listRateSets>>>
+export type ListRateSetsQueryError = ErrorType<unknown>
+
+
+
+export function useListRateSets<TData = Awaited<ReturnType<typeof listRateSets>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRateSets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRateSetsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateRateSetUrl = () => {
+
+
+
+
+  return `/api/rate-sets`
+}
+
+export const createRateSet = async (rateSetInput: RateSetInput, options?: RequestInit): Promise<RateSet> => {
+
+  return customFetch<RateSet>(getCreateRateSetUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      rateSetInput,)
+  }
+);}
+
+
+
+
+export const getCreateRateSetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRateSet>>, TError,{data: BodyType<RateSetInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRateSet>>, TError,{data: BodyType<RateSetInput>}, TContext> => {
+
+const mutationKey = ['createRateSet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRateSet>>, {data: BodyType<RateSetInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRateSet(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRateSetMutationResult = NonNullable<Awaited<ReturnType<typeof createRateSet>>>
+    export type CreateRateSetMutationBody = BodyType<RateSetInput>
+    export type CreateRateSetMutationError = ErrorType<unknown>
+
+    export const useCreateRateSet = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRateSet>>, TError,{data: BodyType<RateSetInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createRateSet>>,
+        TError,
+        {data: BodyType<RateSetInput>},
+        TContext
+      > => {
+      return useMutation(getCreateRateSetMutationOptions(options));
+    }
+
+export const getUpdateRateSetUrl = (id: number,) => {
+
+
+
+
+  return `/api/rate-sets/${id}`
+}
+
+export const updateRateSet = async (id: number,
+    rateSetUpdate: RateSetUpdate, options?: RequestInit): Promise<RateSet> => {
+
+  return customFetch<RateSet>(getUpdateRateSetUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      rateSetUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateRateSetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRateSet>>, TError,{id: number;data: BodyType<RateSetUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRateSet>>, TError,{id: number;data: BodyType<RateSetUpdate>}, TContext> => {
+
+const mutationKey = ['updateRateSet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRateSet>>, {id: number;data: BodyType<RateSetUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateRateSet(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRateSetMutationResult = NonNullable<Awaited<ReturnType<typeof updateRateSet>>>
+    export type UpdateRateSetMutationBody = BodyType<RateSetUpdate>
+    export type UpdateRateSetMutationError = ErrorType<unknown>
+
+    export const useUpdateRateSet = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRateSet>>, TError,{id: number;data: BodyType<RateSetUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateRateSet>>,
+        TError,
+        {id: number;data: BodyType<RateSetUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateRateSetMutationOptions(options));
+    }
+
+export const getDeleteRateSetUrl = (id: number,) => {
+
+
+
+
+  return `/api/rate-sets/${id}`
+}
+
+export const deleteRateSet = async (id: number, options?: RequestInit): Promise<Ok> => {
+
+  return customFetch<Ok>(getDeleteRateSetUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteRateSetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRateSet>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteRateSet>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteRateSet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRateSet>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteRateSet(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteRateSetMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRateSet>>>
+
+    export type DeleteRateSetMutationError = ErrorType<unknown>
+
+    export const useDeleteRateSet = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRateSet>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteRateSet>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteRateSetMutationOptions(options));
+    }
+
+export const getCloneRateSetUrl = (id: number,) => {
+
+
+
+
+  return `/api/rate-sets/${id}/clone`
+}
+
+export const cloneRateSet = async (id: number,
+    rateScheduleCloneInput: RateScheduleCloneInput, options?: RequestInit): Promise<RateSet> => {
+
+  return customFetch<RateSet>(getCloneRateSetUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      rateScheduleCloneInput,)
+  }
+);}
+
+
+
+
+export const getCloneRateSetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cloneRateSet>>, TError,{id: number;data: BodyType<RateScheduleCloneInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cloneRateSet>>, TError,{id: number;data: BodyType<RateScheduleCloneInput>}, TContext> => {
+
+const mutationKey = ['cloneRateSet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cloneRateSet>>, {id: number;data: BodyType<RateScheduleCloneInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  cloneRateSet(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloneRateSetMutationResult = NonNullable<Awaited<ReturnType<typeof cloneRateSet>>>
+    export type CloneRateSetMutationBody = BodyType<RateScheduleCloneInput>
+    export type CloneRateSetMutationError = ErrorType<unknown>
+
+    export const useCloneRateSet = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cloneRateSet>>, TError,{id: number;data: BodyType<RateScheduleCloneInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cloneRateSet>>,
+        TError,
+        {id: number;data: BodyType<RateScheduleCloneInput>},
+        TContext
+      > => {
+      return useMutation(getCloneRateSetMutationOptions(options));
     }
 
 export const getListLargeProjectCostBasisUrl = () => {
