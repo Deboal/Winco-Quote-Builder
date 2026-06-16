@@ -443,6 +443,12 @@ export async function computeLargeProjectRate(
   aircraftId: number,
   year: number,
   margin: number,
+  // When a Large Project quote selects an explicit escalator rate set, that set
+  // is the authoritative source of the escalation parameters (its admin-edited
+  // base year + annual rate drive every per-year cost). Without an override the
+  // legacy path uses the cost basis base year + pricing_config inflation so
+  // existing quotes (and the golden suite) price identically.
+  escalator?: { name?: string; baseYear: number; annualRate: number },
 ): Promise<LargeProjectRate | null> {
   const [basis] = await db
     .select()
@@ -456,10 +462,10 @@ export async function computeLargeProjectRate(
   // cost compounded forward. Resolve through the single escalation path so the
   // formula lives in exactly one place (resolveRate → escalate).
   const escalatorSet: RateSetLike = {
-    name: "Large Project",
+    name: escalator?.name ?? "Large Project",
     method: "escalator",
-    baseYear: basis.baseYear,
-    annualRate: inflation,
+    baseYear: escalator?.baseYear ?? basis.baseYear,
+    annualRate: escalator?.annualRate ?? inflation,
   };
   const hourlyCost = await resolveRate(escalatorSet, {
     baseValue: basis.hourlyCost,
@@ -494,6 +500,9 @@ export async function generateLargeProjectLines(
   numYears: number,
   yearWeeks: Map<number, number>,
   totalWeeks: number,
+  // Optional escalator rate set whose base year + annual rate drive the per-year
+  // cost escalation. Omitted for legacy quotes (uses cost basis + config).
+  escalator?: { name?: string; baseYear: number; annualRate: number },
 ): Promise<GeneratedLinesResult> {
   if (marginTierId == null) {
     return {
@@ -558,7 +567,12 @@ export async function generateLargeProjectLines(
     let sort = 0;
     for (let acIdx = 0; acIdx < priceable.length; acIdx++) {
       const ac = priceable[acIdx];
-      const rate = await computeLargeProjectRate(ac.aircraftId!, year, tier.margin);
+      const rate = await computeLargeProjectRate(
+        ac.aircraftId!,
+        year,
+        tier.margin,
+        escalator,
+      );
       if (!rate) continue;
       const weeks = Math.max(0, acAlloc[acIdx].get(year) ?? 0);
       const avgHours = normHours(ac.avgHoursPerWeek);

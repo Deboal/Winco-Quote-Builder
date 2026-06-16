@@ -404,6 +404,12 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
   // exact: a missing year/item rate is a configuration error to surface, not a
   // silent $0. The legacy default path keeps the soft behavior (golden suite).
   let strictSchedule = false;
+  // When an explicit escalator rate set is selected it becomes the authoritative
+  // source of the Large Project escalation parameters (its base year + annual
+  // rate), so admin edits to the set actually change generated pricing.
+  let escalatorOverride:
+    | { name: string; baseYear: number; annualRate: number }
+    | undefined;
   if (quote.rateSetId != null) {
     const [set] = await db
       .select()
@@ -422,6 +428,18 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     if (set.method === "schedule") {
       derivedScheduleId = set.scheduleId ?? derivedScheduleId;
       strictSchedule = true;
+    } else if (set.method === "escalator") {
+      if (set.baseYear == null || set.annualRate == null) {
+        res.status(400).json({
+          error: `Escalator rate set "${set.name}" needs a base year and annual rate before it can price a quote.`,
+        });
+        return;
+      }
+      escalatorOverride = {
+        name: set.name,
+        baseYear: set.baseYear,
+        annualRate: set.annualRate,
+      };
     }
   }
 
@@ -483,6 +501,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       quote.numYears,
       yearWeeks,
       totalWeeks,
+      escalatorOverride,
     );
     lines = result.lines;
     warnings.push(...result.warnings);
