@@ -230,7 +230,7 @@ router.get("/rate-schedules", requireAuth, async (_req, res) => {
   res.json(rows.map(mapRateSchedule));
 });
 
-router.post("/rate-schedules", requireEditor, async (req, res) => {
+router.post("/rate-schedules", requireAdmin, async (req, res) => {
   const body = parseBody(CreateRateScheduleBody, req.body, res);
   if (!body) return;
   if (!body.name.trim()) {
@@ -373,7 +373,7 @@ router.get("/rate-schedules/:id", requireAuth, async (req, res) => {
   res.json(detail);
 });
 
-router.patch("/rate-schedules/:id", requireEditor, async (req, res) => {
+router.patch("/rate-schedules/:id", requireAdmin, async (req, res) => {
   const params = UpdateRateScheduleParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -478,7 +478,7 @@ router.delete("/rate-schedules/:id", requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
-router.post("/rate-schedules/:id/clone", requireEditor, async (req, res) => {
+router.post("/rate-schedules/:id/clone", requireAdmin, async (req, res) => {
   const params = CloneRateScheduleParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -561,7 +561,7 @@ router.post("/rate-schedules/:id/clone", requireEditor, async (req, res) => {
 
 // ---- Rate schedule items (add / rename / reorder / remove) ----
 
-router.post("/rate-schedules/:id/items", requireEditor, async (req, res) => {
+router.post("/rate-schedules/:id/items", requireAdmin, async (req, res) => {
   const params = AddRateScheduleItemParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -648,7 +648,7 @@ router.post("/rate-schedules/:id/items", requireEditor, async (req, res) => {
   res.status(201).json(detail);
 });
 
-router.post("/rate-schedules/:id/items/reorder", requireEditor, async (req, res) => {
+router.post("/rate-schedules/:id/items/reorder", requireAdmin, async (req, res) => {
   const params = ReorderRateScheduleItemsParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -683,7 +683,7 @@ router.post("/rate-schedules/:id/items/reorder", requireEditor, async (req, res)
   res.json(detail);
 });
 
-router.patch("/rate-schedule-items/:id", requireEditor, async (req, res) => {
+router.patch("/rate-schedule-items/:id", requireAdmin, async (req, res) => {
   const params = UpdateRateScheduleItemParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -759,7 +759,7 @@ router.patch("/rate-schedule-items/:id", requireEditor, async (req, res) => {
   res.json(detail);
 });
 
-router.delete("/rate-schedule-items/:id", requireEditor, async (req, res) => {
+router.delete("/rate-schedule-items/:id", requireAdmin, async (req, res) => {
   const params = DeleteRateScheduleItemParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -1065,7 +1065,7 @@ router.get("/rate-sets/:id/preview", requireAuth, async (req, res) => {
   });
 });
 
-router.post("/rate-schedules/:id/extend-year", requireEditor, async (req, res) => {
+router.post("/rate-schedules/:id/extend-year", requireAdmin, async (req, res) => {
   const params = ExtendRateScheduleYearParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
@@ -1118,7 +1118,7 @@ router.post("/rate-schedules/:id/extend-year", requireEditor, async (req, res) =
 });
 
 // ---- Rate schedule values ----
-router.patch("/rate-schedule-values/:id", requireEditor, async (req, res) => {
+router.patch("/rate-schedule-values/:id", requireAdmin, async (req, res) => {
   const params = UpdateRateScheduleValueParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: "Invalid id" });
