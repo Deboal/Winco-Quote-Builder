@@ -311,30 +311,39 @@ describe("Del Sol — assertions 5 & 7: frontend labels", () => {
 });
 
 describe("Del Sol — assertion 6: Irby is not selectable in active dropdowns", () => {
-  it("no ACTIVE rate schedule references Irby", async () => {
+  // The real deprecated Irby rows are identified by the "(One-Off – Deprecated)"
+  // suffix. (Other golden tests insert their own active "Irby ..." FIXTURE
+  // schedules — those are unrelated and must not be matched here.)
+  const DEPRECATED_SUFFIX = "(One-Off – Deprecated)";
+
+  it("no ACTIVE rate schedule carries the deprecated Irby label", async () => {
     const active = await db
       .select()
       .from(rateSchedulesTable)
       .where(eq(rateSchedulesTable.active, true));
-    expect(active.some((s) => /irby/i.test(s.name))).toBe(false);
+    expect(active.some((s) => s.name.includes(DEPRECATED_SUFFIX))).toBe(false);
   });
-  it("no ACTIVE rate set references Irby", async () => {
+  it("no ACTIVE rate set carries the deprecated Irby label", async () => {
     const active = await db
       .select()
       .from(rateSetsTable)
       .where(eq(rateSetsTable.active, true));
-    expect(active.some((s) => /irby/i.test(s.name))).toBe(false);
+    expect(active.some((s) => s.name.includes(DEPRECATED_SUFFIX))).toBe(false);
   });
-  it("the deprecated Irby rows are deactivated and labelled", async () => {
-    const deprecatedSchedules = await db
-      .select()
-      .from(rateSchedulesTable)
-      .where(and(eq(rateSchedulesTable.active, false)));
-    const irby = deprecatedSchedules.filter((s) => /irby/i.test(s.name));
-    expect(irby.length).toBeGreaterThan(0);
-    for (const row of irby) {
-      expect(row.name).toContain("(One-Off – Deprecated)");
-    }
+  it("the real Irby rate schedule + rate set are deactivated and labelled", async () => {
+    const schedules = await db.select().from(rateSchedulesTable);
+    const irbySchedules = schedules.filter(
+      (s) => /irby/i.test(s.name) && s.name.includes(DEPRECATED_SUFFIX),
+    );
+    expect(irbySchedules.length).toBeGreaterThan(0);
+    for (const row of irbySchedules) expect(row.active).toBe(false);
+
+    const sets = await db.select().from(rateSetsTable);
+    const irbySets = sets.filter(
+      (s) => /irby/i.test(s.name) && s.name.includes(DEPRECATED_SUFFIX),
+    );
+    expect(irbySets.length).toBeGreaterThan(0);
+    for (const row of irbySets) expect(row.active).toBe(false);
   });
 });
 
