@@ -522,14 +522,16 @@ export default function QuoteWorkspace() {
                       <Label>Owner</Label>
                       <Input value={info.owner} onChange={(e) => setInfoForm({ ...info, owner: e.target.value })} />
                     </div>
-                    <div className="space-y-2">
-                      <Label>Aircraft Requested</Label>
-                      <Input
-                        value={info.aircraftRequested}
-                        onChange={(e) => setInfoForm({ ...info, aircraftRequested: e.target.value })}
-                        placeholder="Used only if no aircraft are listed on the Pricing Path tab"
-                      />
-                    </div>
+                    {!quote.excludeAircraft && (
+                      <div className="space-y-2">
+                        <Label>Aircraft Requested</Label>
+                        <Input
+                          value={info.aircraftRequested}
+                          onChange={(e) => setInfoForm({ ...info, aircraftRequested: e.target.value })}
+                          placeholder="Used only if no aircraft are listed on the Pricing Path tab"
+                        />
+                      </div>
+                    )}
                     <div className="space-y-2">
                       <Label>Date Range</Label>
                       <Input
@@ -2258,12 +2260,18 @@ function PricingConfigTab({
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="standard">Standard</SelectItem>
-                  <SelectItem value="large_project">Large Project</SelectItem>
+                  <SelectItem value="large_project" disabled={quote.excludeAircraft}>
+                    Large Project
+                  </SelectItem>
                 </SelectContent>
               </Select>
-              {selectedSet && (
+              {selectedSet ? (
                 <p className="text-xs text-muted-foreground">Set by the selected rate set.</p>
-              )}
+              ) : quote.excludeAircraft ? (
+                <p className="text-xs text-muted-foreground">
+                  Lineman-only quote — Large Project is aircraft-driven and unavailable.
+                </p>
+              ) : null}
             </div>
             <div className="space-y-2">
               <Label>Project Start Date</Label>
@@ -2374,12 +2382,14 @@ function PricingConfigTab({
         </CardContent>
       </Card>
 
-      <AircraftManager
-        quoteId={quoteId}
-        quoteAircraft={aircraft}
-        pricingPath={quote.pricingPath}
-        onChanged={onSaved}
-      />
+      {!quote.excludeAircraft && (
+        <AircraftManager
+          quoteId={quoteId}
+          quoteAircraft={aircraft}
+          pricingPath={quote.pricingPath}
+          onChanged={onSaved}
+        />
+      )}
     </div>
   );
 }

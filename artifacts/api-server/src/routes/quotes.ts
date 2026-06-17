@@ -769,6 +769,12 @@ router.post("/quotes/:id/aircraft", requireEditor, async (req, res) => {
     res.status(404).json({ error: "Quote not found" });
     return;
   }
+  if (quote.excludeAircraft) {
+    res.status(400).json({
+      error: "This is a lineman-only quote. Turn off the no-aircraft option before adding aircraft.",
+    });
+    return;
+  }
   const [maxRow] = await db
     .select({ sortOrder: quoteAircraftTable.sortOrder })
     .from(quoteAircraftTable)
@@ -1229,6 +1235,7 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       mobTruckMiles: source.mobTruckMiles,
       mobPerDiemDays: source.mobPerDiemDays,
       mobLinemanHours: source.mobLinemanHours,
+      excludeAircraft: source.excludeAircraft,
       quoteType: source.quoteType,
       showProjectTotal: source.quoteType === "project_total",
       status: "draft",

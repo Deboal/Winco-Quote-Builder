@@ -52,6 +52,9 @@ export interface StandardLineDef {
   // the per-day quantity; extension = timeDistance × dayFactor × units × rate.
   // When absent, treated as 1 (no day expansion).
   dayFactor?: number;
+  // Marks aircraft-dependent lines (e.g. aircraft mob/demob). Skipped entirely
+  // when the quote carries no aircraft (lineman-only / excludeAircraft quotes).
+  aircraftLine?: boolean;
 }
 
 // Configurable per-quote mob/demob quantities. Stored on the quote so an
@@ -77,8 +80,8 @@ export interface MobConfig {
 // mobilization and demobilization remain as separate lines to allow
 // independent labeling and potential per-aircraft splitting in the future.
 export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
-  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization",          section: "mobdemob", timeDistance: 10,   units: 1, unit: "hr",           noteSuffix: "mob"  },
-  { itemKey: "ac_hourly_mob", label: "Aircraft Demobilization",        section: "mobdemob", timeDistance: 10,   units: 1, unit: "hr",           noteSuffix: "demob" },
+  { itemKey: "ac_hourly_mob", label: "Aircraft Mobilization",          section: "mobdemob", timeDistance: 10,   units: 1, unit: "hr",           noteSuffix: "mob",  aircraftLine: true },
+  { itemKey: "ac_hourly_mob", label: "Aircraft Demobilization",        section: "mobdemob", timeDistance: 10,   units: 1, unit: "hr",           noteSuffix: "demob", aircraftLine: true },
   { itemKey: "mileage",       label: "Truck Mob/Demob",                section: "mobdemob", timeDistance: 2000, units: 3, unit: "mi",           noun: "Truck",  mobKey: "truckMiles"   },
   { itemKey: "per_diem",      label: "Per Diem / Lodging (mob+demob)", section: "mobdemob", timeDistance: 4,    units: 6, unit: "day_per_crew", noun: "Crew",   mobKey: "perDiemDays"  },
   { itemKey: "lineman_st",    label: "Lineman Travel Wages (mob+demob)",section: "mobdemob", timeDistance: 32,   units: 4, unit: "hr",           noun: "Lineman",mobKey: "linemanHours" },
@@ -347,6 +350,9 @@ export async function generateStandardLines(
     // season and rates escalate year-over-year, so each year carries its own
     // mob section at that year's schedule values.
     for (const def of STANDARD_SHARED_OUTLINE) {
+      // Aircraft-dependent lines (aircraft mob/demob) are omitted when the
+      // quote has no aircraft (lineman-only / excludeAircraft quotes).
+      if (def.aircraftLine && aircraft.length === 0) continue;
       const isWeeklyPerDiem =
         def.section === "weekly" && def.itemKey === "per_diem";
       // Admin can disable the weekly per-diem line entirely.
