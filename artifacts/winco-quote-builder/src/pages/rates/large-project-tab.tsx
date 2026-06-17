@@ -6,6 +6,7 @@ import {
   useUpdateLargeProjectCostBasis,
   useCreateMarginTier,
   useUpdateMarginTier,
+  useDeleteMarginTier,
   type LargeProjectCostBasis,
   type MarginTier,
 } from "@workspace/api-client-react";
@@ -22,7 +23,17 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, Pencil, Plus, Star } from "lucide-react";
+import { Loader2, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatCurrency } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 
@@ -393,8 +404,10 @@ export function MarginTiersTab({
 }) {
   const queryClient = useQueryClient();
   const updateMutation = useUpdateMarginTier();
+  const deleteMutation = useDeleteMarginTier();
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<MarginTier | null>(null);
   const sorted = [...tiers].sort((a, b) => a.margin - b.margin);
 
   async function setDefault(tier: MarginTier) {
@@ -407,6 +420,18 @@ export function MarginTiersTab({
       toast({ title: `${tier.label} set as default` });
     } catch (err) {
       toast({ title: "Failed to set default", description: getErrorMessage(err), variant: "destructive" });
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    try {
+      await deleteMutation.mutateAsync({ id: deleteTarget.id });
+      await queryClient.invalidateQueries({ queryKey: MARGIN_TIERS_QUERY_KEY });
+      toast({ title: `${deleteTarget.label} deleted` });
+      setDeleteTarget(null);
+    } catch (err) {
+      toast({ title: "Failed to delete margin tier", description: getErrorMessage(err), variant: "destructive" });
     }
   }
 
@@ -466,6 +491,17 @@ export function MarginTiersTab({
                       <Button variant="outline" size="sm" onClick={() => setEditingId(tier.id)}>
                         <Pencil className="mr-2 h-3.5 w-3.5" /> Edit
                       </Button>
+                      {!tier.isDefault && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => setDeleteTarget(tier)}
+                          disabled={deleteMutation.isPending}
+                        >
+                          <Trash2 className="mr-2 h-3.5 w-3.5" /> Delete
+                        </Button>
+                      )}
                     </div>
                   )}
                 </li>
@@ -474,6 +510,32 @@ export function MarginTiersTab({
           </ul>
         )}
       </CardContent>
+      <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete margin tier?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget
+                ? `"${deleteTarget.label}" will no longer be offered on new Large Project quotes. This can't be undone.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                void confirmDelete();
+              }}
+              disabled={deleteMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleteMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

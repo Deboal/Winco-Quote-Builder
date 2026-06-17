@@ -632,6 +632,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MarginTier"
+    delete:
+      operationId: deleteMarginTier
+      tags: [marginTiers]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ok"
 
   /locals:
     get:

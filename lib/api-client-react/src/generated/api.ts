@@ -2591,6 +2591,70 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateMarginTierMutationOptions(options));
     }
 
+export const getDeleteMarginTierUrl = (id: number,) => {
+
+
+
+
+  return `/api/margin-tiers/${id}`
+}
+
+export const deleteMarginTier = async (id: number, options?: RequestInit): Promise<Ok> => {
+
+  return customFetch<Ok>(getDeleteMarginTierUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteMarginTierMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMarginTier>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteMarginTier>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteMarginTier'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMarginTier>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteMarginTier(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteMarginTierMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMarginTier>>>
+
+    export type DeleteMarginTierMutationError = ErrorType<unknown>
+
+    export const useDeleteMarginTier = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMarginTier>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteMarginTier>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteMarginTierMutationOptions(options));
+    }
+
 export const getListLocalsUrl = (params?: ListLocalsParams,) => {
   const normalizedParams = new URLSearchParams();
 

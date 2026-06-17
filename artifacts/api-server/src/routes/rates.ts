@@ -30,6 +30,7 @@ import {
   CreateMarginTierBody,
   UpdateMarginTierBody,
   UpdateMarginTierParams,
+  DeleteMarginTierParams,
   CreateRateSetBody,
   UpdateRateSetBody,
   UpdateRateSetParams,
@@ -1355,6 +1356,48 @@ router.patch("/margin-tiers/:id", requireAdmin, async (req, res) => {
     newValue: mapMarginTier(row),
   });
   res.json(mapMarginTier(row));
+});
+
+router.delete("/margin-tiers/:id", requireAdmin, async (req, res) => {
+  const params = DeleteMarginTierParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid id" });
+    return;
+  }
+  const [tier] = await db
+    .select()
+    .from(marginTiersTable)
+    .where(eq(marginTiersTable.id, params.data.id))
+    .limit(1);
+  if (!tier) {
+    res.status(404).json({ error: "Margin tier not found" });
+    return;
+  }
+  if (tier.isDefault) {
+    res.status(409).json({
+      error: "Can't delete the default margin tier. Set another tier as the default first.",
+    });
+    return;
+  }
+  const [usage] = await db
+    .select({ value: count() })
+    .from(quotesTable)
+    .where(eq(quotesTable.marginTierId, tier.id));
+  const quoteCount = usage?.value ?? 0;
+  if (quoteCount > 0) {
+    res.status(409).json({
+      error: `Can't delete this margin tier because ${quoteCount} quote${quoteCount === 1 ? "" : "s"} reference it.`,
+    });
+    return;
+  }
+  await db.delete(marginTiersTable).where(eq(marginTiersTable.id, tier.id));
+  await writeAudit(req, {
+    action: "DELETE",
+    tableName: "margin_tiers",
+    recordId: tier.id,
+    previousValue: mapMarginTier(tier),
+  });
+  res.json({ ok: true });
 });
 
 export default router;

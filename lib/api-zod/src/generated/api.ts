@@ -692,6 +692,15 @@ export const UpdateMarginTierResponse = zod.object({
 })
 
 
+export const DeleteMarginTierParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteMarginTierResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
 export const ListLocalsQueryParams = zod.object({
   "includeArchived": zod.coerce.boolean().optional()
 })
