@@ -79,6 +79,10 @@ export const mapRateItem = (
   minNote: r.minNote ?? null,
   sortOrder: r.sortOrder,
   derivedRule: r.derivedRule ?? null,
+  derivedFromKey: r.derivedFromKey ?? null,
+  derivedOp: r.derivedOp ?? null,
+  derivedFactor: r.derivedFactor ?? null,
+  escalator: r.escalator ?? null,
   values: values.map(mapRateValue),
 });
 
@@ -136,6 +140,8 @@ export const mapCostBasis = (r: LargeProjectCostBasisRow, aircraftName: string) 
   hourlyCost: r.hourlyCost,
   weeklyCost: r.weeklyCost,
   source: r.source ?? null,
+  costBasisAsOf: r.costBasisAsOf ?? null,
+  basisNote: r.basisNote ?? null,
 });
 
 export const mapMarginTier = (r: MarginTierRow) => ({

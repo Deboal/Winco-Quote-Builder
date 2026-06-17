@@ -15,4 +15,8 @@ export interface LargeProjectCostBasis {
   weeklyCost: number;
   /** @nullable */
   source?: string | null;
+  /** @nullable */
+  costBasisAsOf?: string | null;
+  /** @nullable */
+  basisNote?: string | null;
 }

@@ -18,7 +18,7 @@ import {
   quoteAircraftTable,
 } from "@workspace/db";
 import type { OtConfig } from "@workspace/db";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, and, ne } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "./auth";
 import { DEFAULT_OT_CONFIG, DEFAULT_AVG_HOURS } from "./pricing";
 import { logger } from "./logger";
@@ -98,11 +98,21 @@ export async function migrateRateSets(): Promise<void> {
       .map((s) => [s.seedKey as string, s] as const),
   );
 
+  // Schedule ids already backed by a rate set (under ANY seed key). The Brink
+  // placeholder schedule is created below with its own `brink` set, so without
+  // this guard a later boot's generic loop would ALSO create a `schedule:<id>`
+  // set for it — yielding two Brink entries in the quote selector.
+  const coveredScheduleIds = new Set(
+    existingSets
+      .filter((s) => s.method === "schedule" && s.scheduleId != null)
+      .map((s) => s.scheduleId as number),
+  );
+
   // One schedule-backed set per existing rate schedule.
   let order = 1;
   for (const sch of schedules) {
     const seedKey = `schedule:${sch.id}`;
-    if (!bySeedKey.has(seedKey)) {
+    if (!bySeedKey.has(seedKey) && !coveredScheduleIds.has(sch.id)) {
       await db.insert(rateSetsTable).values({
         name: sch.isDefault ? "Standard Winco" : sch.name,
         description: sch.description ?? null,
@@ -115,8 +125,25 @@ export async function migrateRateSets(): Promise<void> {
         sortOrder: order,
         seedKey,
       });
+      coveredScheduleIds.add(sch.id);
     }
     order += 1;
+  }
+
+  // One-time cleanup: an earlier boot (before the guard above) could have
+  // created BOTH a `brink` set and a generic `schedule:<brinkId>` set for the
+  // same Brink placeholder schedule. Drop any duplicate schedule-backed set so
+  // Brink appears exactly once. Keeps the canonical `brink` set.
+  const brinkSet = existingSets.find((s) => s.seedKey === "brink");
+  if (brinkSet?.scheduleId != null) {
+    await db
+      .delete(rateSetsTable)
+      .where(
+        and(
+          eq(rateSetsTable.scheduleId, brinkSet.scheduleId),
+          ne(rateSetsTable.id, brinkSet.id),
+        ),
+      );
   }
 
   // Escalator set for Large Project pricing (base-year cost compounded yearly).
@@ -173,6 +200,9 @@ export async function migrateRateSets(): Promise<void> {
             minNote: it.minNote,
             sortOrder: it.sortOrder,
             derivedRule: it.derivedRule,
+            derivedFromKey: it.derivedFromKey,
+            derivedOp: it.derivedOp,
+            derivedFactor: it.derivedFactor,
           })),
         )
         .returning();
@@ -217,7 +247,45 @@ export async function migrateRateSets(): Promise<void> {
   logger.info("Rate sets registry ensured.");
 }
 
-// Appendix A1 — columns in order
+// Idempotent backfill of the structured derivation fields for databases seeded
+// before they existed. Parses the legacy `derived_rule` text ("X = base x N" or
+// "X = base / N") into derivedFromKey/derivedOp/derivedFactor for any item that
+// has a rule but no structured derivation yet. Runs on every boot; once a row is
+// populated it is skipped, so it never overwrites admin edits.
+export async function migrateDerivedItemMetadata(): Promise<void> {
+  const items = await db.select().from(rateScheduleItemsTable);
+  for (const it of items) {
+    if (it.derivedFromKey != null) continue; // already structured
+    if (!it.derivedRule) continue; // entered row, nothing to derive
+    // RHS of "target = <base> <op> <factor>"
+    const rhs = it.derivedRule.split("=")[1]?.trim();
+    if (!rhs) continue;
+    const mult = rhs.match(/^(\S+)\s*[x*]\s*([\d.]+)$/i);
+    const div = rhs.match(/^(\S+)\s*\/\s*([\d.]+)$/);
+    let fromKey: string | null = null;
+    let op: "multiply" | "divide" | null = null;
+    let factor: number | null = null;
+    if (mult) {
+      fromKey = mult[1];
+      op = "multiply";
+      factor = Number(mult[2]);
+    } else if (div) {
+      fromKey = div[1];
+      op = "divide";
+      factor = Number(div[2]);
+    }
+    if (fromKey == null || factor == null || Number.isNaN(factor)) continue;
+    await db
+      .update(rateScheduleItemsTable)
+      .set({ derivedFromKey: fromKey, derivedOp: op, derivedFactor: factor })
+      .where(eq(rateScheduleItemsTable.id, it.id));
+  }
+  logger.info("Derived rate-item metadata backfilled.");
+}
+
+// Appendix A1 — columns in order. Derived rows carry the structured derivation
+// (base item key + operation + factor); `derivedRule` is the human-readable
+// echo of the same relationship, kept for display only.
 const RATE_ITEMS: {
   itemKey: string;
   label: string;
@@ -225,6 +293,9 @@ const RATE_ITEMS: {
   unit: string;
   minNote?: string;
   derivedRule?: string;
+  derivedFromKey?: string;
+  derivedOp?: "multiply" | "divide";
+  derivedFactor?: number;
 }[] = [
   { itemKey: "mileage", label: "Mileage", section: "mobdemob", unit: "per_mile" },
   { itemKey: "ac_hourly_mob", label: "AC Hourly MOB", section: "mobdemob", unit: "per_hour" },
@@ -232,10 +303,10 @@ const RATE_ITEMS: {
   { itemKey: "lineman_st", label: "Lineman ST", section: "mobdemob", unit: "per_hour" },
   { itemKey: "weekly_ac", label: "Weekly AC", section: "weekly", unit: "per_week" },
   { itemKey: "ac_hourly", label: "AC Hourly", section: "weekly", unit: "per_hour", minNote: "18 hr/week minimum" },
-  { itemKey: "lineman_dt", label: "Lineman DT", section: "weekly", unit: "per_hour", derivedRule: "lineman_dt = lineman_st x 2" },
+  { itemKey: "lineman_dt", label: "Lineman DT", section: "weekly", unit: "per_hour", derivedRule: "lineman_dt = lineman_st x 2", derivedFromKey: "lineman_st", derivedOp: "multiply", derivedFactor: 2 },
   { itemKey: "trailer_wk", label: "Trailer & Tooling", section: "weekly", unit: "per_week" },
-  { itemKey: "trailer_day", label: "Trailer / Day", section: "weekly", unit: "per_day", derivedRule: "trailer_day = trailer_wk / 7" },
-  { itemKey: "linemen_6_10", label: "Linemen 6-10", section: "weekly", unit: "per_week_per_lineman", derivedRule: "linemen_6_10 = lineman_st x 80" },
+  { itemKey: "trailer_day", label: "Trailer / Day", section: "weekly", unit: "per_day", derivedRule: "trailer_day = trailer_wk / 7", derivedFromKey: "trailer_wk", derivedOp: "divide", derivedFactor: 7 },
+  { itemKey: "linemen_6_10", label: "Linemen 6-10", section: "weekly", unit: "per_week_per_lineman", derivedRule: "linemen_6_10 = lineman_st x 80", derivedFromKey: "lineman_st", derivedOp: "multiply", derivedFactor: 80 },
 ];
 
 // rows: year then values matching RATE_ITEMS order
@@ -433,6 +504,9 @@ export async function seedIfEmpty(): Promise<void> {
         minNote: it.minNote ?? null,
         sortOrder: idx + 1,
         derivedRule: it.derivedRule ?? null,
+        derivedFromKey: it.derivedFromKey ?? null,
+        derivedOp: it.derivedOp ?? null,
+        derivedFactor: it.derivedFactor ?? null,
       })),
     )
     .returning();

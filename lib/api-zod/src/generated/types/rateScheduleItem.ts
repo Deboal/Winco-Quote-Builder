@@ -5,6 +5,7 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { RateScheduleItemDerivedOp } from './rateScheduleItemDerivedOp';
 import type { RateScheduleItemSection } from './rateScheduleItemSection';
 import type { RateScheduleValue } from './rateScheduleValue';
 
@@ -20,5 +21,13 @@ export interface RateScheduleItem {
   sortOrder: number;
   /** @nullable */
   derivedRule?: string | null;
+  /** @nullable */
+  derivedFromKey?: string | null;
+  /** @nullable */
+  derivedOp?: RateScheduleItemDerivedOp;
+  /** @nullable */
+  derivedFactor?: number | null;
+  /** @nullable */
+  escalator?: number | null;
   values?: RateScheduleValue[];
 }

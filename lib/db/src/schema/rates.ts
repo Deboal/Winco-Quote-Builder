@@ -6,6 +6,7 @@ import {
   integer,
   doublePrecision,
   timestamp,
+  date,
   jsonb,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -47,7 +48,23 @@ export const rateScheduleItemsTable = pgTable("rate_schedule_items", {
   unit: text("unit").notNull(),
   minNote: text("min_note"),
   sortOrder: integer("sort_order").notNull().default(0),
+  // Legacy human-readable derivation note (e.g. "lineman_dt = lineman_st x 2").
+  // Kept for display/audit; the engine computes derived rows from the structured
+  // fields below, never by parsing this string.
   derivedRule: text("derived_rule"),
+  // Structured derivation. When `derivedFromKey` is null the row is ENTERED
+  // (its per-year values are edited directly). When set, the row is DERIVED:
+  // its value each year = baseValue <op> factor, where baseValue is the same
+  // year's value of the sibling item whose itemKey === derivedFromKey, <op> is
+  // derivedOp ("multiply" | "divide"), and factor is derivedFactor. This is the
+  // single generic model that replaces the old hardcoded derive() cases.
+  derivedFromKey: text("derived_from_key"),
+  derivedOp: text("derived_op"),
+  derivedFactor: doublePrecision("derived_factor"),
+  // Optional per-item escalator (annual fraction, e.g. 0.05 = 5%). Used by the
+  // schedule manager to auto-fill an ENTERED item's later years from its first
+  // year. Null = no per-item escalator (years are filled manually).
+  escalator: doublePrecision("escalator"),
 });
 
 export const rateScheduleValuesTable = pgTable("rate_schedule_values", {
@@ -115,6 +132,11 @@ export const largeProjectCostBasisTable = pgTable("large_project_cost_basis", {
   hourlyCost: doublePrecision("hourly_cost").notNull(),
   weeklyCost: doublePrecision("weekly_cost").notNull(),
   source: text("source"),
+  // Admin-only provenance for the cost basis: the date it reflects and a free
+  // note. Both are internal — they are NEVER serialized onto customer-facing
+  // line items, the PDF, or the Excel export.
+  costBasisAsOf: date("cost_basis_as_of", { mode: "string" }),
+  basisNote: text("basis_note"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   updatedBy: integer("updated_by"),
 });

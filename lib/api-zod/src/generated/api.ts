@@ -152,7 +152,25 @@ export const ListRateSchedulesResponse = zod.array(ListRateSchedulesResponseItem
 
 export const CreateRateScheduleBody = zod.object({
   "name": zod.string(),
-  "description": zod.string().optional()
+  "description": zod.string().optional(),
+  "active": zod.boolean().optional(),
+  "isDefault": zod.boolean().optional(),
+  "items": zod.array(zod.object({
+  "itemKey": zod.string(),
+  "label": zod.string(),
+  "section": zod.enum(['mobdemob', 'weekly']),
+  "unit": zod.string(),
+  "minNote": zod.string().nullish(),
+  "sortOrder": zod.number().optional(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish(),
+  "values": zod.array(zod.object({
+  "year": zod.number(),
+  "rate": zod.number()
+})).optional()
+})).optional()
 })
 
 
@@ -177,6 +195,10 @@ export const GetRateScheduleResponse = zod.object({
   "minNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "derivedRule": zod.string().nullish(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish(),
   "values": zod.array(zod.object({
   "id": zod.number(),
   "scheduleItemId": zod.number(),
@@ -215,6 +237,10 @@ export const UpdateRateScheduleResponse = zod.object({
   "minNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "derivedRule": zod.string().nullish(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish(),
   "values": zod.array(zod.object({
   "id": zod.number(),
   "scheduleItemId": zod.number(),
@@ -265,6 +291,10 @@ export const ExtendRateScheduleYearResponse = zod.object({
   "minNote": zod.string().nullish(),
   "sortOrder": zod.number(),
   "derivedRule": zod.string().nullish(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish(),
   "values": zod.array(zod.object({
   "id": zod.number(),
   "scheduleItemId": zod.number(),
@@ -288,6 +318,149 @@ export const UpdateRateScheduleValueResponse = zod.object({
   "scheduleItemId": zod.number(),
   "year": zod.number(),
   "rate": zod.number()
+})
+
+
+export const AddRateScheduleItemParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const AddRateScheduleItemBody = zod.object({
+  "itemKey": zod.string(),
+  "label": zod.string(),
+  "section": zod.enum(['mobdemob', 'weekly']),
+  "unit": zod.string(),
+  "minNote": zod.string().nullish(),
+  "sortOrder": zod.number().optional(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish(),
+  "values": zod.array(zod.object({
+  "year": zod.number(),
+  "rate": zod.number()
+})).optional()
+})
+
+
+export const ReorderRateScheduleItemsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ReorderRateScheduleItemsBody = zod.object({
+  "itemIds": zod.array(zod.number())
+})
+
+export const ReorderRateScheduleItemsResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "isDefault": zod.boolean(),
+  "active": zod.boolean(),
+  "years": zod.array(zod.number()),
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "scheduleId": zod.number(),
+  "itemKey": zod.string(),
+  "label": zod.string(),
+  "section": zod.enum(['mobdemob', 'weekly']),
+  "unit": zod.string(),
+  "minNote": zod.string().nullish(),
+  "sortOrder": zod.number(),
+  "derivedRule": zod.string().nullish(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish(),
+  "values": zod.array(zod.object({
+  "id": zod.number(),
+  "scheduleItemId": zod.number(),
+  "year": zod.number(),
+  "rate": zod.number()
+})).optional()
+}))
+})
+
+
+export const UpdateRateScheduleItemParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateRateScheduleItemBody = zod.object({
+  "label": zod.string().optional(),
+  "section": zod.enum(['mobdemob', 'weekly']).optional(),
+  "unit": zod.string().optional(),
+  "minNote": zod.string().nullish(),
+  "sortOrder": zod.number().optional(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish()
+})
+
+export const UpdateRateScheduleItemResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "isDefault": zod.boolean(),
+  "active": zod.boolean(),
+  "years": zod.array(zod.number()),
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "scheduleId": zod.number(),
+  "itemKey": zod.string(),
+  "label": zod.string(),
+  "section": zod.enum(['mobdemob', 'weekly']),
+  "unit": zod.string(),
+  "minNote": zod.string().nullish(),
+  "sortOrder": zod.number(),
+  "derivedRule": zod.string().nullish(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish(),
+  "values": zod.array(zod.object({
+  "id": zod.number(),
+  "scheduleItemId": zod.number(),
+  "year": zod.number(),
+  "rate": zod.number()
+})).optional()
+}))
+})
+
+
+export const DeleteRateScheduleItemParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const DeleteRateScheduleItemResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "isDefault": zod.boolean(),
+  "active": zod.boolean(),
+  "years": zod.array(zod.number()),
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "scheduleId": zod.number(),
+  "itemKey": zod.string(),
+  "label": zod.string(),
+  "section": zod.enum(['mobdemob', 'weekly']),
+  "unit": zod.string(),
+  "minNote": zod.string().nullish(),
+  "sortOrder": zod.number(),
+  "derivedRule": zod.string().nullish(),
+  "derivedFromKey": zod.string().nullish(),
+  "derivedOp": zod.union([zod.literal('multiply'),zod.literal('divide'),zod.literal(null)]).nullish(),
+  "derivedFactor": zod.number().nullish(),
+  "escalator": zod.number().nullish(),
+  "values": zod.array(zod.object({
+  "id": zod.number(),
+  "scheduleItemId": zod.number(),
+  "year": zod.number(),
+  "rate": zod.number()
+})).optional()
+}))
 })
 
 
@@ -436,7 +609,9 @@ export const ListLargeProjectCostBasisResponseItem = zod.object({
   "baseYear": zod.number(),
   "hourlyCost": zod.number(),
   "weeklyCost": zod.number(),
-  "source": zod.string().nullish()
+  "source": zod.string().nullish(),
+  "costBasisAsOf": zod.string().nullish(),
+  "basisNote": zod.string().nullish()
 })
 export const ListLargeProjectCostBasisResponse = zod.array(ListLargeProjectCostBasisResponseItem)
 
@@ -449,7 +624,9 @@ export const UpdateLargeProjectCostBasisBody = zod.object({
   "hourlyCost": zod.number().optional(),
   "weeklyCost": zod.number().optional(),
   "baseYear": zod.number().optional(),
-  "source": zod.string().optional()
+  "source": zod.string().optional(),
+  "costBasisAsOf": zod.string().nullish(),
+  "basisNote": zod.string().nullish()
 })
 
 export const UpdateLargeProjectCostBasisResponse = zod.object({
@@ -459,7 +636,9 @@ export const UpdateLargeProjectCostBasisResponse = zod.object({
   "baseYear": zod.number(),
   "hourlyCost": zod.number(),
   "weeklyCost": zod.number(),
-  "source": zod.string().nullish()
+  "source": zod.string().nullish(),
+  "costBasisAsOf": zod.string().nullish(),
+  "basisNote": zod.string().nullish()
 })
 
 

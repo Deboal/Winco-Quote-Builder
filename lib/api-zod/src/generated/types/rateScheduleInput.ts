@@ -5,8 +5,12 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { RateScheduleItemInput } from './rateScheduleItemInput';
 
 export interface RateScheduleInput {
   name: string;
   description?: string;
+  active?: boolean;
+  isDefault?: boolean;
+  items?: RateScheduleItemInput[];
 }

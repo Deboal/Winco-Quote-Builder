@@ -147,6 +147,17 @@ export const RateScheduleItemSection = {
   weekly: 'weekly',
 } as const;
 
+/**
+ * @nullable
+ */
+export type RateScheduleItemDerivedOp = typeof RateScheduleItemDerivedOp[keyof typeof RateScheduleItemDerivedOp] | null;
+
+
+export const RateScheduleItemDerivedOp = {
+  multiply: 'multiply',
+  divide: 'divide',
+} as const;
+
 export interface RateScheduleValue {
   id: number;
   scheduleItemId: number;
@@ -166,6 +177,14 @@ export interface RateScheduleItem {
   sortOrder: number;
   /** @nullable */
   derivedRule?: string | null;
+  /** @nullable */
+  derivedFromKey?: string | null;
+  /** @nullable */
+  derivedOp?: RateScheduleItemDerivedOp;
+  /** @nullable */
+  derivedFactor?: number | null;
+  /** @nullable */
+  escalator?: number | null;
   values?: RateScheduleValue[];
 }
 
@@ -180,9 +199,95 @@ export interface RateScheduleDetail {
   items: RateScheduleItem[];
 }
 
+export type RateScheduleItemInputSection = typeof RateScheduleItemInputSection[keyof typeof RateScheduleItemInputSection];
+
+
+export const RateScheduleItemInputSection = {
+  mobdemob: 'mobdemob',
+  weekly: 'weekly',
+} as const;
+
+/**
+ * @nullable
+ */
+export type RateScheduleItemInputDerivedOp = typeof RateScheduleItemInputDerivedOp[keyof typeof RateScheduleItemInputDerivedOp] | null;
+
+
+export const RateScheduleItemInputDerivedOp = {
+  multiply: 'multiply',
+  divide: 'divide',
+} as const;
+
+export interface RateScheduleItemValueInput {
+  year: number;
+  rate: number;
+}
+
+export interface RateScheduleItemInput {
+  itemKey: string;
+  label: string;
+  section: RateScheduleItemInputSection;
+  unit: string;
+  /** @nullable */
+  minNote?: string | null;
+  sortOrder?: number;
+  /** @nullable */
+  derivedFromKey?: string | null;
+  /** @nullable */
+  derivedOp?: RateScheduleItemInputDerivedOp;
+  /** @nullable */
+  derivedFactor?: number | null;
+  /** @nullable */
+  escalator?: number | null;
+  values?: RateScheduleItemValueInput[];
+}
+
 export interface RateScheduleInput {
   name: string;
   description?: string;
+  active?: boolean;
+  isDefault?: boolean;
+  items?: RateScheduleItemInput[];
+}
+
+export type RateScheduleItemUpdateSection = typeof RateScheduleItemUpdateSection[keyof typeof RateScheduleItemUpdateSection];
+
+
+export const RateScheduleItemUpdateSection = {
+  mobdemob: 'mobdemob',
+  weekly: 'weekly',
+} as const;
+
+/**
+ * @nullable
+ */
+export type RateScheduleItemUpdateDerivedOp = typeof RateScheduleItemUpdateDerivedOp[keyof typeof RateScheduleItemUpdateDerivedOp] | null;
+
+
+export const RateScheduleItemUpdateDerivedOp = {
+  multiply: 'multiply',
+  divide: 'divide',
+} as const;
+
+export interface RateScheduleItemUpdate {
+  label?: string;
+  section?: RateScheduleItemUpdateSection;
+  unit?: string;
+  /** @nullable */
+  minNote?: string | null;
+  sortOrder?: number;
+  /** @nullable */
+  derivedFromKey?: string | null;
+  /** @nullable */
+  derivedOp?: RateScheduleItemUpdateDerivedOp;
+  /** @nullable */
+  derivedFactor?: number | null;
+  /** @nullable */
+  escalator?: number | null;
+}
+
+export interface ReorderItemsInput {
+  itemIds: number[];
 }
 
 export interface RateScheduleUpdate {
@@ -361,6 +466,10 @@ export interface LargeProjectCostBasis {
   weeklyCost: number;
   /** @nullable */
   source?: string | null;
+  /** @nullable */
+  costBasisAsOf?: string | null;
+  /** @nullable */
+  basisNote?: string | null;
 }
 
 export interface LargeProjectCostBasisUpdate {
@@ -368,6 +477,10 @@ export interface LargeProjectCostBasisUpdate {
   weeklyCost?: number;
   baseYear?: number;
   source?: string;
+  /** @nullable */
+  costBasisAsOf?: string | null;
+  /** @nullable */
+  basisNote?: string | null;
 }
 
 export interface LargeProjectPreviewInput {

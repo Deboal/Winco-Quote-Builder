@@ -9,9 +9,11 @@ import {
   useListMarginTiers,
   useListRateSets,
 } from "@workspace/api-client-react";
-import { Loader2, ChevronRight } from "lucide-react";
+import { Loader2, ChevronRight, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { ScheduleDetailDialog } from "./schedule-detail-dialog";
+import { NewScheduleDialog } from "./new-schedule-dialog";
 import { ConfigTab } from "./config-tab";
 import { LargeProjectTab, MarginTiersTab } from "./large-project-tab";
 import { RateSetsTab } from "./rate-sets-tab";
@@ -25,6 +27,7 @@ export default function RatesPricing() {
   const canEditConfig = !!user && EDITOR_ROLES.includes(user.role);
   const [selectedScheduleId, setSelectedScheduleId] = useState<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [newOpen, setNewOpen] = useState(false);
 
   function openSchedule(id: number) {
     setSelectedScheduleId(id);
@@ -69,12 +72,22 @@ export default function RatesPricing() {
         <TabsContent value="schedules" className="mt-6">
           <Card>
             <CardHeader>
-              <CardTitle>Standard Rate Schedules</CardTitle>
-              <CardDescription>
-                {canManageSchedules
-                  ? "Click a schedule to view and edit its rates, clone a version, or extend a year."
-                  : "Click a schedule to view its rates."}
-              </CardDescription>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <CardTitle>Rate Schedules</CardTitle>
+                  <CardDescription>
+                    {canManageSchedules
+                      ? "Click a schedule to view and edit its rates, clone a version, or extend a year."
+                      : "Click a schedule to view its rates."}
+                  </CardDescription>
+                </div>
+                {canManageSchedules && (
+                  <Button size="sm" onClick={() => setNewOpen(true)}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    New Rate Schedule
+                  </Button>
+                )}
+              </div>
             </CardHeader>
             <CardContent>
               {schedules?.length === 0 ? (
@@ -109,6 +122,10 @@ export default function RatesPricing() {
             scheduleId={selectedScheduleId}
             canEdit={canManageSchedules}
           />
+
+          {canManageSchedules && (
+            <NewScheduleDialog open={newOpen} onOpenChange={setNewOpen} />
+          )}
         </TabsContent>
 
         <TabsContent value="large-project" className="mt-6">

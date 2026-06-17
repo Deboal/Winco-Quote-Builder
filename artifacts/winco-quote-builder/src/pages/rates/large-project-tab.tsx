@@ -56,6 +56,8 @@ const costBasisSchema = z.object({
   hourlyCost: z.coerce.number().min(0, "Must be 0 or greater"),
   weeklyCost: z.coerce.number().min(0, "Must be 0 or greater"),
   baseYear: z.coerce.number().int().min(2000, "Enter a valid year").max(2100, "Enter a valid year"),
+  costBasisAsOf: z.string().optional(),
+  basisNote: z.string().optional(),
 });
 type CostBasisFormValues = z.infer<typeof costBasisSchema>;
 
@@ -70,6 +72,8 @@ function CostBasisCard({ basis, canEdit }: { basis: LargeProjectCostBasis; canEd
       hourlyCost: basis.hourlyCost,
       weeklyCost: basis.weeklyCost,
       baseYear: basis.baseYear,
+      costBasisAsOf: basis.costBasisAsOf ?? "",
+      basisNote: basis.basisNote ?? "",
     },
   });
 
@@ -79,6 +83,8 @@ function CostBasisCard({ basis, canEdit }: { basis: LargeProjectCostBasis; canEd
         hourlyCost: basis.hourlyCost,
         weeklyCost: basis.weeklyCost,
         baseYear: basis.baseYear,
+        costBasisAsOf: basis.costBasisAsOf ?? "",
+        basisNote: basis.basisNote ?? "",
       });
     }
   }, [editing, basis, form]);
@@ -91,6 +97,8 @@ function CostBasisCard({ basis, canEdit }: { basis: LargeProjectCostBasis; canEd
           hourlyCost: values.hourlyCost,
           weeklyCost: values.weeklyCost,
           baseYear: values.baseYear,
+          costBasisAsOf: values.costBasisAsOf?.trim() ? values.costBasisAsOf : null,
+          basisNote: values.basisNote?.trim() ? values.basisNote.trim() : null,
         },
       });
       await queryClient.invalidateQueries({ queryKey: COST_BASIS_QUERY_KEY });
@@ -158,6 +166,34 @@ function CostBasisCard({ basis, canEdit }: { basis: LargeProjectCostBasis; canEd
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name="costBasisAsOf"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cost basis as of</FormLabel>
+                    <FormControl>
+                      <Input type="date" {...field} value={(field.value as string) ?? ""} />
+                    </FormControl>
+                    <FormDescription>Internal only — the date these costs were captured. Never shown to customers.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="basisNote"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Basis note</FormLabel>
+                    <FormControl>
+                      <Input {...field} value={(field.value as string) ?? ""} placeholder="e.g. Q1 2026 vendor quote" />
+                    </FormControl>
+                    <FormDescription>Internal only — context for where these costs came from. Never shown to customers.</FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="outline" onClick={() => setEditing(false)} disabled={updateMutation.isPending}>
                   Cancel
@@ -183,6 +219,19 @@ function CostBasisCard({ basis, canEdit }: { basis: LargeProjectCostBasis; canEd
               <span className="text-gray-600">Base Year</span>
               <span className="font-mono font-medium">{basis.baseYear}</span>
             </div>
+            <div className="flex justify-between border-b pb-2">
+              <span className="text-gray-600">Cost basis as of</span>
+              <span className="font-mono font-medium">{basis.costBasisAsOf || "—"}</span>
+            </div>
+            {basis.basisNote && (
+              <div className="flex justify-between border-b pb-2 gap-4">
+                <span className="text-gray-600 shrink-0">Basis note</span>
+                <span className="text-sm text-gray-700 text-right">{basis.basisNote}</span>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground pt-1">
+              Cost basis date and note are internal only and never appear on customer quotes.
+            </p>
           </div>
         )}
       </CardContent>

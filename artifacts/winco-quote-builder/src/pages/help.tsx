@@ -67,6 +67,21 @@ export default function Help() {
               zero-valued placeholder — fill in its rates before using it).
             </p>
             <p>
+              <strong>Creating a new rate schedule:</strong> Admins can build a rate
+              schedule from scratch under <em>Rates &amp; Config → Rate Schedules →
+              New Rate Schedule</em>. Choose a starting point (blank or copy the
+              structure of an existing schedule), set the year coverage (a single
+              year is fine), then add, rename, reorder, or remove line items. Each
+              item is either <strong>Entered</strong> (you type a rate per year) or
+              <strong> Derived</strong> (computed from another item via an operation
+              and factor, e.g. Lineman DT = Lineman ST × 2). The per-year grid
+              supports an optional per-item escalator that auto-fills later years
+              from the first, with any cell still editable; derived rows update live
+              and stay read-only. A schedule needs at least one year and at least one
+              Entered item, and its name must be unique. Active schedules appear in
+              the quote Rate Set selector; the default is preselected.
+            </p>
+            <p>
               <strong>Per-diem defaults:</strong> The weekly per-diem default
               (on/off and number of days) is configured under <em>Rates &amp; Config
               → Pricing Config</em> and prefills the Crew builder. It is overridable

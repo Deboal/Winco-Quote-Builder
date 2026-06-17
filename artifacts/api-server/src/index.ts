@@ -7,6 +7,7 @@ import {
   flagSeedAdminPasswordChange,
   migrateFleetToMd500530,
   migrateRateSets,
+  migrateDerivedItemMetadata,
   syncLocals,
   backfillLocalRateYears,
   migrateQuoteAircraft,
@@ -275,6 +276,37 @@ async function ensureLineItemColumns(): Promise<void> {
   );
 }
 
+// Additive DDL for the structured rate-schedule-item derivation model + the
+// optional per-item escalator. These replace the old hardcoded derive() cases
+// with metadata the engine reads generically. drizzle push is unusable here, so
+// the columns are applied idempotently. The structured fields are backfilled
+// from the legacy derived_rule text by migrateDerivedItemMetadata (in seed.ts).
+async function ensureRateScheduleItemColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "rate_schedule_items" ADD COLUMN IF NOT EXISTS "derived_from_key" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "rate_schedule_items" ADD COLUMN IF NOT EXISTS "derived_op" text;`,
+  );
+  await pool.query(
+    `ALTER TABLE "rate_schedule_items" ADD COLUMN IF NOT EXISTS "derived_factor" double precision;`,
+  );
+  await pool.query(
+    `ALTER TABLE "rate_schedule_items" ADD COLUMN IF NOT EXISTS "escalator" double precision;`,
+  );
+}
+
+// Additive DDL for the admin-only cost-basis provenance fields. Both are
+// internal and never reach a customer document.
+async function ensureCostBasisColumns(): Promise<void> {
+  await pool.query(
+    `ALTER TABLE "large_project_cost_basis" ADD COLUMN IF NOT EXISTS "cost_basis_as_of" date;`,
+  );
+  await pool.query(
+    `ALTER TABLE "large_project_cost_basis" ADD COLUMN IF NOT EXISTS "basis_note" text;`,
+  );
+}
+
 const rawPort = process.env["PORT"];
 
 if (!rawPort) {
@@ -357,6 +389,16 @@ async function main(): Promise<void> {
     logger.error({ err }, "Failed to ensure line item columns");
   }
   try {
+    await ensureRateScheduleItemColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure rate schedule item columns");
+  }
+  try {
+    await ensureCostBasisColumns();
+  } catch (err) {
+    logger.error({ err }, "Failed to ensure cost basis columns");
+  }
+  try {
     await seedIfEmpty();
   } catch (err) {
     logger.error({ err }, "Seeding failed");
@@ -375,6 +417,11 @@ async function main(): Promise<void> {
     await migrateRateSets();
   } catch (err) {
     logger.error({ err }, "Rate sets migration failed");
+  }
+  try {
+    await migrateDerivedItemMetadata();
+  } catch (err) {
+    logger.error({ err }, "Derived item metadata backfill failed");
   }
   try {
     await syncLocals();

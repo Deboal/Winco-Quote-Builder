@@ -343,6 +343,75 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RateScheduleValue"
+  /rate-schedules/{id}/items:
+    post:
+      operationId: addRateScheduleItem
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateScheduleItemInput"
+      responses:
+        "201":
+          description: Item added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
+  /rate-schedules/{id}/items/reorder:
+    post:
+      operationId: reorderRateScheduleItems
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReorderItemsInput"
+      responses:
+        "200":
+          description: Reordered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
+  /rate-schedule-items/{id}:
+    patch:
+      operationId: updateRateScheduleItem
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RateScheduleItemUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
+    delete:
+      operationId: deleteRateScheduleItem
+      tags: [rateSchedules]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateScheduleDetail"
 
   /pricing-config:
     get:
@@ -1526,6 +1595,10 @@ components:
         minNote: { type: ["string", "null"] }
         sortOrder: { type: integer }
         derivedRule: { type: ["string", "null"] }
+        derivedFromKey: { type: ["string", "null"] }
+        derivedOp: { type: ["string", "null"], enum: [multiply, divide, null] }
+        derivedFactor: { type: ["number", "null"] }
+        escalator: { type: ["number", "null"] }
         values:
           type: array
           items:
@@ -1560,6 +1633,55 @@ components:
       properties:
         name: { type: string }
         description: { type: string }
+        active: { type: boolean }
+        isDefault: { type: boolean }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateScheduleItemInput"
+    RateScheduleItemValueInput:
+      type: object
+      required: [year, rate]
+      properties:
+        year: { type: integer }
+        rate: { type: number }
+    RateScheduleItemInput:
+      type: object
+      required: [itemKey, label, section, unit]
+      properties:
+        itemKey: { type: string }
+        label: { type: string }
+        section: { type: string, enum: [mobdemob, weekly] }
+        unit: { type: string }
+        minNote: { type: ["string", "null"] }
+        sortOrder: { type: integer }
+        derivedFromKey: { type: ["string", "null"] }
+        derivedOp: { type: ["string", "null"], enum: [multiply, divide, null] }
+        derivedFactor: { type: ["number", "null"] }
+        escalator: { type: ["number", "null"] }
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/RateScheduleItemValueInput"
+    RateScheduleItemUpdate:
+      type: object
+      properties:
+        label: { type: string }
+        section: { type: string, enum: [mobdemob, weekly] }
+        unit: { type: string }
+        minNote: { type: ["string", "null"] }
+        sortOrder: { type: integer }
+        derivedFromKey: { type: ["string", "null"] }
+        derivedOp: { type: ["string", "null"], enum: [multiply, divide, null] }
+        derivedFactor: { type: ["number", "null"] }
+        escalator: { type: ["number", "null"] }
+    ReorderItemsInput:
+      type: object
+      required: [itemIds]
+      properties:
+        itemIds:
+          type: array
+          items: { type: integer }
     RateScheduleUpdate:
       type: object
       properties:
@@ -1705,6 +1827,8 @@ components:
         hourlyCost: { type: number }
         weeklyCost: { type: number }
         source: { type: ["string", "null"] }
+        costBasisAsOf: { type: ["string", "null"] }
+        basisNote: { type: ["string", "null"] }
     LargeProjectCostBasisUpdate:
       type: object
       properties:
@@ -1712,6 +1836,8 @@ components:
         weeklyCost: { type: number }
         baseYear: { type: integer }
         source: { type: string }
+        costBasisAsOf: { type: ["string", "null"] }
+        basisNote: { type: ["string", "null"] }
     LargeProjectPreviewInput:
       type: object
       required: [aircraftId, year, marginTierId]
