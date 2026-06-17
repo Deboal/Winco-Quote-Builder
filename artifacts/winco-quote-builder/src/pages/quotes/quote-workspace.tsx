@@ -20,6 +20,7 @@ import {
   useListLargeProjectCostBasis,
   useListClassifications,
   useListSignatories,
+  useListQuoteCustomers,
   useAddQuoteAircraft,
   useUpdateQuoteAircraft,
   useDeleteQuoteAircraft,
@@ -62,6 +63,8 @@ import type { Quote, QuoteLineItem, QuoteAircraft, QuoteLinemanDetail, LineItemI
 import { useState, useEffect, useRef } from "react";
 import { QuotePreviewDocument } from "./quote-preview-document";
 import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
+import { CustomerAutocomplete } from "@/components/customer-autocomplete";
+import type { QuoteCustomer } from "@workspace/api-client-react";
 
 // Shared indicator + action for when the priced line items are "behind" the
 // quote's latest pricing inputs. Used on the Preview and Line Items tabs.
@@ -131,6 +134,8 @@ export default function QuoteWorkspace() {
     query: { queryKey: ["/api/signatories"] }
   });
   const activeSignatories = signatories.filter((s) => s.active);
+
+  const { data: quoteCustomers = [] } = useListQuoteCustomers();
 
   const updateQuote = useUpdateQuote();
   const requestUploadUrl = useRequestUploadUrl();
@@ -222,6 +227,16 @@ export default function QuoteWorkspace() {
     signatory2Entity: quote.signatory2Entity || "",
     signatory2Label: quote.signatory2Label || "",
     signatory2Preset: deriveSignatoryPreset(quote.signatory2Name, quote.signatory2Title, quote.signatory2Entity),
+  };
+
+  const handleSelectCustomer = (c: QuoteCustomer) => {
+    setInfoForm({
+      ...info,
+      customer: c.customer,
+      contactName: c.contactName ?? "",
+      contactEmail: c.contactEmail ?? "",
+      contactPhone: c.contactPhone ?? "",
+    });
   };
 
   const handleSaveInfo = async () => {
@@ -492,7 +507,12 @@ export default function QuoteWorkspace() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Customer</Label>
-                      <Input value={info.customer} onChange={(e) => setInfoForm({ ...info, customer: e.target.value })} />
+                      <CustomerAutocomplete
+                        value={info.customer}
+                        onChange={(val) => setInfoForm({ ...info, customer: val })}
+                        customers={quoteCustomers}
+                        onSelectCustomer={handleSelectCustomer}
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label>Project Name</Label>

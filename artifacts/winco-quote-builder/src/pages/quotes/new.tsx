@@ -1,4 +1,3 @@
-import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -28,22 +27,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import { ArrowLeft, Loader2, Save, ChevronsUpDown } from "lucide-react";
+import { ArrowLeft, Loader2, Save } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { CustomerAutocomplete } from "@/components/customer-autocomplete";
 
 const newQuoteSchema = z
   .object({
@@ -105,89 +92,6 @@ function derivedWeeks(startDate: string, endDate: string): number | null {
   const days = Math.floor((e.getTime() - s.getTime()) / 86_400_000) + 1;
   if (days <= 0) return null;
   return Math.round(days / 7);
-}
-
-function customerKey(c: QuoteCustomer) {
-  return JSON.stringify([c.customer, c.contactName, c.contactEmail, c.contactPhone]);
-}
-
-function CustomerAutocomplete({
-  value,
-  onChange,
-  customers,
-  onSelectCustomer,
-}: {
-  value: string;
-  onChange: (val: string) => void;
-  customers: QuoteCustomer[];
-  onSelectCustomer: (c: QuoteCustomer) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const filtered = customers.filter((c) =>
-    c.customer.toLowerCase().includes(value.toLowerCase()),
-  );
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <div className="relative">
-          <Input
-            ref={inputRef}
-            placeholder="e.g. Pacific Gas & Electric"
-            value={value}
-            onChange={(e) => {
-              onChange(e.target.value);
-              if (!open) setOpen(true);
-            }}
-            onFocus={() => {
-              if (customers.length > 0) setOpen(true);
-            }}
-            autoComplete="off"
-            className="pr-8"
-          />
-          {customers.length > 0 && (
-            <ChevronsUpDown className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-          )}
-        </div>
-      </PopoverTrigger>
-      {filtered.length > 0 && (
-        <PopoverContent
-          className="p-0 w-[var(--radix-popover-trigger-width)]"
-          onOpenAutoFocus={(e) => e.preventDefault()}
-          align="start"
-        >
-          <Command shouldFilter={false}>
-            <CommandList>
-              <CommandGroup>
-                {filtered.map((c) => (
-                  <CommandItem
-                    key={customerKey(c)}
-                    value={customerKey(c)}
-                    onSelect={() => {
-                      onSelectCustomer(c);
-                      setOpen(false);
-                      inputRef.current?.blur();
-                    }}
-                    className="cursor-pointer flex flex-col items-start gap-0.5 py-2"
-                  >
-                    <span className="font-medium">{c.customer}</span>
-                    {c.contactName && (
-                      <span className="text-muted-foreground text-xs">
-                        {c.contactName}
-                        {c.contactEmail ? ` · ${c.contactEmail}` : ""}
-                      </span>
-                    )}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      )}
-    </Popover>
-  );
 }
 
 export default function NewQuote() {
