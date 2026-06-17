@@ -10,7 +10,15 @@ import {
   type SignatoryUpdate,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Pencil, Trash2, UserCheck, UserX } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  Pencil,
+  Trash2,
+  UserCheck,
+  UserX,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -63,9 +71,39 @@ export default function SignatoryManagement() {
   const [editTarget, setEditTarget] = useState<Signatory | null>(null);
   const [statusTarget, setStatusTarget] = useState<Signatory | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Signatory | null>(null);
+  const [reordering, setReordering] = useState(false);
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: getListSignatoriesQueryKey() });
+
+  const move = async (index: number, direction: -1 | 1) => {
+    if (!signatories) return;
+    const target = index + direction;
+    if (target < 0 || target >= signatories.length) return;
+    const reordered = [...signatories];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(target, 0, moved);
+    setReordering(true);
+    try {
+      await Promise.all(
+        reordered
+          .map((s, i) => ({ s, i }))
+          .filter(({ s, i }) => s.sortOrder !== i)
+          .map(({ s, i }) =>
+            updateSignatory.mutateAsync({ id: s.id, data: { sortOrder: i } }),
+          ),
+      );
+      refresh();
+    } catch (err) {
+      toast({
+        title: "Could not reorder signatories",
+        description: getErrorMessage(err, "Please try again."),
+        variant: "destructive",
+      });
+    } finally {
+      setReordering(false);
+    }
+  };
 
   const toggleStatus = (s: Signatory) => {
     updateSignatory.mutate(
@@ -130,6 +168,7 @@ export default function SignatoryManagement() {
             <table className="w-full text-sm">
               <thead className="bg-gray-50 border-b">
                 <tr>
+                  <th className="px-4 py-3 text-left font-semibold text-gray-700">Order</th>
                   <th className="px-4 py-3 text-left font-semibold text-gray-700">Name</th>
                   <th className="px-4 py-3 text-left font-semibold text-gray-700">Title</th>
                   <th className="px-4 py-3 text-left font-semibold text-gray-700">Entity</th>
@@ -138,8 +177,34 @@ export default function SignatoryManagement() {
                 </tr>
               </thead>
               <tbody className="divide-y bg-white">
-                {signatories?.map((s) => (
+                {signatories?.map((s, index) => (
                   <tr key={s.id} className="hover:bg-gray-50 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          aria-label={`Move ${s.name} up`}
+                          disabled={index === 0 || reordering}
+                          onClick={() => move(index, -1)}
+                        >
+                          <ChevronUp className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          aria-label={`Move ${s.name} down`}
+                          disabled={
+                            index === (signatories?.length ?? 0) - 1 || reordering
+                          }
+                          onClick={() => move(index, 1)}
+                        >
+                          <ChevronDown className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </td>
                     <td className="px-4 py-3 font-medium text-gray-900">{s.name}</td>
                     <td className="px-4 py-3 text-gray-600">{s.title || "—"}</td>
                     <td className="px-4 py-3 text-gray-600">{s.entity || "—"}</td>
@@ -184,7 +249,7 @@ export default function SignatoryManagement() {
                 ))}
                 {signatories?.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-gray-500">
+                    <td colSpan={6} className="p-8 text-center text-gray-500">
                       No signatories yet. Add one to populate the quote dropdown.
                     </td>
                   </tr>
