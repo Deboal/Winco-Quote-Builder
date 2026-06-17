@@ -38,8 +38,6 @@ import {
   DeleteQuoteAircraftParams,
   GetQuotePreviewParams,
   ProduceQuoteDocumentsParams,
-  EmailQuoteBody,
-  EmailQuoteParams,
   DuplicateQuoteParams,
 } from "@workspace/api-zod";
 import { requireAuth, requireEditor } from "../lib/auth";
@@ -62,9 +60,7 @@ import {
 import { coerceOt } from "./lineman";
 import { round2 } from "../lib/money";
 import { generatePdf, generateExcel } from "../lib/documents";
-import { sendEmail, emailConfigured } from "../lib/email";
 import { ObjectStorageService } from "../lib/objectStorage";
-import { readFileSync } from "node:fs";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
@@ -125,6 +121,8 @@ router.post("/quotes", requireEditor, async (req, res) => {
       mobTruckMiles: body.mobTruckMiles ?? null,
       mobPerDiemDays: body.mobPerDiemDays ?? null,
       mobLinemanHours: body.mobLinemanHours ?? null,
+      daysPerWeek: body.daysPerWeek ?? 6,
+      useDailyRate: body.useDailyRate ?? false,
       // Project-total quotes carry a subtotal/grand total; weekly-indicative
       // quotes show only the per-week section totals.
       showProjectTotal: (body.quoteType ?? "project_total") === "project_total",
@@ -264,6 +262,8 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "mobTruckMiles",
     "mobPerDiemDays",
     "mobLinemanHours",
+    "daysPerWeek",
+    "useDailyRate",
     "excludeAircraft",
     "status",
     "rateVersionNote",
@@ -317,6 +317,8 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "mobTruckMiles",
     "mobPerDiemDays",
     "mobLinemanHours",
+    "daysPerWeek",
+    "useDailyRate",
     "excludeAircraft",
   ] as const;
   if (PRICING_INPUT_FIELDS.some((k) => body[k] !== undefined)) {
@@ -355,11 +357,17 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
       }
     }
   }
+  const [updated] = await db
+    .select()
+    .from(quotesTable)
+    .where(eq(quotesTable.id, params.data.id))
+    .limit(1);
   await writeAudit(req, {
     action: "UPDATE",
     tableName: "quotes",
     recordId: params.data.id,
     previousValue: mapQuote(prev),
+    newValue: updated ? mapQuote(updated) : undefined,
   });
   const envelope = await buildQuoteEnvelope(params.data.id);
   res.json(envelope);
@@ -515,6 +523,8 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
           linemanHours: quote.mobLinemanHours ?? undefined,
         },
         strictSchedule,
+        quote.daysPerWeek,
+        quote.useDailyRate,
       );
     } catch (err) {
       if (err instanceof RateResolutionError) {
@@ -1349,69 +1359,6 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
   });
   const envelope = await buildQuoteEnvelope(newQuote.id);
   res.status(201).json(envelope);
-});
-
-// ---- Email ----
-router.post("/quotes/:id/email", requireEditor, async (req, res) => {
-  const params = EmailQuoteParams.safeParse(req.params);
-  if (!params.success) {
-    res.status(400).json({ error: "Invalid id" });
-    return;
-  }
-  const body = parseBody(EmailQuoteBody, req.body, res);
-  if (!body) return;
-  if (!emailConfigured()) {
-    res
-      .status(400)
-      .json({ error: "Email is not configured. Set RESEND_API_KEY to enable sending." });
-    return;
-  }
-  const [quote] = await db
-    .select()
-    .from(quotesTable)
-    .where(eq(quotesTable.id, params.data.id))
-    .limit(1);
-  if (!quote) {
-    res.status(404).json({ error: "Quote not found" });
-    return;
-  }
-  const docs = await db
-    .select()
-    .from(quoteDocumentsTable)
-    .where(eq(quoteDocumentsTable.quoteId, quote.id));
-  const subject = body.subject ?? `Winco Powerline Services — Estimate ${quote.quoteNumber}`;
-  const message =
-    body.message ??
-    `Please find attached the project estimate for ${quote.project}.`;
-  const requestedTypes = body.attachments && body.attachments.length > 0
-    ? body.attachments
-    : ["pdf"];
-  const filteredDocs = docs.filter((d) => requestedTypes.includes(d.type));
-  const attachments = await Promise.all(
-    filteredDocs.map(async (d) => {
-      const bytes = d.filePath.startsWith("/objects/")
-        ? await objectStorageService.readObjectBytes(d.filePath)
-        : readFileSync(d.filePath);
-      return {
-        filename: `${quote.quoteNumber}.${d.type}`,
-        content: bytes.toString("base64"),
-      };
-    }),
-  );
-  await sendEmail({
-    to: body.to,
-    subject,
-    html: `<p>${message}</p><p>Winco Powerline Services</p>`,
-    attachments,
-  });
-  await writeAudit(req, {
-    action: "UPDATE",
-    tableName: "quotes",
-    recordId: quote.id,
-    fieldName: "email",
-    newValue: { to: body.to },
-  });
-  res.json({ ok: true });
 });
 
 export default router;

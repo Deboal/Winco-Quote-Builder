@@ -1108,6 +1108,8 @@ export interface Quote {
   mobPerDiemDays?: number | null;
   /** @nullable */
   mobLinemanHours?: number | null;
+  daysPerWeek?: number;
+  useDailyRate?: boolean;
   showProjectTotal?: boolean;
   excludeAircraft?: boolean;
   status: QuoteStatus;
@@ -1185,6 +1187,8 @@ export interface QuoteInput {
   mobTruckMiles?: number;
   mobPerDiemDays?: number;
   mobLinemanHours?: number;
+  daysPerWeek?: number;
+  useDailyRate?: boolean;
   excludeAircraft?: boolean;
 }
 
@@ -1245,6 +1249,8 @@ export interface QuoteUpdate {
   mobTruckMiles?: number;
   mobPerDiemDays?: number;
   mobLinemanHours?: number;
+  daysPerWeek?: number;
+  useDailyRate?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
   /** @nullable */
@@ -1467,21 +1473,6 @@ export interface QuotePreview {
   grandTotal: number;
   projectWeeks?: number;
   years: QuoteYearPreview[];
-}
-
-export type EmailQuoteInputAttachmentsItem = typeof EmailQuoteInputAttachmentsItem[keyof typeof EmailQuoteInputAttachmentsItem];
-
-
-export const EmailQuoteInputAttachmentsItem = {
-  pdf: 'pdf',
-  xlsx: 'xlsx',
-} as const;
-
-export interface EmailQuoteInput {
-  to: string;
-  subject?: string;
-  message?: string;
-  attachments?: EmailQuoteInputAttachmentsItem[];
 }
 
 export interface DashboardSummary {

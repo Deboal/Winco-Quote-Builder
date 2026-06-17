@@ -145,6 +145,12 @@ async function ensureQuoteColumns(): Promise<void> {
   await pool.query(
     `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "rate_set_id" integer;`,
   );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "days_per_week" integer NOT NULL DEFAULT 6;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "use_daily_rate" boolean NOT NULL DEFAULT false;`,
+  );
 }
 
 // Additive DDL for the rate_sets registry (the unifying pricing selector that

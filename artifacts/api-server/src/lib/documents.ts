@@ -308,7 +308,7 @@ function aircraftSummary(aircraft: DocAircraft[]): string {
     .join("; ");
 }
 
-function buildHtml(
+export function buildHtml(
   quote: QuoteRow,
   preview: PreviewData,
   details: string[],

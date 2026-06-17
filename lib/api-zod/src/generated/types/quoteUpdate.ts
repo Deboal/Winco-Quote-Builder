@@ -41,6 +41,8 @@ export interface QuoteUpdate {
   mobTruckMiles?: number;
   mobPerDiemDays?: number;
   mobLinemanHours?: number;
+  daysPerWeek?: number;
+  useDailyRate?: boolean;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
   /** @nullable */

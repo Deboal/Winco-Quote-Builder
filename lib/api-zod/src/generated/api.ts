@@ -1349,6 +1349,8 @@ export const ListQuotesResponseItem = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1400,6 +1402,8 @@ export const CreateQuoteBody = zod.object({
   "mobTruckMiles": zod.number().optional(),
   "mobPerDiemDays": zod.number().optional(),
   "mobLinemanHours": zod.number().optional(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional()
 })
 
@@ -1443,6 +1447,8 @@ export const GetQuoteResponse = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1559,6 +1565,8 @@ export const UpdateQuoteBody = zod.object({
   "mobTruckMiles": zod.number().optional(),
   "mobPerDiemDays": zod.number().optional(),
   "mobLinemanHours": zod.number().optional(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']).optional(),
   "rateVersionNote": zod.string().optional(),
   "customerLogoPath": zod.string().nullish(),
@@ -1611,6 +1619,8 @@ export const UpdateQuoteResponse = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1740,6 +1750,8 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1882,6 +1894,8 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2115,6 +2129,8 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2235,6 +2251,8 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2397,6 +2415,8 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2478,22 +2498,6 @@ export const ProduceQuoteDocumentsResponse = zod.object({
 })
 
 
-export const EmailQuoteParams = zod.object({
-  "id": zod.coerce.number()
-})
-
-export const EmailQuoteBody = zod.object({
-  "to": zod.string(),
-  "subject": zod.string().optional(),
-  "message": zod.string().optional(),
-  "attachments": zod.array(zod.enum(['pdf', 'xlsx'])).default([`pdf`])
-})
-
-export const EmailQuoteResponse = zod.object({
-  "ok": zod.boolean()
-})
-
-
 export const DuplicateQuoteParams = zod.object({
   "id": zod.coerce.number()
 })
@@ -2539,6 +2543,8 @@ export const GetDashboardSummaryResponse = zod.object({
   "mobTruckMiles": zod.number().nullish(),
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),

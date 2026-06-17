@@ -1216,25 +1216,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QuoteDetail"
-  /quotes/{id}/email:
-    post:
-      operationId: emailQuote
-      tags: [quotes]
-      parameters:
-        - $ref: "#/components/parameters/IdParam"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EmailQuoteInput"
-      responses:
-        "200":
-          description: Sent
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Ok"
   /quotes/{id}/duplicate:
     post:
       operationId: duplicateQuote
@@ -2252,6 +2233,8 @@ components:
         mobTruckMiles: { type: ["integer", "null"] }
         mobPerDiemDays: { type: ["integer", "null"] }
         mobLinemanHours: { type: ["integer", "null"] }
+        daysPerWeek: { type: integer }
+        useDailyRate: { type: boolean }
         showProjectTotal: { type: boolean }
         excludeAircraft: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
@@ -2302,6 +2285,8 @@ components:
         mobTruckMiles: { type: integer }
         mobPerDiemDays: { type: integer }
         mobLinemanHours: { type: integer }
+        daysPerWeek: { type: integer }
+        useDailyRate: { type: boolean }
         excludeAircraft: { type: boolean }
     QuoteUpdate:
       type: object
@@ -2336,6 +2321,8 @@ components:
         mobTruckMiles: { type: integer }
         mobPerDiemDays: { type: integer }
         mobLinemanHours: { type: integer }
+        daysPerWeek: { type: integer }
+        useDailyRate: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: string }
         customerLogoPath: { type: ["string", "null"] }
@@ -2563,20 +2550,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/QuoteYearPreview"
-
-    EmailQuoteInput:
-      type: object
-      required: [to]
-      properties:
-        to: { type: string }
-        subject: { type: string }
-        message: { type: string }
-        attachments:
-          type: array
-          items:
-            type: string
-            enum: [pdf, xlsx]
-          default: [pdf]
 
     DashboardSummary:
       type: object

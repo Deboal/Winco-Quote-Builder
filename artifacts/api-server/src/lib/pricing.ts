@@ -48,10 +48,10 @@ export interface StandardLineDef {
   // Identifies which MobConfig field overrides this line's timeDistance.
   // Only set on the consolidated mob/demob lines (truck, per-diem, lineman).
   mobKey?: "truckMiles" | "perDiemDays" | "linemanHours";
-  // Day multiplier for lines priced per-day-per-week: stored timeDistance is
-  // the per-day quantity; extension = timeDistance × dayFactor × units × rate.
-  // When absent, treated as 1 (no day expansion).
-  dayFactor?: number;
+  // Marks lines priced per-workday: stored timeDistance is the per-day quantity
+  // and the extension multiplies it by the quote's Days Per Week. When absent,
+  // treated as 1 (no day expansion). Per Diem is NOT day-driven (independent).
+  dayFactor?: boolean;
   // Marks aircraft-dependent lines (e.g. aircraft mob/demob). Skipped entirely
   // when the quote carries no aircraft (lineman-only / excludeAircraft quotes).
   aircraftLine?: boolean;
@@ -86,7 +86,7 @@ export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
   { itemKey: "per_diem",      label: "Per Diem / Lodging (mob+demob)", section: "mobdemob", timeDistance: 4,    units: 6, unit: "day_per_crew", noun: "Crew",   mobKey: "perDiemDays"  },
   { itemKey: "lineman_st",    label: "Lineman Travel Wages (mob+demob)",section: "mobdemob", timeDistance: 32,   units: 4, unit: "hr",           noun: "Lineman",mobKey: "linemanHours" },
   { itemKey: "per_diem",      label: "Per Diem / Lodging",             section: "weekly",   timeDistance: 7,    units: 6, unit: "day_per_crew", noun: "Crew"   },
-  { itemKey: "mileage",       label: "Onsite Truck Expense",           section: "weekly",   timeDistance: 100,  units: 3, unit: "mi", noun: "Truck", dayFactor: 6 },
+  { itemKey: "mileage",       label: "Onsite Truck Expense",           section: "weekly",   timeDistance: 100,  units: 3, unit: "mi", noun: "Truck", dayFactor: true },
   { itemKey: "linemen_6_10",  label: "Linemen Rate (6 days/week)",     section: "weekly",   timeDistance: 1,    units: 4, unit: "week_per_lineman", noun: "Lineman" },
   { itemKey: "trailer_wk",    label: "Trailer & Tooling",              section: "weekly",   timeDistance: 1,    units: 1, unit: "week"           },
 ];
@@ -276,6 +276,15 @@ export async function resolveRate(
   return rate;
 }
 
+// Daily aircraft rate for short jobs. ISOLATED on purpose: the formula
+// (Weekly Rate + Hourly Rate × 5) is taken literally from the change request
+// and is being validated on a call the week of 6/29, so it must be adjustable
+// in exactly one place. Inputs are the selected schedule's weekly (W) and
+// hourly (H) aircraft rates.
+export function computeDailyRate(weekly: number, hourly: number): number {
+  return round2(weekly + hourly * 5);
+}
+
 export async function generateStandardLines(
   scheduleId: number,
   startYear: number,
@@ -288,6 +297,8 @@ export async function generateStandardLines(
   truckCount?: number | null,
   mobConfig?: MobConfig | null,
   strictMissing?: boolean,
+  daysPerWeek?: number | null,
+  useDailyRate?: boolean,
 ): Promise<GeneratedLine[]> {
   // When an explicit schedule-backed rate set is selected, a missing year/item
   // rate is a configuration error and must surface clearly rather than silently
@@ -297,6 +308,10 @@ export async function generateStandardLines(
   const effectiveCrew = (crewSize != null && crewSize > 0) ? crewSize : 6;
   const effectiveLineman = (linemanCount != null && linemanCount > 0) ? linemanCount : 4;
   const effectiveTruck = (truckCount != null && truckCount > 0) ? truckCount : 3;
+  // Days Per Week drives per-workday lines (e.g. onsite truck mileage and the
+  // optional daily aircraft rate). Defaults to 6, matching the historical
+  // hardcoded day factor so existing quotes price identically.
+  const effectiveDaysPerWeek = (daysPerWeek != null && daysPerWeek > 0) ? daysPerWeek : 6;
 
   function resolveUnits(def: StandardLineDef): number {
     if (def.noun === "Crew") return effectiveCrew;
@@ -367,7 +382,8 @@ export async function generateStandardLines(
         rates,
         missing: missingMode,
       });
-      const extension = round2(timeDistance * (def.dayFactor ?? 1) * units * rate);
+      const dayMult = def.dayFactor ? effectiveDaysPerWeek : 1;
+      const extension = round2(timeDistance * dayMult * units * rate);
       lines.push({
         year,
         section: def.section,
@@ -399,10 +415,31 @@ export async function generateStandardLines(
       rates,
       missing: missingMode,
     });
+    // Optional short-job daily aircraft pricing. When enabled, the aircraft is
+    // billed at a per-workday rate (Days Per Week × daily rate) instead of the
+    // weekly + flight-hour pair. The rate itself is isolated in computeDailyRate.
+    const dailyRate = computeDailyRate(weeklyRate, hourlyRate);
     for (let acIdx = 0; acIdx < aircraft.length; acIdx++) {
       const ac = aircraft[acIdx];
       const weeks = Math.max(0, acAlloc[acIdx].get(year) ?? 0);
       const avgHours = normHours(ac.avgHoursPerWeek);
+      if (useDailyRate) {
+        lines.push({
+          year,
+          section: "weekly",
+          label: `${ac.aircraftName} — Aircraft Daily Rate`,
+          timeDistance: effectiveDaysPerWeek,
+          units: 1,
+          rate: dailyRate,
+          extension: round2(effectiveDaysPerWeek * dailyRate),
+          sourceNote: `${scheduleName} ${year} · daily_ac · ${ac.aircraftName}`,
+          sortOrder: sort++,
+          weeksApplied: false,
+          weeks,
+          unit: "day",
+        });
+        continue;
+      }
       lines.push({
         year,
         section: "weekly",

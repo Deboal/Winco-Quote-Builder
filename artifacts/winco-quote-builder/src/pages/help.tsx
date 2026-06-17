@@ -23,6 +23,7 @@ export default function Help() {
           <CardContent className="space-y-4 text-sm text-gray-600 leading-relaxed">
             <p><strong>1. Information:</strong> Create a new quote by defining the customer, project name, duration, and selecting a pricing path.</p>
             <p><strong>2. Pricing Path:</strong> Choose between Standard (using pre-defined rate schedules) or Large Project (built-up from aircraft costs and target margins).</p>
+            <p><strong>Days Per Week &amp; Daily Rate:</strong> On the Pricing Path tab, set <em>Days Per Week</em> (default 6) to control how day-priced items (such as onsite truck mileage) are extended. Toggle <em>Use Daily Rate</em> to price the aircraft as a single "Aircraft Daily Rate" line (weekly rate + 5 flight hours) charged per working day, instead of separate weekly and flight-hour lines.</p>
             <p><strong>Lineman-only quotes:</strong> Toggle <em>"Lineman-only quote (no aircraft)"</em> on the new-quote form to build a quote with ground support only — trucks, per diem, and lineman travel — and no aircraft. Lineman-only quotes always use the Standard Rate Schedule, hide the aircraft inputs, and omit the aircraft row from the PDF and Excel.</p>
             <p><strong>3. Line Items:</strong> The system will automatically generate line items for each year based on the schedule. You can edit units, rates, or add custom items.</p>
             <p><strong>4. Crew:</strong> Optionally construct a lineman crew using Union Local rates to calculate burdened labor costs.</p>

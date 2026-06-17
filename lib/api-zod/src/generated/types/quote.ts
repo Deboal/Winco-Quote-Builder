@@ -65,6 +65,8 @@ export interface Quote {
   mobPerDiemDays?: number | null;
   /** @nullable */
   mobLinemanHours?: number | null;
+  daysPerWeek?: number;
+  useDailyRate?: boolean;
   showProjectTotal?: boolean;
   excludeAircraft?: boolean;
   status: QuoteStatus;

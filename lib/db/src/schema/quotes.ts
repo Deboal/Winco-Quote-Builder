@@ -63,6 +63,12 @@ export const quotesTable = pgTable("quotes", {
   mobTruckMiles: integer("mob_truck_miles"),
   mobPerDiemDays: integer("mob_per_diem_days"),
   mobLinemanHours: integer("mob_lineman_hours"),
+  // Days worked per week. Drives day-priced lines (e.g. onsite truck mileage and
+  // daily-rate jobs) ONLY. Per Diem day count is independent and stays at 7.
+  daysPerWeek: integer("days_per_week").notNull().default(6),
+  // When true, aircraft are billed at a per-day rate (computeDailyRate) for
+  // short jobs instead of the weekly + flight-hour lines. Standard path only.
+  useDailyRate: boolean("use_daily_rate").notNull().default(false),
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

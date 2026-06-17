@@ -11,7 +11,6 @@ import {
   useDeleteQuoteLineman, 
   useGetQuotePreview, 
   useProduceQuoteDocuments, 
-  useEmailQuote, 
   useDuplicateQuote,
   useListRateSchedules, 
   useListMarginTiers, 
@@ -28,7 +27,7 @@ import {
   getGetQuoteQueryKey,
   customFetch
 } from "@workspace/api-client-react";
-import { ArrowLeft, Loader2, Save, FileText, Download, Mail, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle, GripVertical, Copy, RefreshCw, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Loader2, Save, FileText, Download, Plus, Trash2, Eye, Upload, X, Image as ImageIcon, AlertTriangle, GripVertical, Copy, RefreshCw, CheckCircle2 } from "lucide-react";
 import { Reorder, useDragControls } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
@@ -37,7 +36,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   AlertDialog,
@@ -141,7 +140,6 @@ export default function QuoteWorkspace() {
   const requestUploadUrl = useRequestUploadUrl();
   const generateLines = useGenerateQuoteLineItems();
   const produceDocs = useProduceQuoteDocuments();
-  const emailQuote = useEmailQuote();
   const duplicateQuote = useDuplicateQuote();
 
   const [activeTab, setActiveTab] = useState("info");
@@ -177,10 +175,6 @@ export default function QuoteWorkspace() {
   const [downloadingDocId, setDownloadingDocId] = useState<number | null>(null);
   const [previewingDocId, setPreviewingDocId] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [sendOpen, setSendOpen] = useState(false);
-  const [sendTo, setSendTo] = useState("");
-  const [attachPdf, setAttachPdf] = useState(true);
-  const [attachXlsx, setAttachXlsx] = useState(false);
 
   if (isLoading) {
     return <div className="p-8 flex items-center justify-center min-h-[50vh]"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
@@ -370,40 +364,6 @@ export default function QuoteWorkspace() {
       if (prev) URL.revokeObjectURL(prev);
       return null;
     });
-  };
-
-  const openSendDialog = () => {
-    setSendTo(quote.contactEmail || "");
-    setAttachPdf(true);
-    setAttachXlsx(false);
-    setSendOpen(true);
-  };
-
-  const handleSendToCustomer = async () => {
-    const to = sendTo.trim();
-    if (!to) {
-      toast({ title: "Recipient email required", description: "Enter the customer's email address.", variant: "destructive" });
-      return;
-    }
-    if (!attachPdf && !attachXlsx) {
-      toast({ title: "Select at least one attachment", variant: "destructive" });
-      return;
-    }
-    const attachments: ("pdf" | "xlsx")[] = [
-      ...(attachPdf ? ["pdf" as const] : []),
-      ...(attachXlsx ? ["xlsx" as const] : []),
-    ];
-    try {
-      await emailQuote.mutateAsync({ id: quoteId, data: { to, attachments } });
-      toast({ title: "Quote sent", description: `Estimate emailed to ${to}.` });
-      setSendOpen(false);
-    } catch (e) {
-      toast({
-        title: "Failed to send quote",
-        description: e instanceof Error ? e.message : "Please try again.",
-        variant: "destructive",
-      });
-    }
   };
 
   const handlePreviewDoc = async (doc: { id: number; type: string; downloadUrl?: string }) => {
@@ -1021,10 +981,6 @@ export default function QuoteWorkspace() {
         <DialogContent className="max-w-5xl w-[90vw] h-[90vh] flex flex-col p-0 gap-0">
           <DialogHeader className="px-6 py-4 border-b flex-row items-center justify-between space-y-0">
             <DialogTitle>PDF Preview</DialogTitle>
-            <Button size="sm" className="mr-8" onClick={openSendDialog}>
-              <Mail className="h-4 w-4 mr-2" />
-              Send to customer
-            </Button>
           </DialogHeader>
           {previewUrl && (
             <iframe
@@ -1033,67 +989,6 @@ export default function QuoteWorkspace() {
               className="w-full flex-1 border-0"
             />
           )}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={sendOpen} onOpenChange={setSendOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Send quote to customer</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Emails the produced quote documents for {quote.quoteNumber} as attachments.
-            </p>
-            <div className="space-y-2">
-              <Label htmlFor="send-to">Customer email</Label>
-              <Input
-                id="send-to"
-                type="email"
-                placeholder="customer@example.com"
-                value={sendTo}
-                onChange={(e) => setSendTo(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Attachments</Label>
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="attach-pdf"
-                    checked={attachPdf}
-                    onCheckedChange={(v) => setAttachPdf(!!v)}
-                  />
-                  <label htmlFor="attach-pdf" className="text-sm cursor-pointer select-none">
-                    PDF (quote estimate)
-                  </label>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Checkbox
-                    id="attach-xlsx"
-                    checked={attachXlsx}
-                    onCheckedChange={(v) => setAttachXlsx(!!v)}
-                  />
-                  <label htmlFor="attach-xlsx" className="text-sm cursor-pointer select-none">
-                    Excel spreadsheet (.xlsx)
-                  </label>
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setSendOpen(false)} disabled={emailQuote.isPending}>
-                Cancel
-              </Button>
-              <Button onClick={handleSendToCustomer} disabled={emailQuote.isPending || (!attachPdf && !attachXlsx)}>
-                {emailQuote.isPending ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                ) : (
-                  <Mail className="h-4 w-4 mr-2" />
-                )}
-                Send
-              </Button>
-            </div>
-          </div>
         </DialogContent>
       </Dialog>
     </div>
@@ -2163,6 +2058,8 @@ function PricingConfigTab({
   const [crewSize, setCrewSize] = useState(String(quote.crewSize ?? 6));
   const [linemanCount, setLinemanCount] = useState(String(quote.linemanCount ?? 4));
   const [truckCount, setTruckCount] = useState(String(quote.truckCount ?? 3));
+  const [daysPerWeek, setDaysPerWeek] = useState(String(quote.daysPerWeek ?? 6));
+  const [useDailyRate, setUseDailyRate] = useState(quote.useDailyRate ?? false);
 
   const selectedSet = activeRateSets.find((s) => s.id === rateSetId) ?? null;
   const effectiveIsLargeProject = selectedSet
@@ -2195,6 +2092,8 @@ function PricingConfigTab({
           crewSize: Math.max(1, parseInt(crewSize, 10) || 6),
           linemanCount: Math.max(0, parseInt(linemanCount, 10) || 0),
           truckCount: Math.max(0, parseInt(truckCount, 10) || 0),
+          daysPerWeek: Math.max(1, parseInt(daysPerWeek, 10) || 6),
+          useDailyRate,
           ...(showMarginTier && effectiveTierId != null
             ? { marginTierId: effectiveTierId }
             : {}),
@@ -2308,7 +2207,7 @@ function PricingConfigTab({
             </div>
             <div className="grid grid-cols-3 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="crew-size-input">Crew Size</Label>
+                <Label htmlFor="crew-size-input">Total Crew Size</Label>
                 <Input
                   id="crew-size-input"
                   type="number"
@@ -2343,6 +2242,34 @@ function PricingConfigTab({
                 />
                 <p className="text-xs text-muted-foreground">Mob/demob &amp; onsite mileage</p>
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="days-per-week-input">Days Per Week</Label>
+                <Input
+                  id="days-per-week-input"
+                  type="number"
+                  min={1}
+                  max={7}
+                  value={daysPerWeek}
+                  onChange={(e) => setDaysPerWeek(e.target.value)}
+                  className="h-8"
+                />
+                <p className="text-xs text-muted-foreground">Onsite truck mileage</p>
+              </div>
+            </div>
+            <div className="flex items-start justify-between gap-4 rounded-md border bg-white p-3">
+              <div className="space-y-0.5">
+                <Label htmlFor="use-daily-rate-switch">Use Daily Aircraft Rate</Label>
+                <p className="text-xs text-muted-foreground">
+                  For short jobs: bill aircraft at a per-day rate (Days Per Week ×
+                  daily rate) instead of the weekly + flight-hour lines. Standard
+                  pricing with aircraft only.
+                </p>
+              </div>
+              <Switch
+                id="use-daily-rate-switch"
+                checked={useDailyRate}
+                onCheckedChange={setUseDailyRate}
+              />
             </div>
           </div>
 

@@ -32,7 +32,6 @@ import type {
   DashboardSummary,
   DbTableInfo,
   DbTableRows,
-  EmailQuoteInput,
   Error,
   ErrorEnvelope,
   GetDbTableRowsParams,
@@ -5134,72 +5133,6 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getProduceQuoteDocumentsMutationOptions(options));
-    }
-
-export const getEmailQuoteUrl = (id: number,) => {
-
-
-
-
-  return `/api/quotes/${id}/email`
-}
-
-export const emailQuote = async (id: number,
-    emailQuoteInput: EmailQuoteInput, options?: RequestInit): Promise<Ok> => {
-
-  return customFetch<Ok>(getEmailQuoteUrl(id),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      emailQuoteInput,)
-  }
-);}
-
-
-
-
-export const getEmailQuoteMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emailQuote>>, TError,{id: number;data: BodyType<EmailQuoteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof emailQuote>>, TError,{id: number;data: BodyType<EmailQuoteInput>}, TContext> => {
-
-const mutationKey = ['emailQuote'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof emailQuote>>, {id: number;data: BodyType<EmailQuoteInput>}> = (props) => {
-          const {id,data} = props ?? {};
-
-          return  emailQuote(id,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type EmailQuoteMutationResult = NonNullable<Awaited<ReturnType<typeof emailQuote>>>
-    export type EmailQuoteMutationBody = BodyType<EmailQuoteInput>
-    export type EmailQuoteMutationError = ErrorType<unknown>
-
-    export const useEmailQuote = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof emailQuote>>, TError,{id: number;data: BodyType<EmailQuoteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof emailQuote>>,
-        TError,
-        {id: number;data: BodyType<EmailQuoteInput>},
-        TContext
-      > => {
-      return useMutation(getEmailQuoteMutationOptions(options));
     }
 
 export const getDuplicateQuoteUrl = (id: number,) => {
