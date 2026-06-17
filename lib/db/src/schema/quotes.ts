@@ -38,6 +38,9 @@ export const quotesTable = pgTable("quotes", {
   weeksOnProject: doublePrecision("weeks_on_project"),
   quoteType: text("quote_type").notNull().default("project_total"),
   showProjectTotal: boolean("show_project_total").notNull().default(true),
+  // Lineman-only quotes carry no aircraft: no default is seeded on create and
+  // no aircraft line items are generated (ground support + lineman only).
+  excludeAircraft: boolean("exclude_aircraft").notNull().default(false),
   status: text("status").notNull().default("draft"),
   rateVersionNote: text("rate_version_note"),
   estimateDetails: jsonb("estimate_details").$type<string[]>(),

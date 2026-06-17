@@ -2253,6 +2253,7 @@ components:
         mobPerDiemDays: { type: ["integer", "null"] }
         mobLinemanHours: { type: ["integer", "null"] }
         showProjectTotal: { type: boolean }
+        excludeAircraft: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: ["string", "null"] }
         signatoryName: { type: ["string", "null"] }
@@ -2301,6 +2302,7 @@ components:
         mobTruckMiles: { type: integer }
         mobPerDiemDays: { type: integer }
         mobLinemanHours: { type: integer }
+        excludeAircraft: { type: boolean }
     QuoteUpdate:
       type: object
       properties:
