@@ -64,7 +64,9 @@ export default function Help() {
               schedule / margin-tier behavior. Sets can be cloned and marked as the
               default. Built-in sets include <strong>Standard Winco</strong>,
               <strong> Winco Large Project</strong>, and <strong>Brink</strong> (a
-              zero-valued placeholder — fill in its rates before using it).
+              placeholder — its rates are not yet provided, so enter them before
+              using it; until then a quote on Brink will report the rate as
+              missing).
             </p>
             <p>
               <strong>Creating a new rate schedule:</strong> Admins can build a rate

@@ -111,6 +111,7 @@ export function NewScheduleDialog({ open, onOpenChange }: NewScheduleDialogProps
   const thisYear = new Date().getFullYear();
   const [startYear, setStartYear] = useState(String(thisYear));
   const [yearCount, setYearCount] = useState("1");
+  const [globalEscalator, setGlobalEscalator] = useState("");
 
   const [items, setItems] = useState<DraftItem[]>([]);
 
@@ -124,6 +125,7 @@ export function NewScheduleDialog({ open, onOpenChange }: NewScheduleDialogProps
       setCopySourceId("");
       setStartYear(String(thisYear));
       setYearCount("1");
+      setGlobalEscalator("");
       setItems([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,6 +207,46 @@ export function NewScheduleDialog({ open, onOpenChange }: NewScheduleDialogProps
       next[years[i]] = String(Math.round(running * 100) / 100);
     }
     updateItem(it.uid, { values: next });
+  }
+
+  // Seed mode: fill EVERY entered row's later years from its first-year value.
+  // Each row uses its own escalator if set, otherwise the global escalator %.
+  // Rows without a first-year value are skipped.
+  function autoFillAll() {
+    if (years.length < 2) {
+      toast({ title: "Add a second year to apply an escalator.", variant: "destructive" });
+      return;
+    }
+    const firstYear = years[0];
+    const gPct = Number(globalEscalator);
+    let filled = 0;
+    setItems((prev) =>
+      prev.map((it) => {
+        if (it.derivedFromKey) return it;
+        const base = Number(it.values[firstYear]);
+        if (!Number.isFinite(base) || it.values[firstYear] == null || it.values[firstYear] === "")
+          return it;
+        const rowPct = Number(it.escalator);
+        const pct = it.escalator.trim() && Number.isFinite(rowPct) ? rowPct : gPct;
+        const factor = 1 + (Number.isFinite(pct) ? pct : 0) / 100;
+        const next: Record<number, string> = { [firstYear]: it.values[firstYear] };
+        let running = base;
+        for (let i = 1; i < years.length; i++) {
+          running = running * factor;
+          next[years[i]] = String(Math.round(running * 100) / 100);
+        }
+        filled += 1;
+        return { ...it, values: next };
+      }),
+    );
+    toast({
+      title: filled > 0 ? `Seeded ${filled} row${filled === 1 ? "" : "s"}` : "Nothing to seed",
+      description:
+        filled > 0
+          ? "Later years filled from each row's first-year rate. Edit any cell to override."
+          : "Enter a first-year rate on at least one entered row first.",
+      variant: filled > 0 ? undefined : "destructive",
+    });
   }
 
   // Live derived preview for a derived row's year value.
@@ -425,13 +467,43 @@ export function NewScheduleDialog({ open, onOpenChange }: NewScheduleDialogProps
 
           {/* Item editor */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <Label className="text-base font-semibold">Items</Label>
-              <Button type="button" variant="outline" size="sm" onClick={addItem}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add item
-              </Button>
+              <div className="flex flex-wrap items-end gap-2">
+                {years.length > 1 && (
+                  <>
+                    <div className="space-y-1">
+                      <Label htmlFor="global-escalator" className="text-xs">
+                        Escalator %/yr (all rows)
+                      </Label>
+                      <Input
+                        id="global-escalator"
+                        type="number"
+                        step="0.1"
+                        value={globalEscalator}
+                        onChange={(e) => setGlobalEscalator(e.target.value)}
+                        placeholder="3"
+                        className="h-8 w-[120px]"
+                      />
+                    </div>
+                    <Button type="button" variant="outline" size="sm" className="h-8" onClick={autoFillAll}>
+                      <Wand2 className="mr-2 h-3.5 w-3.5" />
+                      Seed all rows
+                    </Button>
+                  </>
+                )}
+                <Button type="button" variant="outline" size="sm" className="h-8" onClick={addItem}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add item
+                </Button>
+              </div>
             </div>
+            {years.length > 1 && (
+              <p className="text-xs text-muted-foreground">
+                Enter each row's first-year rate, then "Seed all rows" fills later years from the
+                escalator (a row's own escalator wins over the global rate). Edit any cell to override.
+              </p>
+            )}
 
             {items.length === 0 ? (
               <p className="text-sm text-muted-foreground border rounded-md p-4">

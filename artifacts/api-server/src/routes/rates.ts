@@ -242,46 +242,58 @@ router.post("/rate-schedules", requireEditor, async (req, res) => {
     return;
   }
   const items = body.items ?? [];
-  // Validate the full create-from-scratch payload. A blank schedule (no items)
-  // is allowed — it is filled in later via the item/value editors.
-  if (items.length > 0) {
-    const keys = items.map((i) => i.itemKey);
-    if (new Set(keys).size !== keys.length) {
-      res.status(400).json({ error: "Item keys must be unique within a schedule." });
-      return;
-    }
-    const entered = items.filter((i) => !i.derivedFromKey);
-    if (entered.length === 0) {
-      res.status(400).json({ error: "Add at least one entered (non-derived) item." });
-      return;
-    }
-    const keySet = new Set(keys);
-    for (const it of items) {
-      if (it.derivedFromKey) {
-        if (!keySet.has(it.derivedFromKey)) {
-          res.status(400).json({
-            error: `Derived item "${it.itemKey}" references unknown base "${it.derivedFromKey}".`,
-          });
-          return;
-        }
-        if (it.derivedFromKey === it.itemKey) {
-          res.status(400).json({ error: `Item "${it.itemKey}" cannot derive from itself.` });
-          return;
-        }
-        if (it.derivedFactor == null) {
-          res.status(400).json({
-            error: `Derived item "${it.itemKey}" needs a factor.`,
-          });
-          return;
-        }
+  // Validate the full create-from-scratch payload server-side (not UI-only). A
+  // schedule must define real rates: at least one item, at least one entered
+  // (non-derived) item, valid derivation links, and at least one numeric
+  // year/value. Blank schedules are rejected.
+  if (items.length === 0) {
+    res.status(400).json({ error: "Add at least one item." });
+    return;
+  }
+  const keys = items.map((i) => i.itemKey);
+  if (keys.some((k) => !k || !k.trim())) {
+    res.status(400).json({ error: "Every item needs a key." });
+    return;
+  }
+  if (new Set(keys).size !== keys.length) {
+    res.status(400).json({ error: "Item keys must be unique within a schedule." });
+    return;
+  }
+  const entered = items.filter((i) => !i.derivedFromKey);
+  if (entered.length === 0) {
+    res.status(400).json({ error: "Add at least one entered (non-derived) item." });
+    return;
+  }
+  const keySet = new Set(keys);
+  for (const it of items) {
+    if (it.derivedFromKey) {
+      if (!keySet.has(it.derivedFromKey)) {
+        res.status(400).json({
+          error: `Derived item "${it.itemKey}" references unknown base "${it.derivedFromKey}".`,
+        });
+        return;
+      }
+      if (it.derivedFromKey === it.itemKey) {
+        res.status(400).json({ error: `Item "${it.itemKey}" cannot derive from itself.` });
+        return;
+      }
+      if (it.derivedFactor == null || !Number.isFinite(it.derivedFactor) || it.derivedFactor === 0) {
+        res.status(400).json({
+          error: `Derived item "${it.itemKey}" needs a non-zero factor.`,
+        });
+        return;
       }
     }
-    const years = new Set<number>();
-    for (const it of items) for (const v of it.values ?? []) years.add(v.year);
-    if (years.size === 0) {
-      res.status(400).json({ error: "Add at least one year of rates." });
-      return;
+  }
+  const years = new Set<number>();
+  for (const it of entered) {
+    for (const v of it.values ?? []) {
+      if (v.rate != null && Number.isFinite(v.rate)) years.add(v.year);
     }
+  }
+  if (years.size === 0) {
+    res.status(400).json({ error: "Enter at least one year of rates." });
+    return;
   }
 
   if (body.isDefault === true) {
@@ -585,8 +597,12 @@ router.post("/rate-schedules/:id/items", requireEditor, async (req, res) => {
       });
       return;
     }
-    if (body.derivedFactor == null) {
-      res.status(400).json({ error: "A derived item needs a factor." });
+    if (
+      body.derivedFactor == null ||
+      !Number.isFinite(body.derivedFactor) ||
+      body.derivedFactor === 0
+    ) {
+      res.status(400).json({ error: "A derived item needs a non-zero factor." });
       return;
     }
   }
@@ -712,8 +728,8 @@ router.patch("/rate-schedule-items/:id", requireEditor, async (req, res) => {
         res.status(400).json({ error: `Derived item references unknown base "${nextFromKey}".` });
         return;
       }
-      if (nextFactor == null) {
-        res.status(400).json({ error: "A derived item needs a factor." });
+      if (nextFactor == null || !Number.isFinite(nextFactor) || nextFactor === 0) {
+        res.status(400).json({ error: "A derived item needs a non-zero factor." });
         return;
       }
     }

@@ -188,47 +188,25 @@ export async function migrateRateSets(): Promise<void> {
       })
       .returning();
     if (items.length > 0) {
-      const newItems = await db
-        .insert(rateScheduleItemsTable)
-        .values(
-          items.map((it) => ({
-            scheduleId: brinkSchedule.id,
-            itemKey: it.itemKey,
-            label: it.label,
-            section: it.section,
-            unit: it.unit,
-            minNote: it.minNote,
-            sortOrder: it.sortOrder,
-            derivedRule: it.derivedRule,
-            derivedFromKey: it.derivedFromKey,
-            derivedOp: it.derivedOp,
-            derivedFactor: it.derivedFactor,
-          })),
-        )
-        .returning();
-      const srcValues = await db
-        .select()
-        .from(rateScheduleValuesTable)
-        .where(
-          inArray(
-            rateScheduleValuesTable.scheduleItemId,
-            items.map((it) => it.id),
-          ),
-        );
-      const years = [...new Set(srcValues.map((v) => v.year))];
-      const zeroValues: {
-        scheduleItemId: number;
-        year: number;
-        rate: number;
-      }[] = [];
-      for (const it of newItems) {
-        for (const yr of years) {
-          zeroValues.push({ scheduleItemId: it.id, year: yr, rate: 0 });
-        }
-      }
-      if (zeroValues.length > 0) {
-        await db.insert(rateScheduleValuesTable).values(zeroValues);
-      }
+      // Copy the item STRUCTURE only — NO values. Brink is a placeholder with
+      // no provided rates; seeding zeros would be invented data that silently
+      // prices quotes at $0 instead of surfacing "rates not provided" (the rate
+      // resolver throws out-of-coverage when a year has no value).
+      await db.insert(rateScheduleItemsTable).values(
+        items.map((it) => ({
+          scheduleId: brinkSchedule.id,
+          itemKey: it.itemKey,
+          label: it.label,
+          section: it.section,
+          unit: it.unit,
+          minNote: it.minNote,
+          sortOrder: it.sortOrder,
+          derivedRule: it.derivedRule,
+          derivedFromKey: it.derivedFromKey,
+          derivedOp: it.derivedOp,
+          derivedFactor: it.derivedFactor,
+        })),
+      );
     }
     await db.insert(rateSetsTable).values({
       name: "Brink",
@@ -242,6 +220,33 @@ export async function migrateRateSets(): Promise<void> {
       sortOrder: 60,
       seedKey: "brink",
     });
+  }
+
+  // Brink must stay an EMPTY placeholder. Earlier seeds inserted rate:0 rows for
+  // every item/year; strip any zero placeholder values so quote resolution
+  // surfaces "rates not provided" (out-of-coverage) rather than silently pricing
+  // Brink at $0. Real non-zero admin entries are preserved. Runs every boot.
+  const [brinkSetRow] = await db
+    .select()
+    .from(rateSetsTable)
+    .where(eq(rateSetsTable.seedKey, "brink"));
+  if (brinkSetRow?.scheduleId != null) {
+    const brinkItemIds = (
+      await db
+        .select({ id: rateScheduleItemsTable.id })
+        .from(rateScheduleItemsTable)
+        .where(eq(rateScheduleItemsTable.scheduleId, brinkSetRow.scheduleId))
+    ).map((r) => r.id);
+    if (brinkItemIds.length > 0) {
+      await db
+        .delete(rateScheduleValuesTable)
+        .where(
+          and(
+            inArray(rateScheduleValuesTable.scheduleItemId, brinkItemIds),
+            eq(rateScheduleValuesTable.rate, 0),
+          ),
+        );
+    }
   }
 
   logger.info("Rate sets registry ensured.");
