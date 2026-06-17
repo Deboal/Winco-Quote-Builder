@@ -457,7 +457,7 @@ function buildHtml(
       <table class="meta-table" style="width:100%;">
         ${metaRow("Project", quote.project)}
         ${metaRow("Owner", quote.owner ?? "")}
-        ${metaRow("Aircraft", quote.aircraftRequested || "")}
+        ${quote.excludeAircraft ? "" : metaRow("Aircraft", quote.aircraftRequested || "")}
         ${metaRow("Date Range", dateRangeText(quote))}
         ${metaRow("Duration", quote.duration ?? "")}
         ${metaRow("Work Procedure", quote.workProcedure ?? "")}
@@ -580,7 +580,9 @@ export async function generateExcel(
     ["Date Issued", quote.dateIssued ?? ""],
     ["Project", quote.project],
     ["Owner", quote.owner ?? ""],
-    ["Aircraft", quote.aircraftRequested || ""],
+    ...(quote.excludeAircraft
+      ? []
+      : ([["Aircraft", quote.aircraftRequested || ""]] as [string, string][])),
     ["Date Range", dateRangeText(quote)],
     ["Duration", quote.duration ?? ""],
     ["Work Procedure", quote.workProcedure ?? ""],

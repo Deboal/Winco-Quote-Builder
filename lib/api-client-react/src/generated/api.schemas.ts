@@ -1109,6 +1109,7 @@ export interface Quote {
   /** @nullable */
   mobLinemanHours?: number | null;
   showProjectTotal?: boolean;
+  excludeAircraft?: boolean;
   status: QuoteStatus;
   /** @nullable */
   rateVersionNote?: string | null;
@@ -1184,6 +1185,7 @@ export interface QuoteInput {
   mobTruckMiles?: number;
   mobPerDiemDays?: number;
   mobLinemanHours?: number;
+  excludeAircraft?: boolean;
 }
 
 export type QuoteUpdatePricingPath = typeof QuoteUpdatePricingPath[keyof typeof QuoteUpdatePricingPath];
@@ -1267,6 +1269,7 @@ export interface QuoteUpdate {
   signatory2Entity?: string | null;
   /** @nullable */
   signatory2Label?: string | null;
+  excludeAircraft?: boolean;
 }
 
 export interface QuoteAircraft {

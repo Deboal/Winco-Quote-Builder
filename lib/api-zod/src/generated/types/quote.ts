@@ -66,6 +66,7 @@ export interface Quote {
   /** @nullable */
   mobLinemanHours?: number | null;
   showProjectTotal?: boolean;
+  excludeAircraft?: boolean;
   status: QuoteStatus;
   /** @nullable */
   rateVersionNote?: string | null;

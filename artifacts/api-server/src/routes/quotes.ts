@@ -128,6 +128,8 @@ router.post("/quotes", requireEditor, async (req, res) => {
       // Project-total quotes carry a subtotal/grand total; weekly-indicative
       // quotes show only the per-week section totals.
       showProjectTotal: (body.quoteType ?? "project_total") === "project_total",
+      // Lineman-only quotes keep ground support + lineman but carry no aircraft.
+      excludeAircraft: body.excludeAircraft ?? false,
       status: "draft",
       estimateDetails: defaultEstimateDetails,
       createdBy: req.currentUser?.id ?? null,
@@ -139,16 +141,19 @@ router.post("/quotes", requireEditor, async (req, res) => {
     .set({ quoteNumber })
     .where(eq(quotesTable.id, inserted.id))
     .returning();
-  // Seed one default aircraft so the quote is immediately priceable.
-  const defaultSpec = await buildDefaultAircraftSpec(row);
-  await db.insert(quoteAircraftTable).values({
-    quoteId: row.id,
-    aircraftId: defaultSpec.aircraftId,
-    aircraftName: defaultSpec.aircraftName,
-    weeksOnProject: defaultSpec.weeksOnProject,
-    avgHoursPerWeek: defaultSpec.avgHoursPerWeek,
-    sortOrder: 0,
-  });
+  // Seed one default aircraft so the quote is immediately priceable — unless
+  // this is a lineman-only quote, which intentionally carries no aircraft.
+  if (!row.excludeAircraft) {
+    const defaultSpec = await buildDefaultAircraftSpec(row);
+    await db.insert(quoteAircraftTable).values({
+      quoteId: row.id,
+      aircraftId: defaultSpec.aircraftId,
+      aircraftName: defaultSpec.aircraftName,
+      weeksOnProject: defaultSpec.weeksOnProject,
+      avgHoursPerWeek: defaultSpec.avgHoursPerWeek,
+      sortOrder: 0,
+    });
+  }
   await writeAudit(req, {
     action: "INSERT",
     tableName: "quotes",
@@ -259,6 +264,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "mobTruckMiles",
     "mobPerDiemDays",
     "mobLinemanHours",
+    "excludeAircraft",
     "status",
     "rateVersionNote",
     "customerLogoPath",
@@ -311,11 +317,44 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "mobTruckMiles",
     "mobPerDiemDays",
     "mobLinemanHours",
+    "excludeAircraft",
   ] as const;
   if (PRICING_INPUT_FIELDS.some((k) => body[k] !== undefined)) {
     update.pricingInputsUpdatedAt = new Date();
   }
   await db.update(quotesTable).set(update).where(eq(quotesTable.id, params.data.id));
+  // Keep the quote_aircraft rows consistent with the lineman-only toggle: when
+  // it is turned on, drop all aircraft (lineman-only carries none); when turned
+  // off and the quote has no aircraft, re-seed one default so it can price again.
+  if (body.excludeAircraft !== undefined && body.excludeAircraft !== prev.excludeAircraft) {
+    if (body.excludeAircraft) {
+      await db
+        .delete(quoteAircraftTable)
+        .where(eq(quoteAircraftTable.quoteId, params.data.id));
+    } else {
+      const existingAircraft = await db
+        .select()
+        .from(quoteAircraftTable)
+        .where(eq(quoteAircraftTable.quoteId, params.data.id))
+        .limit(1);
+      if (existingAircraft.length === 0) {
+        const [current] = await db
+          .select()
+          .from(quotesTable)
+          .where(eq(quotesTable.id, params.data.id))
+          .limit(1);
+        const defaultSpec = await buildDefaultAircraftSpec(current);
+        await db.insert(quoteAircraftTable).values({
+          quoteId: params.data.id,
+          aircraftId: defaultSpec.aircraftId,
+          aircraftName: defaultSpec.aircraftName,
+          weeksOnProject: defaultSpec.weeksOnProject,
+          avgHoursPerWeek: defaultSpec.avgHoursPerWeek,
+          sortOrder: 0,
+        });
+      }
+    }
+  }
   await writeAudit(req, {
     action: "UPDATE",
     tableName: "quotes",

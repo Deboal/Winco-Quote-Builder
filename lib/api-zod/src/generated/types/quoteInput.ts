@@ -39,4 +39,5 @@ export interface QuoteInput {
   mobTruckMiles?: number;
   mobPerDiemDays?: number;
   mobLinemanHours?: number;
+  excludeAircraft?: boolean;
 }

@@ -2354,6 +2354,7 @@ components:
         signatory2Title: { type: ["string", "null"] }
         signatory2Entity: { type: ["string", "null"] }
         signatory2Label: { type: ["string", "null"] }
+        excludeAircraft: { type: boolean }
     QuoteAircraft:
       type: object
       required: [id, quoteId, aircraftName, weeksOnProject, avgHoursPerWeek, sortOrder]

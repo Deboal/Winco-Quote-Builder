@@ -750,6 +750,8 @@ export async function buildDefaultAircraftSpec(
 export async function resolveAircraftSpecs(
   quote: QuoteRow,
 ): Promise<QuoteAircraftSpec[]> {
+  // Lineman-only quotes carry no aircraft at all — never synthesize a default.
+  if (quote.excludeAircraft) return [];
   const rows = await db
     .select()
     .from(quoteAircraftTable)

@@ -65,4 +65,5 @@ export interface QuoteUpdate {
   signatory2Entity?: string | null;
   /** @nullable */
   signatory2Label?: string | null;
+  excludeAircraft?: boolean;
 }

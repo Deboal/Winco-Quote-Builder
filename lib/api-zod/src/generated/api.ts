@@ -1350,6 +1350,7 @@ export const ListQuotesResponseItem = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),
@@ -1398,7 +1399,8 @@ export const CreateQuoteBody = zod.object({
   "truckCount": zod.number().optional(),
   "mobTruckMiles": zod.number().optional(),
   "mobPerDiemDays": zod.number().optional(),
-  "mobLinemanHours": zod.number().optional()
+  "mobLinemanHours": zod.number().optional(),
+  "excludeAircraft": zod.boolean().optional()
 })
 
 
@@ -1442,6 +1444,7 @@ export const GetQuoteResponse = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),
@@ -1569,7 +1572,8 @@ export const UpdateQuoteBody = zod.object({
   "signatory2Name": zod.string().nullish(),
   "signatory2Title": zod.string().nullish(),
   "signatory2Entity": zod.string().nullish(),
-  "signatory2Label": zod.string().nullish()
+  "signatory2Label": zod.string().nullish(),
+  "excludeAircraft": zod.boolean().optional()
 })
 
 export const UpdateQuoteResponse = zod.object({
@@ -1608,6 +1612,7 @@ export const UpdateQuoteResponse = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),
@@ -1736,6 +1741,7 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),
@@ -1877,6 +1883,7 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),
@@ -2109,6 +2116,7 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),
@@ -2228,6 +2236,7 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),
@@ -2389,6 +2398,7 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),
@@ -2530,6 +2540,7 @@ export const GetDashboardSummaryResponse = zod.object({
   "mobPerDiemDays": zod.number().nullish(),
   "mobLinemanHours": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
   "rateVersionNote": zod.string().nullish(),
   "signatoryName": zod.string().nullish(),

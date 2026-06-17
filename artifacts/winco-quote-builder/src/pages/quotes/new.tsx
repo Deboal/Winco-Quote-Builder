@@ -20,6 +20,7 @@ import {
   FormDescription,
 } from "@/components/ui/form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -50,6 +51,7 @@ const newQuoteSchema = z
     crewSize: z.coerce.number().int().min(1).default(6),
     linemanCount: z.coerce.number().int().min(0).default(4),
     truckCount: z.coerce.number().int().min(0).default(3),
+    excludeAircraft: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
     if (v.scheduleMode === "dates") {
@@ -117,10 +119,12 @@ export default function NewQuote() {
       crewSize: 6,
       linemanCount: 4,
       truckCount: 3,
+      excludeAircraft: false,
     },
   });
 
   const scheduleMode = form.watch("scheduleMode");
+  const excludeAircraft = form.watch("excludeAircraft");
   const startDate = form.watch("startDate") ?? "";
   const endDate = form.watch("endDate") ?? "";
   const weeks = derivedWeeks(startDate, endDate);
@@ -396,11 +400,42 @@ export default function NewQuote() {
 
                 <FormField
                   control={form.control}
+                  name="excludeAircraft"
+                  render={({ field }) => (
+                    <FormItem className="col-span-1 md:col-span-2 flex flex-row items-center justify-between rounded-lg border p-4">
+                      <div className="space-y-0.5 pr-4">
+                        <FormLabel className="text-base">Lineman-only quote (no aircraft)</FormLabel>
+                        <FormDescription>
+                          Keeps ground support — trucks, per diem, and lineman travel — but excludes
+                          all aircraft. Lineman-only quotes always use the Standard Rate Schedule.
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={(checked) => {
+                            field.onChange(checked);
+                            if (checked) {
+                              form.setValue("pricingPath", QuoteInputPricingPath.standard);
+                            }
+                          }}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
                   name="pricingPath"
                   render={({ field }) => (
                     <FormItem className="col-span-1 md:col-span-2">
                       <FormLabel>Pricing Model</FormLabel>
-                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value}
+                        disabled={excludeAircraft}
+                      >
                         <FormControl>
                           <SelectTrigger>
                             <SelectValue placeholder="Select a pricing model" />
@@ -412,7 +447,9 @@ export default function NewQuote() {
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        Standard uses pre-defined rate schedules. Large Project uses built-up costs from aircraft + margin.
+                        {excludeAircraft
+                          ? "Lineman-only quotes always use the Standard Rate Schedule (Large Project is aircraft-driven)."
+                          : "Standard uses pre-defined rate schedules. Large Project uses built-up costs from aircraft + margin."}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
