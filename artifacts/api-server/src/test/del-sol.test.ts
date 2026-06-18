@@ -37,6 +37,7 @@ import {
   quotesTable,
   quoteAircraftTable,
   quoteLineItemsTable,
+  quoteLinemanDetailTable,
 } from "@workspace/db";
 import { eq, inArray, and } from "drizzle-orm";
 import router from "../routes/index.js";
@@ -118,6 +119,7 @@ beforeAll(async () => {
   await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "exclude_aircraft" boolean NOT NULL DEFAULT false;`);
   await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "days_per_week" integer NOT NULL DEFAULT 6;`);
   await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "use_daily_rate" boolean NOT NULL DEFAULT false;`);
+  await pool.query(`ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "hours_per_day" integer;`);
 
   // Minimal rate schedule — the create route requires a rateScheduleId; the
   // line items here are all explicit (custom), so no rate values are needed.
@@ -344,6 +346,161 @@ describe("Del Sol — assertion 6: Irby is not selectable in active dropdowns", 
     );
     expect(irbySets.length).toBeGreaterThan(0);
     for (const row of irbySets) expect(row.active).toBe(false);
+  });
+});
+
+describe("weekly schedule label — hoursPerDay drives 'Assumes N-Ms' without a lineman snapshot", () => {
+  let labelQuoteId = 0;
+
+  beforeAll(async () => {
+    // A manually-built quote (no lineman builder, hence no schedule snapshot).
+    const createRes = await agent.post("/api/quotes").send({
+      customer: "Schedule label fixture",
+      project: "Schedule label",
+      startYear: YEAR,
+      numYears: 1,
+      weeksOnProject: 10,
+      pricingPath: "standard",
+      rateScheduleId: scheduleId,
+      excludeAircraft: true,
+      daysPerWeek: 7,
+      hoursPerDay: 12,
+      useDailyRate: false,
+    });
+    expect(createRes.status).toBe(201);
+    labelQuoteId = createRes.body.quote.id;
+    // Need at least one weekly line so the section (and its label) renders.
+    const addRes = await agent.post(`/api/quotes/${labelQuoteId}/line-items`).send({
+      year: YEAR,
+      section: "weekly",
+      label: "Trailer & Tooling",
+      timeDistance: 1,
+      units: 1,
+      rate: 2100,
+      unit: "week",
+    });
+    expect(addRes.status).toBe(201);
+  });
+
+  it("create persists hoursPerDay and the weekly label reads 'Assumes 7-12s'", async () => {
+    const detail = await agent.get(`/api/quotes/${labelQuoteId}`);
+    expect(detail.body.quote.hoursPerDay).toBe(12);
+    expect(detail.body.quote.daysPerWeek).toBe(7);
+    const p = await buildQuotePreview(labelQuoteId);
+    const weekly = p!.years[0].sections.find((s: any) => s.section === "weekly")!;
+    expect(weekly.label).toContain("Assumes 7-12s");
+  });
+
+  it("duplicating the quote preserves daysPerWeek / hoursPerDay / useDailyRate and the label", async () => {
+    const dupRes = await agent.post(`/api/quotes/${labelQuoteId}/duplicate`);
+    expect(dupRes.status).toBe(201);
+    const dupId = dupRes.body.quote.id;
+    expect(dupRes.body.quote.hoursPerDay).toBe(12);
+    expect(dupRes.body.quote.daysPerWeek).toBe(7);
+    expect(dupRes.body.quote.useDailyRate).toBe(false);
+    const p = await buildQuotePreview(dupId);
+    const weekly = p!.years[0].sections.find((s: any) => s.section === "weekly")!;
+    expect(weekly.label).toContain("Assumes 7-12s");
+  });
+
+  it("duplicating a lineman-built quote preserves the schedule snapshot (and its derived label)", async () => {
+    // A quote whose label comes from a lineman schedule snapshot, NOT the
+    // quote-level daysPerWeek/hoursPerDay (left at defaults so the fallback
+    // would yield 6-10s if the snapshot were dropped on copy).
+    const createRes = await agent.post("/api/quotes").send({
+      customer: "Snapshot fixture",
+      project: "Snapshot",
+      startYear: YEAR,
+      numYears: 1,
+      weeksOnProject: 10,
+      pricingPath: "standard",
+      rateScheduleId: scheduleId,
+      excludeAircraft: true,
+    });
+    expect(createRes.status).toBe(201);
+    const srcId = createRes.body.quote.id;
+
+    const [detail] = await db
+      .insert(quoteLinemanDetailTable)
+      .values({
+        quoteId: srcId,
+        localId: 0,
+        classificationId: 0,
+        qty: 1,
+        scheduleSnapshot: { wdHrs: 12, wdDays: 7, satHrs: 0, sunHrs: 0, holHrs: 0, weeks: 10 },
+        costPerHr: 100,
+        sellPerHr: 150,
+        weeklyCost: 4000,
+        weeklySell: 6000,
+        realizedMargin: 0.3333,
+      })
+      .returning();
+    await agent.post(`/api/quotes/${srcId}/line-items`).send({
+      year: YEAR,
+      section: "lineman",
+      label: "Foreman",
+      timeDistance: 1,
+      units: 1,
+      rate: 6000,
+      unit: "week",
+      sourceNote: `lineman-detail:${detail.id}`,
+    });
+    // A weekly line so the weekly section (whose label reads the snapshot) renders.
+    await agent.post(`/api/quotes/${srcId}/line-items`).send({
+      year: YEAR,
+      section: "weekly",
+      label: "Trailer & Tooling",
+      timeDistance: 1,
+      units: 1,
+      rate: 2100,
+      unit: "week",
+    });
+
+    // Source quote already reads the snapshot.
+    const srcPreview = await buildQuotePreview(srcId);
+    const srcWeekly = srcPreview!.years[0].sections.find((s: any) => s.section === "weekly")!;
+    expect(srcWeekly.label).toContain("Assumes 7-12s");
+
+    // Duplicate and confirm the snapshot survived the copy.
+    const dupRes = await agent.post(`/api/quotes/${srcId}/duplicate`);
+    expect(dupRes.status).toBe(201);
+    const dupId = dupRes.body.quote.id;
+    const dupDetails = await db
+      .select()
+      .from(quoteLinemanDetailTable)
+      .where(eq(quoteLinemanDetailTable.quoteId, dupId));
+    expect(dupDetails.length).toBe(1);
+    expect(dupDetails[0].scheduleSnapshot).toMatchObject({ wdHrs: 12, wdDays: 7 });
+    const dupPreview = await buildQuotePreview(dupId);
+    const dupWeekly = dupPreview!.years[0].sections.find((s: any) => s.section === "weekly")!;
+    expect(dupWeekly.label).toContain("Assumes 7-12s");
+  });
+
+  it("a quote with no hoursPerDay falls back to the legacy 'Assumes 6-10s' default", async () => {
+    const createRes = await agent.post("/api/quotes").send({
+      customer: "Legacy label fixture",
+      project: "Legacy label",
+      startYear: YEAR,
+      numYears: 1,
+      weeksOnProject: 10,
+      pricingPath: "standard",
+      rateScheduleId: scheduleId,
+      excludeAircraft: true,
+    });
+    expect(createRes.status).toBe(201);
+    const id = createRes.body.quote.id;
+    await agent.post(`/api/quotes/${id}/line-items`).send({
+      year: YEAR,
+      section: "weekly",
+      label: "Trailer & Tooling",
+      timeDistance: 1,
+      units: 1,
+      rate: 2100,
+      unit: "week",
+    });
+    const p = await buildQuotePreview(id);
+    const weekly = p!.years[0].sections.find((s: any) => s.section === "weekly")!;
+    expect(weekly.label).toContain("Assumes 6-10s");
   });
 });
 

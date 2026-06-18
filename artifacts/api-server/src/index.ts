@@ -119,6 +119,9 @@ async function ensureQuoteColumns(): Promise<void> {
     `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "exclude_aircraft" boolean NOT NULL DEFAULT false;`,
   );
   await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "hours_per_day" integer;`,
+  );
+  await pool.query(
     `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "signatory_name" text;`,
   );
   await pool.query(

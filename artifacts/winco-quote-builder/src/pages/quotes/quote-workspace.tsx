@@ -2059,6 +2059,9 @@ function PricingConfigTab({
   const [linemanCount, setLinemanCount] = useState(String(quote.linemanCount ?? 4));
   const [truckCount, setTruckCount] = useState(String(quote.truckCount ?? 3));
   const [daysPerWeek, setDaysPerWeek] = useState(String(quote.daysPerWeek ?? 6));
+  const [hoursPerDay, setHoursPerDay] = useState(
+    quote.hoursPerDay != null ? String(quote.hoursPerDay) : "",
+  );
   const [useDailyRate, setUseDailyRate] = useState(quote.useDailyRate ?? false);
 
   const selectedSet = activeRateSets.find((s) => s.id === rateSetId) ?? null;
@@ -2093,6 +2096,10 @@ function PricingConfigTab({
           linemanCount: Math.max(0, parseInt(linemanCount, 10) || 0),
           truckCount: Math.max(0, parseInt(truckCount, 10) || 0),
           daysPerWeek: Math.max(1, parseInt(daysPerWeek, 10) || 6),
+          hoursPerDay:
+            hoursPerDay.trim() === ""
+              ? null
+              : Math.max(1, parseInt(hoursPerDay, 10) || 10),
           useDailyRate,
           ...(showMarginTier && effectiveTierId != null
             ? { marginTierId: effectiveTierId }
@@ -2254,6 +2261,22 @@ function PricingConfigTab({
                   className="h-8"
                 />
                 <p className="text-xs text-muted-foreground">Onsite truck mileage</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="hours-per-day-input">Hours Per Day</Label>
+                <Input
+                  id="hours-per-day-input"
+                  type="number"
+                  min={1}
+                  max={24}
+                  placeholder="10"
+                  value={hoursPerDay}
+                  onChange={(e) => setHoursPerDay(e.target.value)}
+                  className="h-8"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Weekly-rate "Assumes N-Ms" label
+                </p>
               </div>
             </div>
             <div className="flex items-start justify-between gap-4 rounded-md border bg-white p-3">

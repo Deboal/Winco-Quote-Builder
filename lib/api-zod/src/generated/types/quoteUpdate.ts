@@ -43,6 +43,8 @@ export interface QuoteUpdate {
   mobLinemanHours?: number;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  /** @nullable */
+  hoursPerDay?: number | null;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
   /** @nullable */

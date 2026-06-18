@@ -18,3 +18,9 @@ id = "4q2oBokYf3RBIYxS1ny7v"
 uri = "file://attached_assets/generated/Irby_Arklahoma_Quote_weekly_indicative.pdf"
 type = "pdf"
 title = "Irby Arklahoma Quote — Per-Week Indicative"
+
+[[outputs]]
+id = "uQg2lsjZMfw1FMadZ_Ef3"
+uri = "file://exports/Del-Sol_Irby_Quote_WQ-2026-0293.pdf"
+type = "pdf"
+title = "Del Sol / Irby Quote — WQ-2026-0293"

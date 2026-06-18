@@ -41,5 +41,6 @@ export interface QuoteInput {
   mobLinemanHours?: number;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  hoursPerDay?: number;
   excludeAircraft?: boolean;
 }

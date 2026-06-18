@@ -2235,6 +2235,7 @@ components:
         mobLinemanHours: { type: ["integer", "null"] }
         daysPerWeek: { type: integer }
         useDailyRate: { type: boolean }
+        hoursPerDay: { type: ["integer", "null"] }
         showProjectTotal: { type: boolean }
         excludeAircraft: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
@@ -2287,6 +2288,7 @@ components:
         mobLinemanHours: { type: integer }
         daysPerWeek: { type: integer }
         useDailyRate: { type: boolean }
+        hoursPerDay: { type: integer }
         excludeAircraft: { type: boolean }
     QuoteUpdate:
       type: object
@@ -2323,6 +2325,7 @@ components:
         mobLinemanHours: { type: integer }
         daysPerWeek: { type: integer }
         useDailyRate: { type: boolean }
+        hoursPerDay: { type: ["integer", "null"] }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: string }
         customerLogoPath: { type: ["string", "null"] }

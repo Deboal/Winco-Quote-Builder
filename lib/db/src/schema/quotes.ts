@@ -69,6 +69,10 @@ export const quotesTable = pgTable("quotes", {
   // When true, aircraft are billed at a per-day rate (computeDailyRate) for
   // short jobs instead of the weekly + flight-hour lines. Standard path only.
   useDailyRate: boolean("use_daily_rate").notNull().default(false),
+  // Hours worked per on-site day. Display-only: combines with daysPerWeek to
+  // render the "Assumes N-Ms" weekly-rate schedule label (e.g. 7-12s) when no
+  // lineman schedule snapshot is present. Does not affect pricing.
+  hoursPerDay: integer("hours_per_day"),
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

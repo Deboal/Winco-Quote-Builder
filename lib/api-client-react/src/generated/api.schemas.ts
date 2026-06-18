@@ -1110,6 +1110,8 @@ export interface Quote {
   mobLinemanHours?: number | null;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  /** @nullable */
+  hoursPerDay?: number | null;
   showProjectTotal?: boolean;
   excludeAircraft?: boolean;
   status: QuoteStatus;
@@ -1189,6 +1191,7 @@ export interface QuoteInput {
   mobLinemanHours?: number;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  hoursPerDay?: number;
   excludeAircraft?: boolean;
 }
 
@@ -1251,6 +1254,8 @@ export interface QuoteUpdate {
   mobLinemanHours?: number;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  /** @nullable */
+  hoursPerDay?: number | null;
   status?: QuoteUpdateStatus;
   rateVersionNote?: string;
   /** @nullable */

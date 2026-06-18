@@ -3,9 +3,14 @@ import { eq } from "drizzle-orm";
 import { round2 } from "./money";
 import { mapLineItem } from "./serializers";
 
-function weeklyScheduleLabel(snap: { wdHrs: number; wdDays: number } | null | undefined): string {
-  if (!snap || !snap.wdHrs || !snap.wdDays) return "6-10s";
-  return `${snap.wdDays}-${snap.wdHrs}s`;
+function weeklyScheduleLabel(
+  snap: { wdHrs: number; wdDays: number } | null | undefined,
+  fallback?: { days?: number | null; hours?: number | null },
+): string {
+  if (snap && snap.wdHrs && snap.wdDays) return `${snap.wdDays}-${snap.wdHrs}s`;
+  const days = fallback?.days && fallback.days > 0 ? fallback.days : 6;
+  const hours = fallback?.hours && fallback.hours > 0 ? fallback.hours : 10;
+  return `${days}-${hours}s`;
 }
 
 const SECTION_ORDER = ["mobdemob", "weekly", "lineman"];
@@ -33,7 +38,7 @@ export async function buildQuotePreview(quoteId: number) {
   const savedSchedule = linemanRows[0]?.scheduleSnapshot ?? null;
   const SECTION_LABELS: Record<string, string> = {
     mobdemob: "Mobilization / Demobilization Requirements",
-    weekly: `Customer Project Weekly Rate (Assumes ${weeklyScheduleLabel(savedSchedule)})`,
+    weekly: `Customer Project Weekly Rate (Assumes ${weeklyScheduleLabel(savedSchedule, { days: quote.daysPerWeek, hours: quote.hoursPerDay })})`,
     lineman: "Lineman Crew",
   };
 
