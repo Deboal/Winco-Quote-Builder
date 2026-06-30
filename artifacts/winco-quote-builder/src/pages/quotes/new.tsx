@@ -44,6 +44,8 @@ const newQuoteSchema = z
     startDate: z.string().optional(),
     endDate: z.string().optional(),
     estimatedWeeks: z.coerce.number().optional(),
+    startYear: z.coerce.number().int().min(2000).max(2100).optional(),
+    numYears: z.coerce.number().int().min(1).max(10).default(1),
     pricingPath: z.nativeEnum(QuoteInputPricingPath),
     quoteType: z
       .enum(["project_total", "weekly_indicative"])
@@ -114,6 +116,8 @@ export default function NewQuote() {
       startDate: "",
       endDate: "",
       estimatedWeeks: undefined,
+      startYear: new Date().getFullYear(),
+      numYears: 1,
       pricingPath: QuoteInputPricingPath.standard,
       quoteType: "project_total",
       crewSize: 6,
@@ -142,15 +146,24 @@ export default function NewQuote() {
       startDate: sd,
       endDate: ed,
       estimatedWeeks,
+      startYear,
+      numYears,
       ...rest
     } = values;
     // Dates mode: server derives weeks + pricing years from the dates.
     // Weeks mode: send weeksOnProject directly and omit dates so the server
-    // prices off the estimate (defaulting pricing year to the current year).
+    // prices off the estimate, using the chosen start year + number of years so
+    // a single quote can span multiple years (each year auto-uses that year's
+    // rates already in the rate schedule).
     const data: QuoteInput =
       mode === "dates"
         ? { ...rest, startDate: sd, endDate: ed }
-        : { ...rest, weeksOnProject: estimatedWeeks };
+        : {
+            ...rest,
+            weeksOnProject: estimatedWeeks,
+            startYear,
+            numYears,
+          };
     try {
       const result = await createQuote.mutateAsync({ data });
       setLocation(`/quotes/${result.quote.id}`);
@@ -328,29 +341,82 @@ export default function NewQuote() {
                     />
                   </>
                 ) : (
-                  <FormField
-                    control={form.control}
-                    name="estimatedWeeks"
-                    render={({ field }) => (
-                      <FormItem className="col-span-1 md:col-span-2">
-                        <FormLabel>Estimated Weeks on Project</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="number"
-                            min={1}
-                            step="1"
-                            placeholder="e.g. 12"
-                            {...field}
-                            value={field.value ?? ""}
-                          />
-                        </FormControl>
-                        <FormDescription>
-                          Used to price the project without a set start or end date.
-                        </FormDescription>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <>
+                    <FormField
+                      control={form.control}
+                      name="estimatedWeeks"
+                      render={({ field }) => (
+                        <FormItem className="col-span-1 md:col-span-2">
+                          <FormLabel>Estimated Weeks on Project</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              min={1}
+                              step="1"
+                              placeholder="e.g. 12"
+                              {...field}
+                              value={field.value ?? ""}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Total weeks across the whole project. With more than
+                            one year below, they're split evenly across the years.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="startYear"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Start Year</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              min={2000}
+                              max={2100}
+                              step="1"
+                              placeholder={String(new Date().getFullYear())}
+                              {...field}
+                              value={field.value ?? ""}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            First year this quote is priced for.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="numYears"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Number of Years</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="number"
+                              min={1}
+                              max={10}
+                              step="1"
+                              {...field}
+                              value={field.value ?? ""}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Each year automatically uses that year's rates from the
+                            rate schedule.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </>
                 )}
 
                 <FormField

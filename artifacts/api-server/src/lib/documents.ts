@@ -239,6 +239,21 @@ function escapeHtml(s: string): string {
 }
 
 /**
+ * Whether the signatory's title should be shown as its own line. The role
+ * caption (label) and the person's title are treated as a single source: when
+ * the title merely repeats the label (case-insensitive), it must not print a
+ * second time.
+ */
+function sigTitleDistinct(
+  label: string | null | undefined,
+  title: string | null | undefined,
+): boolean {
+  const t = (title ?? "").trim();
+  if (!t) return false;
+  return t.toLowerCase() !== (label ?? "").trim().toLowerCase();
+}
+
+/**
  * One customer-facing signature block (signing line + the signatory's
  * name/title/entity). `label` is the role caption (e.g. "Project Manager",
  * "President"). When no name is set, `fallback` is shown (or an empty signing
@@ -254,11 +269,19 @@ function sigBlock(
   // Only show the role caption when there is an actual signer; a disabled
   // signatory must never leave a stale label on the customer document.
   const cap = name && label ? `<div class="sig-cap">${escapeHtml(label)}</div>` : "";
-  const body = name
-    ? `${escapeHtml(name)}<br/>${escapeHtml(title ?? "")}<br/>${escapeHtml(entity ?? "")}`
-    : fallback
-      ? escapeHtml(fallback)
-      : "&nbsp;";
+  // The role caption and the person's title are a single source: when the title
+  // just repeats the label (e.g. caption "President" + title "President") show
+  // it once, never twice.
+  const showTitle = !!sigTitleDistinct(label, title);
+  let body: string;
+  if (name) {
+    const parts = [escapeHtml(name)];
+    if (showTitle) parts.push(escapeHtml(title!.trim()));
+    if (entity && entity.trim()) parts.push(escapeHtml(entity.trim()));
+    body = parts.join("<br/>");
+  } else {
+    body = fallback ? escapeHtml(fallback) : "&nbsp;";
+  }
   return `<div class="line">${cap}${body}</div>`;
 }
 
@@ -277,8 +300,9 @@ function excelSigLines(
   if (name) {
     if (label) lines.push(label);
     lines.push(name);
-    if (title) lines.push(title);
-    if (entity) lines.push(entity);
+    // Skip the title line when it merely repeats the role caption (label).
+    if (sigTitleDistinct(label, title)) lines.push(title!.trim());
+    if (entity && entity.trim()) lines.push(entity.trim());
   } else if (fallback) {
     lines.push(fallback);
   }

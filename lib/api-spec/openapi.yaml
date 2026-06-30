@@ -2307,8 +2307,8 @@ components:
         wincoContactEmail: { type: string }
         wincoContactPhone: { type: string }
         dateIssued: { type: string }
-        startDate: { type: string }
-        endDate: { type: string }
+        startDate: { type: ["string", "null"] }
+        endDate: { type: ["string", "null"] }
         startYear: { type: integer }
         numYears: { type: integer }
         pricingPath: { type: string, enum: [standard, large_project] }

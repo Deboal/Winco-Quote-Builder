@@ -191,6 +191,29 @@ export async function getScheduleRateMap(
   return { scheduleName: schedule?.name ?? "Rate Schedule", rates };
 }
 
+// Given a rate schedule and the calendar years a quote actually covers, return
+// the years that have NO rate values entered at all. The standard (soft) pricing
+// path silently prices uncovered years at $0; surfacing them lets the caller warn
+// the estimator instead of shipping a wrong total. Returns the years in order.
+export async function findYearsMissingRates(
+  scheduleId: number,
+  years: number[],
+): Promise<number[]> {
+  const { rates } = await getScheduleRateMap(scheduleId);
+  const covered = new Set<number>();
+  for (const yearMap of rates.values()) {
+    for (const y of yearMap.keys()) covered.add(y);
+  }
+  const seen = new Set<number>();
+  const missing: number[] = [];
+  for (const y of years) {
+    if (seen.has(y)) continue;
+    seen.add(y);
+    if (!covered.has(y)) missing.push(y);
+  }
+  return missing;
+}
+
 // Raised when a rate cannot be resolved (e.g. a "schedule" set is missing a
 // value for a requested year). Callers that want soft behavior pass
 // `missing: "zero"`; otherwise the failure is surfaced rather than guessed.

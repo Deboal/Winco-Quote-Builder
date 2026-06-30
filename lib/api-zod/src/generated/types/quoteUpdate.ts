@@ -24,8 +24,10 @@ export interface QuoteUpdate {
   wincoContactEmail?: string;
   wincoContactPhone?: string;
   dateIssued?: string;
-  startDate?: string;
-  endDate?: string;
+  /** @nullable */
+  startDate?: string | null;
+  /** @nullable */
+  endDate?: string | null;
   startYear?: number;
   numYears?: number;
   pricingPath?: QuoteUpdatePricingPath;

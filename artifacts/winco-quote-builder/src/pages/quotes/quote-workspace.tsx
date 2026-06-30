@@ -654,7 +654,7 @@ export default function QuoteWorkspace() {
                           } else {
                             const sig = activeSignatories.find((s) => `sig-${s.id}` === val);
                             if (sig) {
-                              setInfoForm({ ...info, signatoryPreset: val, signatoryName: sig.name, signatoryTitle: sig.title, signatoryEntity: sig.entity });
+                              setInfoForm({ ...info, signatoryPreset: val, signatoryName: sig.name, signatoryTitle: sig.title, signatoryEntity: sig.entity, signatoryLabel: "" });
                             }
                           }
                         }}
@@ -725,7 +725,7 @@ export default function QuoteWorkspace() {
                           } else {
                             const sig = activeSignatories.find((s) => `sig-${s.id}` === val);
                             if (sig) {
-                              setInfoForm({ ...info, signatory2Preset: val, signatory2Name: sig.name, signatory2Title: sig.title, signatory2Entity: sig.entity });
+                              setInfoForm({ ...info, signatory2Preset: val, signatory2Name: sig.name, signatory2Title: sig.title, signatory2Entity: sig.entity, signatory2Label: "" });
                             }
                           }
                         }}
@@ -2063,6 +2063,20 @@ function PricingConfigTab({
     quote.hoursPerDay != null ? String(quote.hoursPerDay) : "",
   );
   const [useDailyRate, setUseDailyRate] = useState(quote.useDailyRate ?? false);
+  // Scheduling mode mirrors the New Quote form: either fixed dates (years are
+  // derived) or an estimate of weeks + a start year + number of years so a quote
+  // can span multiple years without fixed dates (each year auto-uses that year's
+  // rates already in the rate schedule).
+  const [scheduleMode, setScheduleMode] = useState<"dates" | "weeks">(
+    quote.startDate && quote.endDate ? "dates" : "weeks",
+  );
+  const [weeksOnProject, setWeeksOnProject] = useState(
+    quote.weeksOnProject != null ? String(quote.weeksOnProject) : "",
+  );
+  const [startYear, setStartYear] = useState(
+    String(quote.startYear ?? new Date().getFullYear()),
+  );
+  const [numYears, setNumYears] = useState(String(quote.numYears ?? 1));
 
   const selectedSet = activeRateSets.find((s) => s.id === rateSetId) ?? null;
   const effectiveIsLargeProject = selectedSet
@@ -2076,13 +2090,49 @@ function PricingConfigTab({
   const weeks = derivedWeeks(startDate, endDate);
 
   const handleSave = async () => {
-    if (!startDate || !endDate) {
-      toast({ title: "Start and end dates are required", variant: "destructive" });
-      return;
-    }
-    if (endDate < startDate) {
-      toast({ title: "End date must be on or after the start date", variant: "destructive" });
-      return;
+    // The schedule portion of the payload differs by mode. In weeks mode we
+    // explicitly clear the dates (null) so the server stops deriving years from
+    // stale dates and honors the supplied startYear / numYears instead.
+    let schedule:
+      | { startDate: string; endDate: string }
+      | {
+          startDate: null;
+          endDate: null;
+          weeksOnProject: number;
+          startYear: number;
+          numYears: number;
+        };
+    if (scheduleMode === "dates") {
+      if (!startDate || !endDate) {
+        toast({ title: "Start and end dates are required", variant: "destructive" });
+        return;
+      }
+      if (endDate < startDate) {
+        toast({ title: "End date must be on or after the start date", variant: "destructive" });
+        return;
+      }
+      schedule = { startDate, endDate };
+    } else {
+      const w = parseFloat(weeksOnProject);
+      if (!(w > 0)) {
+        toast({
+          title: "Enter the estimated weeks on project (greater than 0)",
+          variant: "destructive",
+        });
+        return;
+      }
+      const sy = parseInt(startYear, 10);
+      if (!sy || sy < 2000 || sy > 2100) {
+        toast({ title: "Enter a valid start year", variant: "destructive" });
+        return;
+      }
+      schedule = {
+        startDate: null,
+        endDate: null,
+        weeksOnProject: w,
+        startYear: sy,
+        numYears: Math.max(1, parseInt(numYears, 10) || 1),
+      };
     }
     try {
       await updateQuote.mutateAsync({
@@ -2090,8 +2140,7 @@ function PricingConfigTab({
         data: {
           pricingPath,
           rateSetId,
-          startDate,
-          endDate,
+          ...schedule,
           crewSize: Math.max(1, parseInt(crewSize, 10) || 6),
           linemanCount: Math.max(0, parseInt(linemanCount, 10) || 0),
           truckCount: Math.max(0, parseInt(truckCount, 10) || 0),
@@ -2180,29 +2229,96 @@ function PricingConfigTab({
               ) : null}
             </div>
             <div className="space-y-2">
-              <Label>Project Start Date</Label>
-              <Input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Project End Date</Label>
-              <Input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Derived Duration</Label>
-              <p className="text-sm text-muted-foreground pt-2">
-                {weeks != null
-                  ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"}; pricing years derived automatically.`
-                  : "Set valid dates to derive project weeks."}
+              <Label>Schedule</Label>
+              <Select
+                value={scheduleMode}
+                onValueChange={(v) => setScheduleMode(v as "dates" | "weeks")}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="dates">Set start &amp; end dates</SelectItem>
+                  <SelectItem value="weeks">Estimate weeks + years</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {scheduleMode === "dates"
+                  ? "Pricing years are derived from the dates."
+                  : "Span multiple years without fixed dates; each year uses that year's rates."}
               </p>
             </div>
+            {scheduleMode === "dates" ? (
+              <>
+                <div className="space-y-2">
+                  <Label>Project Start Date</Label>
+                  <Input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Project End Date</Label>
+                  <Input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Derived Duration</Label>
+                  <p className="text-sm text-muted-foreground pt-2">
+                    {weeks != null
+                      ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"}; pricing years derived automatically.`
+                      : "Set valid dates to derive project weeks."}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="weeks-on-project-input">Weeks on Project</Label>
+                  <Input
+                    id="weeks-on-project-input"
+                    type="number"
+                    min={1}
+                    step="1"
+                    placeholder="e.g. 12"
+                    value={weeksOnProject}
+                    onChange={(e) => setWeeksOnProject(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Total weeks; split evenly across the years.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="start-year-input">Start Year</Label>
+                  <Input
+                    id="start-year-input"
+                    type="number"
+                    min={2000}
+                    max={2100}
+                    step="1"
+                    value={startYear}
+                    onChange={(e) => setStartYear(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="num-years-input">Number of Years</Label>
+                  <Input
+                    id="num-years-input"
+                    type="number"
+                    min={1}
+                    max={10}
+                    step="1"
+                    value={numYears}
+                    onChange={(e) => setNumYears(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Each year uses that year's rates.
+                  </p>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="rounded-md border bg-gray-50 p-4 space-y-3">

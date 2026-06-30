@@ -53,6 +53,7 @@ import {
   computeLineman,
   deriveSchedule,
   splitWeeksByYear,
+  findYearsMissingRates,
   resolveAircraftSpecs,
   buildDefaultAircraftSpec,
   DEFAULT_AVG_HOURS,
@@ -285,10 +286,16 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     if (body[k] !== undefined) update[k] = body[k];
   }
   // When either date changes, re-derive startYear / numYears / weeks from the
-  // resulting date pair (overriding any directly-supplied legacy values).
+  // resulting date pair (overriding any directly-supplied legacy values). An
+  // explicit null means the field is being CLEARED (switching to weeks+years
+  // mode), so it must not fall back to the previous date — otherwise deriving
+  // from the stale dates would clobber the startYear / numYears the caller just
+  // supplied. When the resulting pair is incomplete (no derivable schedule), we
+  // leave any explicitly-provided startYear / numYears / weeksOnProject in place.
   if (body.startDate !== undefined || body.endDate !== undefined) {
-    const newStart = body.startDate ?? prev.startDate;
-    const newEnd = body.endDate ?? prev.endDate;
+    const newStart =
+      body.startDate !== undefined ? body.startDate : prev.startDate;
+    const newEnd = body.endDate !== undefined ? body.endDate : prev.endDate;
     const d = deriveSchedule(newStart, newEnd);
     if (d.startYear !== undefined) update.startYear = d.startYear;
     if (d.numYears !== undefined) update.numYears = d.numYears;
@@ -534,6 +541,27 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
         return;
       }
       throw err;
+    }
+    // Warn (don't silently zero) when a covered year has no rates in the
+    // schedule. The strict path already throws above, so this only fires on the
+    // soft/legacy path; if generation succeeded there, the start year plus any
+    // year carrying weeks should resolve — a missing one means a $0-priced year.
+    const coveredYears: number[] = [];
+    for (let y = 0; y < Math.max(1, quote.numYears); y++) {
+      const yr = quote.startYear + y;
+      const w = Math.max(0, yearWeeks.get(yr) ?? 0);
+      if (yr === quote.startYear || w > 0) coveredYears.push(yr);
+    }
+    const missingYears = await findYearsMissingRates(scheduleId, coveredYears);
+    if (missingYears.length) {
+      const label = missingYears.join(", ");
+      warnings.push(
+        `The selected rate schedule has no rates entered for ${label}. ${
+          missingYears.length === 1 ? "That year is" : "Those years are"
+        } priced at $0 — add ${
+          missingYears.length === 1 ? "that year's" : "those years'"
+        } rates in the Rates console, then auto-generate again.`,
+      );
     }
   } else {
     let marginTierId = quote.marginTierId;

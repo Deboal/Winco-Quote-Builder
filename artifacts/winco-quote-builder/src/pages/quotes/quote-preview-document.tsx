@@ -315,6 +315,77 @@ export function QuotePreviewDocument({
             ))}
           </ul>
         </div>
+
+        {/* Signatures — mirrors the produced PDF/Excel so duplication or
+            mistakes are visible before producing. */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-8">
+          <SignatureBlock
+            label={quote.signatoryLabel}
+            name={quote.signatoryName}
+            title={quote.signatoryTitle}
+            entity={quote.signatoryEntity}
+            fallback="Winco Powerline Services"
+          />
+          <SignatureBlock
+            label={quote.signatory2Label}
+            name={quote.signatory2Name}
+            title={quote.signatory2Title}
+            entity={quote.signatory2Entity}
+            fallback=""
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// The role caption (label) and the person's title are a single source: when the
+// title merely repeats the label (case-insensitive), it must not print twice.
+function titleDistinct(
+  label: string | null | undefined,
+  title: string | null | undefined,
+): boolean {
+  const t = (title ?? "").trim();
+  if (!t) return false;
+  return t.toLowerCase() !== (label ?? "").trim().toLowerCase();
+}
+
+function SignatureBlock({
+  label,
+  name,
+  title,
+  entity,
+  fallback,
+}: {
+  label?: string | null;
+  name?: string | null;
+  title?: string | null;
+  entity?: string | null;
+  fallback: string;
+}) {
+  const trimmedName = (name ?? "").trim();
+  const showCaption = !!trimmedName && !!(label ?? "").trim();
+  const showTitle = titleDistinct(label, title);
+  const showEntity = !!(entity ?? "").trim();
+  // An optional second block with no signer renders nothing.
+  if (!trimmedName && !fallback) return <div />;
+  return (
+    <div>
+      <div className="border-t border-[#212934] pt-1 mt-10 text-xs">
+        {showCaption && (
+          <div className="font-semibold uppercase tracking-wide text-[10px] text-gray-500">
+            {label}
+          </div>
+        )}
+        {trimmedName ? (
+          <div>
+            <div className="font-semibold">{trimmedName}</div>
+            {showTitle && <div>{(title ?? "").trim()}</div>}
+            {showEntity && <div>{(entity ?? "").trim()}</div>}
+          </div>
+        ) : (
+          <div>{fallback}</div>
+        )}
       </div>
     </div>
   );
