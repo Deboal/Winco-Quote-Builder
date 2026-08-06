@@ -24,3 +24,17 @@ id = "uQg2lsjZMfw1FMadZ_Ef3"
 uri = "file://exports/Del-Sol_Irby_Quote_WQ-2026-0293.pdf"
 type = "pdf"
 title = "Del Sol / Irby Quote — WQ-2026-0293"
+
+[[outputs]]
+id = "b9fY_9h6HlB1P9ZbhD1Cn"
+uri = "file://sample-quotes/EU-Sample-Aircraft-Only.pdf"
+type = "pdf"
+title = "EU Sample — Aircraft Only"
+description = "Exclusive Use quote WQ-2026-0557: rate-only aircraft table ($46,364.04/wk, $993.24/hr), no time/distance or total columns."
+
+[[outputs]]
+id = "cnQbp7kYl2x6fXzgqgycN"
+uri = "file://sample-quotes/EU-Sample-With-Foreman.pdf"
+type = "pdf"
+title = "EU Sample — With Foreman"
+description = "Exclusive Use quote WQ-2026-0558: EU aircraft rates plus foreman weekly section footing to $20,167.00 (Assumes 6-10s)."
