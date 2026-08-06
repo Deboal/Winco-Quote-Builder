@@ -263,6 +263,8 @@ export const mapQuote = (r: QuoteRow) => ({
   startYear: r.startYear,
   numYears: r.numYears,
   pricingPath: r.pricingPath,
+  euWeeklyRate: r.euWeeklyRate ?? null,
+  euHourlyRate: r.euHourlyRate ?? null,
   quoteType: r.quoteType,
   rateSetId: r.rateSetId ?? null,
   rateScheduleId: r.rateScheduleId ?? null,

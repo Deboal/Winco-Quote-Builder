@@ -510,6 +510,7 @@ export default function NewQuote() {
                         <SelectContent>
                           <SelectItem value={QuoteInputPricingPath.standard}>Standard Rate Schedule</SelectItem>
                           <SelectItem value={QuoteInputPricingPath.large_project}>Large Project / Built-up Cost</SelectItem>
+                          <SelectItem value={QuoteInputPricingPath.exclusive_use}>Exclusive Use (rates only)</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormDescription>

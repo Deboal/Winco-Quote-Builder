@@ -1033,6 +1033,7 @@ export type QuotePricingPath = typeof QuotePricingPath[keyof typeof QuotePricing
 export const QuotePricingPath = {
   standard: 'standard',
   large_project: 'large_project',
+  exclusive_use: 'exclusive_use',
 } as const;
 
 export type QuoteQuoteType = typeof QuoteQuoteType[keyof typeof QuoteQuoteType];
@@ -1090,6 +1091,10 @@ export interface Quote {
   startYear: number;
   numYears: number;
   pricingPath: QuotePricingPath;
+  /** @nullable */
+  euWeeklyRate?: number | null;
+  /** @nullable */
+  euHourlyRate?: number | null;
   quoteType?: QuoteQuoteType;
   /** @nullable */
   rateSetId?: number | null;
@@ -1148,6 +1153,7 @@ export type QuoteInputPricingPath = typeof QuoteInputPricingPath[keyof typeof Qu
 export const QuoteInputPricingPath = {
   standard: 'standard',
   large_project: 'large_project',
+  exclusive_use: 'exclusive_use',
 } as const;
 
 export type QuoteInputQuoteType = typeof QuoteInputQuoteType[keyof typeof QuoteInputQuoteType];
@@ -1178,6 +1184,10 @@ export interface QuoteInput {
   startYear?: number;
   numYears?: number;
   pricingPath: QuoteInputPricingPath;
+  /** @nullable */
+  euWeeklyRate?: number | null;
+  /** @nullable */
+  euHourlyRate?: number | null;
   quoteType?: QuoteInputQuoteType;
   rateSetId?: number;
   rateScheduleId?: number;
@@ -1201,6 +1211,7 @@ export type QuoteUpdatePricingPath = typeof QuoteUpdatePricingPath[keyof typeof 
 export const QuoteUpdatePricingPath = {
   standard: 'standard',
   large_project: 'large_project',
+  exclusive_use: 'exclusive_use',
 } as const;
 
 export type QuoteUpdateQuoteType = typeof QuoteUpdateQuoteType[keyof typeof QuoteUpdateQuoteType];
@@ -1242,6 +1253,10 @@ export interface QuoteUpdate {
   startYear?: number;
   numYears?: number;
   pricingPath?: QuoteUpdatePricingPath;
+  /** @nullable */
+  euWeeklyRate?: number | null;
+  /** @nullable */
+  euHourlyRate?: number | null;
   quoteType?: QuoteUpdateQuoteType;
   /** @nullable */
   rateSetId?: number | null;
@@ -1317,6 +1332,7 @@ export const QuoteLineItemSection = {
   mobdemob: 'mobdemob',
   weekly: 'weekly',
   lineman: 'lineman',
+  eu_rate: 'eu_rate',
 } as const;
 
 export interface QuoteLineItem {
@@ -1348,6 +1364,7 @@ export const LineItemInputSection = {
   mobdemob: 'mobdemob',
   weekly: 'weekly',
   lineman: 'lineman',
+  eu_rate: 'eu_rate',
 } as const;
 
 export interface LineItemInput {

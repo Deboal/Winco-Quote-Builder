@@ -49,6 +49,7 @@ import { buildQuotePreview } from "../lib/quotePreview";
 import {
   generateStandardLines,
   generateLargeProjectLines,
+  generateExclusiveUseLines,
   RateResolutionError,
   computeLineman,
   deriveSchedule,
@@ -111,8 +112,13 @@ router.post("/quotes", requireEditor, async (req, res) => {
       startYear,
       numYears,
       pricingPath: body.pricingPath,
+      euWeeklyRate: body.euWeeklyRate ?? null,
+      euHourlyRate: body.euHourlyRate ?? null,
       quoteType: body.quoteType ?? "project_total",
-      rateSetId: body.rateSetId ?? null,
+      // Exclusive-use quotes are rate-only and never use rate sets — a
+      // lingering set would silently re-route generation to another engine.
+      rateSetId:
+        body.pricingPath === "exclusive_use" ? null : (body.rateSetId ?? null),
       rateScheduleId: body.rateScheduleId ?? null,
       marginTierId: body.marginTierId ?? null,
       weeksOnProject,
@@ -126,8 +132,11 @@ router.post("/quotes", requireEditor, async (req, res) => {
       useDailyRate: body.useDailyRate ?? false,
       hoursPerDay: body.hoursPerDay ?? null,
       // Project-total quotes carry a subtotal/grand total; weekly-indicative
-      // quotes show only the per-week section totals.
-      showProjectTotal: (body.quoteType ?? "project_total") === "project_total",
+      // quotes show only the per-week section totals. Exclusive-use quotes are
+      // rate-only and never show a project total.
+      showProjectTotal:
+        body.pricingPath !== "exclusive_use" &&
+        (body.quoteType ?? "project_total") === "project_total",
       // Lineman-only quotes keep ground support + lineman but carry no aircraft.
       excludeAircraft: body.excludeAircraft ?? false,
       status: "draft",
@@ -253,6 +262,8 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "startYear",
     "numYears",
     "pricingPath",
+    "euWeeklyRate",
+    "euHourlyRate",
     "quoteType",
     "rateSetId",
     "rateScheduleId",
@@ -306,7 +317,18 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
   // per-week totals. showProjectTotal is always derived, never set directly, and
   // is recomputed on every patch so schedule edits can't flip it back.
   const effectiveQuoteType = body.quoteType ?? prev.quoteType;
-  update.showProjectTotal = effectiveQuoteType === "project_total";
+  // Exclusive-use quotes are rate-only: no subtotal or project total ever.
+  // They also never use rate sets — clear any lingering set so generation
+  // can't be silently re-routed to another pricing engine while totals stay
+  // hidden (and vice versa keep showProjectTotal aligned with what actually
+  // generates).
+  const effectivePricingPath = body.pricingPath ?? prev.pricingPath;
+  if (effectivePricingPath === "exclusive_use") {
+    update.rateSetId = null;
+  }
+  update.showProjectTotal =
+    effectivePricingPath !== "exclusive_use" &&
+    effectiveQuoteType === "project_total";
   // Bump the pricing-inputs marker only when a field that affects generated
   // line items changes, so the preview-staleness indicator ignores cosmetic
   // edits (customer, contact, signatory, terms, etc.).
@@ -316,6 +338,8 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "startYear",
     "numYears",
     "pricingPath",
+    "euWeeklyRate",
+    "euHourlyRate",
     "rateSetId",
     "rateScheduleId",
     "marginTierId",
@@ -423,13 +447,19 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     return;
   }
 
-  // Remove previously auto-generated mob/weekly lines (keep custom + lineman).
+  // Remove previously auto-generated mob/weekly/exclusive-use lines (keep
+  // custom + lineman).
   const existing = await db
     .select()
     .from(quoteLineItemsTable)
     .where(eq(quoteLineItemsTable.quoteId, quote.id));
   for (const li of existing) {
-    if (!li.isCustom && (li.section === "mobdemob" || li.section === "weekly")) {
+    if (
+      !li.isCustom &&
+      (li.section === "mobdemob" ||
+        li.section === "weekly" ||
+        li.section === "eu_rate")
+    ) {
       await db.delete(quoteLineItemsTable).where(eq(quoteLineItemsTable.id, li.id));
     }
   }
@@ -466,7 +496,9 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
   let escalatorOverride:
     | { name: string; baseYear: number; annualRate: number }
     | undefined;
-  if (quote.rateSetId != null) {
+  // Exclusive use never resolves through rate sets (defensive: legacy rows
+  // could still carry one); its engine is selected purely by pricingPath.
+  if (quote.rateSetId != null && quote.pricingPath !== "exclusive_use") {
     const [set] = await db
       .select()
       .from(rateSetsTable)
@@ -563,6 +595,27 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
         } rates in the Rates console, then auto-generate again.`,
       );
     }
+  } else if (pricingPath === "exclusive_use") {
+    // Rate-only pricing: two aircraft rate lines defaulted from the Large
+    // Project pricing basis (aircraft + margin tier), each overridable on the
+    // quote. Rate sets and schedules are ignored on this path.
+    let marginTierId = quote.marginTierId;
+    if (marginTierId == null) {
+      const [def] = await db
+        .select()
+        .from(marginTiersTable)
+        .where(eq(marginTiersTable.isDefault, true))
+        .limit(1);
+      marginTierId = def?.id ?? null;
+    }
+    const result = await generateExclusiveUseLines(
+      specs,
+      marginTierId,
+      quote.startYear,
+      { weeklyRate: quote.euWeeklyRate, hourlyRate: quote.euHourlyRate },
+    );
+    lines = result.lines;
+    warnings.push(...result.warnings);
   } else {
     let marginTierId = quote.marginTierId;
     if (marginTierId == null) {
@@ -1265,6 +1318,8 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       startYear: source.startYear,
       numYears: source.numYears,
       pricingPath: source.pricingPath,
+      euWeeklyRate: source.euWeeklyRate,
+      euHourlyRate: source.euHourlyRate,
       rateSetId: source.rateSetId,
       rateScheduleId: source.rateScheduleId,
       marginTierId: source.marginTierId,
@@ -1280,7 +1335,9 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       hoursPerDay: source.hoursPerDay,
       excludeAircraft: source.excludeAircraft,
       quoteType: source.quoteType,
-      showProjectTotal: source.quoteType === "project_total",
+      showProjectTotal:
+        source.pricingPath !== "exclusive_use" &&
+        source.quoteType === "project_total",
       status: "draft",
       rateVersionNote: source.rateVersionNote,
       customerLogoPath: source.customerLogoPath,

@@ -348,12 +348,37 @@ export function buildHtml(
       const sectionTables = yr.sections
         .map((sec) => {
           const scheduleMatch = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label);
+          // Exclusive-use rate section: rates only — a two-column table with
+          // no time/distance, no extension column, and no footer/subtotal.
+          if (sec.section === "eu_rate") {
+            const rateRows = sec.items
+              .map(
+                (it) => `
+            <tr>
+              <td>${escapeHtml(it.label)}</td>
+              <td class="num">${escapeHtml(fmtRate(it))}</td>
+            </tr>`,
+              )
+              .join("");
+            return `
+          <table class="rate-table">
+            <thead>
+              <tr class="section-head"><th colspan="2">${escapeHtml(sec.label)}</th></tr>
+              <tr class="col-head">
+                <th>Item</th><th class="num">Rate</th>
+              </tr>
+            </thead>
+            <tbody>${rateRows}</tbody>
+          </table>`;
+          }
           const footerLabel =
             sec.section === "weekly"
               ? `Estimated Weekly Total Assumes ${scheduleMatch?.[1] ?? "5-10s"}`
               : sec.section === "mobdemob"
                 ? "Estimated Total"
-                : "Lineman Crew Total";
+                : scheduleMatch
+                  ? `Estimated Weekly Total Assumes ${scheduleMatch[1]}`
+                  : "Lineman Crew Total";
           const rows = sec.items
             .map(
               (it) => `
@@ -650,6 +675,27 @@ export async function generateExcel(
       ws.mergeCells(`A${r}:D${r}`);
       r += 1;
 
+      // Exclusive-use rate section: rates only — Item | Rate, no footer.
+      if (sec.section === "eu_rate") {
+        ["Item", "Rate"].forEach((h, i) => {
+          const cell = ws.getCell(r, i + 1);
+          cell.value = h;
+          cell.font = { bold: true, color: { argb: "FFFFFFFF" } };
+          cell.fill = fill(GRAY);
+        });
+        r += 1;
+        for (const it of sec.items) {
+          ws.getCell(r, 1).value = it.label;
+          ws.getCell(r, 2).value = it.unit
+            ? `$${money(it.rate)}${rateSuffix(it.unit)}`
+            : it.rate;
+          if (!it.unit) ws.getCell(r, 2).numFmt = currency;
+          r += 1;
+        }
+        r += 1;
+        continue;
+      }
+
       const headers = ["Item", "Estimated Time / Distance", "Rate", "Total"];
       headers.forEach((h, i) => {
         const cell = ws.getCell(r, i + 1);
@@ -676,7 +722,9 @@ export async function generateExcel(
           ? `Estimated Weekly Total Assumes ${scheduleMatchXl?.[1] ?? "5-10s"}`
           : sec.section === "mobdemob"
             ? "Estimated Total"
-            : "Lineman Crew Total";
+            : scheduleMatchXl
+              ? `Estimated Weekly Total Assumes ${scheduleMatchXl[1]}`
+              : "Lineman Crew Total";
       const isPerWeek = sec.section === "weekly" || sec.section === "lineman";
       ws.getCell(r, 1).value = isPerWeek ? `${footLabel} (per week)` : footLabel;
       ws.getCell(r, 1).font = { bold: true };

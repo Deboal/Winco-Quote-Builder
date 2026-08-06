@@ -2221,7 +2221,9 @@ components:
         endDate: { type: ["string", "null"] }
         startYear: { type: integer }
         numYears: { type: integer }
-        pricingPath: { type: string, enum: [standard, large_project] }
+        pricingPath: { type: string, enum: [standard, large_project, exclusive_use] }
+        euWeeklyRate: { type: ["number", "null"] }
+        euHourlyRate: { type: ["number", "null"] }
         quoteType: { type: string, enum: [project_total, weekly_indicative] }
         rateSetId: { type: ["integer", "null"] }
         rateScheduleId: { type: ["integer", "null"] }
@@ -2274,7 +2276,9 @@ components:
         endDate: { type: string }
         startYear: { type: integer }
         numYears: { type: integer }
-        pricingPath: { type: string, enum: [standard, large_project] }
+        pricingPath: { type: string, enum: [standard, large_project, exclusive_use] }
+        euWeeklyRate: { type: ["number", "null"] }
+        euHourlyRate: { type: ["number", "null"] }
         quoteType: { type: string, enum: [project_total, weekly_indicative] }
         rateSetId: { type: integer }
         rateScheduleId: { type: integer }
@@ -2311,7 +2315,9 @@ components:
         endDate: { type: ["string", "null"] }
         startYear: { type: integer }
         numYears: { type: integer }
-        pricingPath: { type: string, enum: [standard, large_project] }
+        pricingPath: { type: string, enum: [standard, large_project, exclusive_use] }
+        euWeeklyRate: { type: ["number", "null"] }
+        euHourlyRate: { type: ["number", "null"] }
         quoteType: { type: string, enum: [project_total, weekly_indicative] }
         rateSetId: { type: ["integer", "null"] }
         rateScheduleId: { type: integer }
@@ -2378,7 +2384,7 @@ components:
         id: { type: integer }
         quoteId: { type: integer }
         year: { type: integer }
-        section: { type: string, enum: [mobdemob, weekly, lineman] }
+        section: { type: string, enum: [mobdemob, weekly, lineman, eu_rate] }
         label: { type: string }
         timeDistance: { type: number }
         units: { type: number }
@@ -2396,7 +2402,7 @@ components:
       required: [year, section, label, units, rate]
       properties:
         year: { type: integer }
-        section: { type: string, enum: [mobdemob, weekly, lineman] }
+        section: { type: string, enum: [mobdemob, weekly, lineman, eu_rate] }
         label: { type: string }
         timeDistance: { type: number }
         units: { type: number }

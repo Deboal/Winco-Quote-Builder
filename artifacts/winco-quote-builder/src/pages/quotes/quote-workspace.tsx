@@ -1438,6 +1438,7 @@ const SECTION_OPTIONS: { value: LineItemInputSection; label: string }[] = [
   { value: QuoteLineItemSection.mobdemob, label: "Mob/Demob" },
   { value: QuoteLineItemSection.weekly, label: "Weekly" },
   { value: QuoteLineItemSection.lineman, label: "Lineman" },
+  { value: QuoteLineItemSection.eu_rate, label: "Exclusive Use Rate" },
 ];
 
 const UNIT_NONE = "__none__";
@@ -2063,6 +2064,14 @@ function PricingConfigTab({
     quote.hoursPerDay != null ? String(quote.hoursPerDay) : "",
   );
   const [useDailyRate, setUseDailyRate] = useState(quote.useDailyRate ?? false);
+  // Exclusive-use rate overrides. Blank = default from the Large Project
+  // pricing basis (aircraft + margin tier) at generation time.
+  const [euWeeklyRate, setEuWeeklyRate] = useState(
+    quote.euWeeklyRate != null ? String(quote.euWeeklyRate) : "",
+  );
+  const [euHourlyRate, setEuHourlyRate] = useState(
+    quote.euHourlyRate != null ? String(quote.euHourlyRate) : "",
+  );
   // Scheduling mode mirrors the New Quote form: either fixed dates (years are
   // derived) or an estimate of weeks + a start year + number of years so a quote
   // can span multiple years without fixed dates (each year auto-uses that year's
@@ -2079,12 +2088,15 @@ function PricingConfigTab({
   const [numYears, setNumYears] = useState(String(quote.numYears ?? 1));
 
   const selectedSet = activeRateSets.find((s) => s.id === rateSetId) ?? null;
+  // Exclusive use ignores rate sets entirely (it is rate-only, defaulted from
+  // the Large Project pricing basis).
+  const isExclusiveUse = !selectedSet && pricingPath === "exclusive_use";
   const effectiveIsLargeProject = selectedSet
     ? selectedSet.pricingPath === "large_project"
     : pricingPath === "large_project";
   const showMarginTier = selectedSet
     ? selectedSet.pricingPath === "large_project" && selectedSet.appliesMargin
-    : pricingPath === "large_project";
+    : pricingPath === "large_project" || isExclusiveUse;
   const isLargeProject = effectiveIsLargeProject;
   const effectiveTierId = marginTierId ?? defaultTier?.id ?? null;
   const weeks = derivedWeeks(startDate, endDate);
@@ -2139,7 +2151,11 @@ function PricingConfigTab({
         id: quoteId,
         data: {
           pricingPath,
-          rateSetId,
+          rateSetId: isExclusiveUse ? null : rateSetId,
+          euWeeklyRate:
+            euWeeklyRate.trim() === "" ? null : parseFloat(euWeeklyRate) || null,
+          euHourlyRate:
+            euHourlyRate.trim() === "" ? null : parseFloat(euHourlyRate) || null,
           ...schedule,
           crewSize: Math.max(1, parseInt(crewSize, 10) || 6),
           linemanCount: Math.max(0, parseInt(linemanCount, 10) || 0),
@@ -2217,6 +2233,9 @@ function PricingConfigTab({
                   <SelectItem value="standard">Standard</SelectItem>
                   <SelectItem value="large_project" disabled={quote.excludeAircraft}>
                     Large Project
+                  </SelectItem>
+                  <SelectItem value="exclusive_use" disabled={quote.excludeAircraft}>
+                    Exclusive Use
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -2412,7 +2431,49 @@ function PricingConfigTab({
             </div>
           </div>
 
-          {isLargeProject && (
+          {isExclusiveUse && (
+            <div className="rounded-md border bg-gray-50 p-4 space-y-3">
+              <div>
+                <p className="text-sm font-medium">Exclusive Use Aircraft Rates</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  The quote shows only these two rates for the aircraft — no
+                  time/distance, hour minimums, per diem, or truck lines. Leave
+                  blank to default from the Large Project pricing basis
+                  (aircraft + target margin below).
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="eu-weekly-rate-input">Aircraft Weekly Rate ($/wk)</Label>
+                  <Input
+                    id="eu-weekly-rate-input"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="Default from pricing basis"
+                    value={euWeeklyRate}
+                    onChange={(e) => setEuWeeklyRate(e.target.value)}
+                    className="h-8"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="eu-hourly-rate-input">Aircraft Hourly Rate ($/hr)</Label>
+                  <Input
+                    id="eu-hourly-rate-input"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    placeholder="Default from pricing basis"
+                    value={euHourlyRate}
+                    onChange={(e) => setEuHourlyRate(e.target.value)}
+                    className="h-8"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(isLargeProject || isExclusiveUse) && (
             <div className="rounded-md border bg-gray-50 p-4 space-y-2">
               <Label>Target Margin</Label>
               <Select

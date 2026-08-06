@@ -103,7 +103,7 @@ export interface QuoteAircraftSpec {
 
 export interface GeneratedLine {
   year: number;
-  section: "mobdemob" | "weekly" | "lineman";
+  section: "mobdemob" | "weekly" | "lineman" | "eu_rate";
   label: string;
   timeDistance: number;
   units: number;
@@ -672,6 +672,108 @@ export async function generateLargeProjectLines(
         unit: "hr",
       });
     }
+  }
+  return { lines, warnings };
+}
+
+// Exclusive-use pricing: the customer takes the aircraft on an exclusive basis,
+// so the quote shows ONLY the two aircraft rates (weekly + hourly) with no
+// time/distance extension, no hour minimums, and no per-diem/mileage/truck
+// lines. Rates default from the Large Project pricing basis (aircraft + margin
+// tier) and can be overridden per quote. Lines carry extension 0 so they never
+// contribute to any subtotal or project total; the renderers show the rate only.
+export async function generateExclusiveUseLines(
+  aircraft: QuoteAircraftSpec[],
+  marginTierId: number | null,
+  startYear: number,
+  overrides: { weeklyRate?: number | null; hourlyRate?: number | null },
+): Promise<GeneratedLinesResult> {
+  const warnings: string[] = [];
+  const hasWeeklyOverride = overrides.weeklyRate != null;
+  const hasHourlyOverride = overrides.hourlyRate != null;
+  const needsBasis = !hasWeeklyOverride || !hasHourlyOverride;
+
+  let margin: number | null = null;
+  if (needsBasis) {
+    if (marginTierId == null) {
+      return {
+        lines: [],
+        warnings: [
+          "No margin tier is selected for this Exclusive Use quote. Choose a margin tier (or enter both override rates) on the Pricing tab before generating.",
+        ],
+      };
+    }
+    const [tier] = await db
+      .select()
+      .from(marginTiersTable)
+      .where(eq(marginTiersTable.id, marginTierId))
+      .limit(1);
+    if (!tier) {
+      return {
+        lines: [],
+        warnings: [
+          "The selected margin tier no longer exists. Choose a margin tier on the Pricing tab before generating.",
+        ],
+      };
+    }
+    margin = tier.margin;
+  }
+
+  const lines: GeneratedLine[] = [];
+  let sort = 0;
+  for (const ac of aircraft) {
+    let weeklyRate = overrides.weeklyRate ?? null;
+    let hourlyRate = overrides.hourlyRate ?? null;
+    if (weeklyRate == null || hourlyRate == null) {
+      if (ac.aircraftId == null) {
+        warnings.push(
+          `"${ac.aircraftName}" is not linked to the rate catalog, so it was skipped. Pick a catalog aircraft for this row, or enter both override rates.`,
+        );
+        continue;
+      }
+      const rate = await computeLargeProjectRate(
+        ac.aircraftId,
+        startYear,
+        margin!,
+      );
+      if (!rate) {
+        warnings.push(
+          `"${ac.aircraftName}" has no Large Project cost basis, so it was skipped. Add a cost basis for this aircraft, or enter both override rates.`,
+        );
+        continue;
+      }
+      weeklyRate = weeklyRate ?? rate.weeklySell;
+      hourlyRate = hourlyRate ?? rate.hourlySell;
+    }
+    const note = `Exclusive use: ${ac.aircraftName}`;
+    lines.push({
+      year: startYear,
+      section: "eu_rate",
+      label: `${ac.aircraftName} — Aircraft Weekly Rate`,
+      timeDistance: 1,
+      units: 1,
+      rate: round2(weeklyRate),
+      extension: 0,
+      sourceNote: note,
+      sortOrder: sort++,
+      weeksApplied: false,
+      weeks: 1,
+      unit: "week",
+    });
+    lines.push({
+      year: startYear,
+      section: "eu_rate",
+      label: `${ac.aircraftName} — Aircraft Hourly Rate`,
+      timeDistance: 1,
+      units: 1,
+      rate: round2(hourlyRate),
+      extension: 0,
+      sourceNote: note,
+      sortOrder: sort++,
+      weeksApplied: false,
+      weeks: 1,
+      unit: "hr",
+    });
   }
   return { lines, warnings };
 }

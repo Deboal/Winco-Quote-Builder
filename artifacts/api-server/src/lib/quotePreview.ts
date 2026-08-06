@@ -13,7 +13,7 @@ function weeklyScheduleLabel(
   return `${days}-${hours}s`;
 }
 
-const SECTION_ORDER = ["mobdemob", "weekly", "lineman"];
+const SECTION_ORDER = ["eu_rate", "mobdemob", "weekly", "lineman"];
 
 export async function buildQuotePreview(quoteId: number) {
   const [quote] = await db
@@ -36,10 +36,20 @@ export async function buildQuotePreview(quoteId: number) {
   ]);
 
   const savedSchedule = linemanRows[0]?.scheduleSnapshot ?? null;
+  const scheduleLabel = weeklyScheduleLabel(savedSchedule, {
+    days: quote.daysPerWeek,
+    hours: quote.hoursPerDay,
+  });
   const SECTION_LABELS: Record<string, string> = {
+    eu_rate: "Exclusive Use Aircraft Rates",
     mobdemob: "Mobilization / Demobilization Requirements",
-    weekly: `Customer Project Weekly Rate (Assumes ${weeklyScheduleLabel(savedSchedule, { days: quote.daysPerWeek, hours: quote.hoursPerDay })})`,
-    lineman: "Lineman Crew",
+    weekly: `Customer Project Weekly Rate (Assumes ${scheduleLabel})`,
+    // On exclusive-use quotes the lineman crew is quoted as a weekly rate of
+    // its own, so its section header carries the assumed schedule.
+    lineman:
+      quote.pricingPath === "exclusive_use"
+        ? `Lineman Crew Weekly Rate (Assumes ${scheduleLabel})`
+        : "Lineman Crew",
   };
 
   const projectWeeks =
@@ -51,9 +61,15 @@ export async function buildQuotePreview(quoteId: number) {
     i.section === "mobdemob" ? i.extension : i.extension * normWeeks(i.weeks);
 
   const years: number[] = [];
-  for (let i = 0; i < quote.numYears; i++) years.push(quote.startYear + i);
+  // Exclusive-use quotes carry rate lines on the start year only; emitting the
+  // remaining header-range years would render empty year blocks on the
+  // preview/PDF/Excel. Show only years that actually have line items.
+  if (quote.pricingPath !== "exclusive_use") {
+    for (let i = 0; i < quote.numYears; i++) years.push(quote.startYear + i);
+  }
   // Include any item years not covered by the header range.
   for (const it of items) if (!years.includes(it.year)) years.push(it.year);
+  if (years.length === 0) years.push(quote.startYear);
   years.sort((a, b) => a - b);
 
   let grandTotal = 0;

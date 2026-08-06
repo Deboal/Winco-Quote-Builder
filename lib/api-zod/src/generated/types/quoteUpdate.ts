@@ -31,6 +31,10 @@ export interface QuoteUpdate {
   startYear?: number;
   numYears?: number;
   pricingPath?: QuoteUpdatePricingPath;
+  /** @nullable */
+  euWeeklyRate?: number | null;
+  /** @nullable */
+  euHourlyRate?: number | null;
   quoteType?: QuoteUpdateQuoteType;
   /** @nullable */
   rateSetId?: number | null;

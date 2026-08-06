@@ -32,6 +32,11 @@ export const quotesTable = pgTable("quotes", {
   startYear: integer("start_year").notNull(),
   numYears: integer("num_years").notNull().default(1),
   pricingPath: text("pricing_path").notNull().default("standard"),
+  // Exclusive-use pricing: optional per-quote overrides for the two aircraft
+  // rates. Null = default from the Large Project pricing basis (aircraft +
+  // margin tier) at generation time.
+  euWeeklyRate: doublePrecision("eu_weekly_rate"),
+  euHourlyRate: doublePrecision("eu_hourly_rate"),
   rateSetId: integer("rate_set_id"),
   rateScheduleId: integer("rate_schedule_id"),
   marginTierId: integer("margin_tier_id"),

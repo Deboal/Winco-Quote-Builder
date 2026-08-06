@@ -47,6 +47,10 @@ export interface Quote {
   startYear: number;
   numYears: number;
   pricingPath: QuotePricingPath;
+  /** @nullable */
+  euWeeklyRate?: number | null;
+  /** @nullable */
+  euHourlyRate?: number | null;
   quoteType?: QuoteQuoteType;
   /** @nullable */
   rateSetId?: number | null;

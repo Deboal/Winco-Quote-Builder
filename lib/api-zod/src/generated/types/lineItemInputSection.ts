@@ -13,4 +13,5 @@ export const LineItemInputSection = {
   mobdemob: 'mobdemob',
   weekly: 'weekly',
   lineman: 'lineman',
+  eu_rate: 'eu_rate',
 } as const;

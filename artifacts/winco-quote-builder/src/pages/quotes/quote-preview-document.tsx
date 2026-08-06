@@ -76,7 +76,26 @@ function sectionFooterLabel(sec: { section: string; label: string }): string {
     return `Estimated Weekly Total Assumes ${m?.[1] ?? "5-10s"}`;
   }
   if (sec.section === "mobdemob") return "Estimated Total";
-  return "Lineman Crew Total";
+  // Lineman: on exclusive-use quotes the section header carries the assumed
+  // schedule and the footer mirrors the weekly wording.
+  const m = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label ?? "");
+  return m ? `Estimated Weekly Total Assumes ${m[1]}` : "Lineman Crew Total";
+}
+
+const RATE_SUFFIX: Record<string, string> = {
+  hr: "/hr",
+  mi: "/mi",
+  day: "/day",
+  day_per_crew: "/day/ea",
+  week: "/wk",
+  week_per_lineman: "/wk/ea",
+  each: "/ea",
+  lump: "",
+};
+
+function fmtRateWithSuffix(it: { rate: number; unit?: string | null }): string {
+  const suffix = it.unit ? (RATE_SUFFIX[it.unit] ?? "") : "";
+  return `${formatCurrency(it.rate)}${suffix}`;
 }
 
 function buildTerms(threshold: number): string[] {
@@ -232,7 +251,32 @@ export function QuotePreviewDocument({
                 {yr.year} PROJECT ESTIMATE
                 {displayProjectTotal ? ` — ${round2(yr.weeks ?? 1)} weeks on project` : ""}
               </div>
-              {yr.sections.map((sec) => (
+              {yr.sections.map((sec) =>
+                sec.section === "eu_rate" ? (
+                  // Exclusive-use rate section: rates only — Item | Rate, no
+                  // time/distance, no total column, no footer.
+                  <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs">
+                    <thead>
+                      <tr>
+                        <th colSpan={2} className="bg-[#212934] text-white text-left px-3 py-1.5 border border-gray-300 text-[11px]">
+                          {sec.label}
+                        </th>
+                      </tr>
+                      <tr className="bg-gray-500 text-white text-[10px]">
+                        <th className="px-3 py-1.5 border border-gray-300 text-left">Item</th>
+                        <th className="px-3 py-1.5 border border-gray-300 text-right">Rate</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sec.items.map((it) => (
+                        <tr key={it.id}>
+                          <td className="px-3 py-1.5 border border-gray-300">{it.label}</td>
+                          <td className="px-3 py-1.5 border border-gray-300 text-right">{fmtRateWithSuffix(it)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : (
                 <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs">
                   <thead>
                     <tr>

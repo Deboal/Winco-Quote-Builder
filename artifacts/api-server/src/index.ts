@@ -154,6 +154,13 @@ async function ensureQuoteColumns(): Promise<void> {
   await pool.query(
     `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "use_daily_rate" boolean NOT NULL DEFAULT false;`,
   );
+  // Exclusive-use pricing: optional per-quote overrides for the two aircraft rates.
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "eu_weekly_rate" double precision;`,
+  );
+  await pool.query(
+    `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "eu_hourly_rate" double precision;`,
+  );
 }
 
 // Additive DDL for the rate_sets registry (the unifying pricing selector that

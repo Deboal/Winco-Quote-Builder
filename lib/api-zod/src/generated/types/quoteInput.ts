@@ -28,6 +28,10 @@ export interface QuoteInput {
   startYear?: number;
   numYears?: number;
   pricingPath: QuoteInputPricingPath;
+  /** @nullable */
+  euWeeklyRate?: number | null;
+  /** @nullable */
+  euHourlyRate?: number | null;
   quoteType?: QuoteInputQuoteType;
   rateSetId?: number;
   rateScheduleId?: number;

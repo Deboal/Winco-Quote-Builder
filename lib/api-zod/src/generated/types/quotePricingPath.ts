@@ -12,4 +12,5 @@ export type QuotePricingPath = typeof QuotePricingPath[keyof typeof QuotePricing
 export const QuotePricingPath = {
   standard: 'standard',
   large_project: 'large_project',
+  exclusive_use: 'exclusive_use',
 } as const;
