@@ -51,6 +51,8 @@ import {
   OT_PRESETS,
   DEFAULT_OT,
   DEFAULT_SCHEDULE,
+  scheduleFromQuoteSettings,
+  isDegenerateSchedule,
   resolveOt,
   otFromPreset,
   matchPreset,
@@ -149,11 +151,21 @@ export function LinemanRateBuilder({
   onConfigChange,
   initialLineman,
   metaOverride,
+  quoteScheduleDefaults,
 }: {
   showPageHeader?: boolean;
   extraActions?: React.ReactNode;
   onConfigChange?: (cfg: FuseCrewConfig) => void;
   initialLineman?: QuoteLinemanDetail[];
+  /**
+   * When embedded in a quote, seed the schedule from the quote's own
+   * Days/Week and Hours/Day settings instead of the hardcoded default, so the
+   * crew math agrees with the quote's stated schedule.
+   */
+  quoteScheduleDefaults?: {
+    hoursPerDay?: number | null;
+    daysPerWeek?: number | null;
+  };
   /**
    * When embedded in a quote, the customer/project name and estimation date are
    * carried forward from the quote (read-only here) rather than re-entered.
@@ -189,7 +201,19 @@ export function LinemanRateBuilder({
         .sort((a, b) => a.sortOrder - b.sortOrder),
     [classes],
   );
-  const [schedule, setSchedule] = useState<Schedule>(DEFAULT_SCHEDULE);
+  // When embedded in a quote, seed from the quote's Days/Week × Hours/Day
+  // settings; standalone use keeps the standard default schedule.
+  const baseSchedule = useMemo<Schedule>(
+    () =>
+      quoteScheduleDefaults
+        ? scheduleFromQuoteSettings(
+            quoteScheduleDefaults.hoursPerDay,
+            quoteScheduleDefaults.daysPerWeek,
+          )
+        : DEFAULT_SCHEDULE,
+    [quoteScheduleDefaults?.hoursPerDay, quoteScheduleDefaults?.daysPerWeek],
+  );
+  const [schedule, setSchedule] = useState<Schedule>(baseSchedule);
   const [otOverrideEnabled, setOtOverrideEnabled] = useState(false);
   const [otOverride, setOtOverride] = useState<OtResolved>(
     otFromPreset(DEFAULT_OT),
@@ -281,17 +305,21 @@ export function LinemanRateBuilder({
     setCrewQty(qty);
 
     const snap = initialLineman[0].scheduleSnapshot;
-    if (snap) {
+    // A degenerate snapshot (≤ 1 hr/person/week) is a bad save — don't let it
+    // perpetuate itself on every edit; fall back to the quote's schedule.
+    if (snap && !isDegenerateSchedule(snap)) {
       setSchedule({
-        wdHrs: snap.wdHrs ?? DEFAULT_SCHEDULE.wdHrs,
-        wdDays: snap.wdDays ?? DEFAULT_SCHEDULE.wdDays,
-        satHrs: snap.satHrs ?? DEFAULT_SCHEDULE.satHrs,
-        sunHrs: snap.sunHrs ?? DEFAULT_SCHEDULE.sunHrs,
-        holHrs: snap.holHrs ?? DEFAULT_SCHEDULE.holHrs,
-        weeks: snap.weeks ?? DEFAULT_SCHEDULE.weeks,
+        wdHrs: snap.wdHrs ?? baseSchedule.wdHrs,
+        wdDays: snap.wdDays ?? baseSchedule.wdDays,
+        satHrs: snap.satHrs ?? baseSchedule.satHrs,
+        sunHrs: snap.sunHrs ?? baseSchedule.sunHrs,
+        holHrs: snap.holHrs ?? baseSchedule.holHrs,
+        weeks: snap.weeks ?? baseSchedule.weeks,
       });
+    } else {
+      setSchedule(baseSchedule);
     }
-  }, [initialLineman]);
+  }, [initialLineman, baseSchedule]);
 
   const activeOt: OtResolved = otOverrideEnabled
     ? otOverride

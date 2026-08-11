@@ -62,6 +62,7 @@ import type { Quote, QuoteLineItem, QuoteAircraft, QuoteLinemanDetail, LineItemI
 import { useState, useEffect, useRef } from "react";
 import { QuotePreviewDocument } from "./quote-preview-document";
 import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
+import { scheduleWeeklyHours } from "../lineman/calc";
 import { CustomerAutocomplete } from "@/components/customer-autocomplete";
 import type { QuoteCustomer } from "@workspace/api-client-react";
 
@@ -1168,6 +1169,9 @@ function CrewTab({
 }) {
   const addLineman = useAddQuoteLineman();
   const [cfg, setCfg] = useState<FuseCrewConfig | null>(null);
+  const [lowHoursConfirmOpen, setLowHoursConfirmOpen] = useState(false);
+
+  const weeklyHrsPerPerson = cfg ? scheduleWeeklyHours(cfg.schedule) : 0;
 
   const handleFuse = async () => {
     if (!cfg || !cfg.canFuse || cfg.localId == null) {
@@ -1179,6 +1183,18 @@ function CrewTab({
       });
       return;
     }
+    // Implausibly low weekly hours (e.g. 1 hr × 1 day) almost always means the
+    // schedule wasn't set — the weekly cost would collapse to ~cost/hr. Ask
+    // before saving instead of silently persisting a degenerate schedule.
+    if (weeklyHrsPerPerson < 8) {
+      setLowHoursConfirmOpen(true);
+      return;
+    }
+    await doFuse();
+  };
+
+  const doFuse = async () => {
+    if (!cfg || !cfg.canFuse || cfg.localId == null) return;
     try {
       const result = await addLineman.mutateAsync({
         id: quoteId,
@@ -1238,6 +1254,10 @@ function CrewTab({
             showPageHeader={false}
             onConfigChange={setCfg}
             initialLineman={lineman}
+            quoteScheduleDefaults={{
+              hoursPerDay: quote.hoursPerDay,
+              daysPerWeek: quote.daysPerWeek,
+            }}
             metaOverride={{
               customer: quote.customer,
               date: quote.dateIssued ?? "",
@@ -1258,6 +1278,34 @@ function CrewTab({
           />
         </CardContent>
       </Card>
+      <AlertDialog open={lowHoursConfirmOpen} onOpenChange={setLowHoursConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Very low weekly hours — add anyway?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This crew is scheduled for only{" "}
+              {weeklyHrsPerPerson.toFixed(1)} hour
+              {weeklyHrsPerPerson === 1 ? "" : "s"} per person per week, so the
+              weekly cost will be barely more than the hourly cost. This quote
+              assumes {quote.daysPerWeek ?? 6} days/week
+              {quote.hoursPerDay != null ? ` × ${quote.hoursPerDay} hrs/day` : ""}.
+              Double-check the Schedule section before saving.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Go back and fix schedule</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                setLowHoursConfirmOpen(false);
+                doFuse();
+              }}
+            >
+              Add crew anyway
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -1296,6 +1344,7 @@ function SavedCrewList({
                   <th className="px-2 py-2 text-left">Local</th>
                   <th className="px-2 py-2 text-left">Classification</th>
                   <th className="px-2 py-2 text-right w-16">Qty</th>
+                  <th className="px-2 py-2 text-right w-24">Hrs/Wk</th>
                   <th className="px-2 py-2 text-right w-28">Cost/hr</th>
                   <th className="px-2 py-2 text-right w-28">Sell/hr</th>
                   <th className="px-2 py-2 text-right w-32">Weekly Cost</th>
@@ -1311,7 +1360,7 @@ function SavedCrewList({
               </tbody>
               <tfoot className="border-t bg-gray-50 font-medium">
                 <tr>
-                  <td className="px-2 py-2" colSpan={5}>
+                  <td className="px-2 py-2" colSpan={6}>
                     Total
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">
@@ -1367,12 +1416,27 @@ function SavedCrewRow({
   const marginPct = (row.realizedMargin ?? 0) * 100;
   const localName = row.localName ?? `Local ${row.localId}`;
   const classLabel = row.classificationLabel ?? `#${row.classificationId}`;
+  const snap = row.scheduleSnapshot;
+  const hrsPerWeek = snap ? scheduleWeeklyHours(snap) : null;
+  const lowHours = hrsPerWeek != null && hrsPerWeek <= 1;
 
   return (
     <tr>
       <td className="px-2 py-2">{localName}</td>
       <td className="px-2 py-2">{classLabel}</td>
       <td className="px-2 py-2 text-right tabular-nums">{row.qty}</td>
+      <td
+        className={`px-2 py-2 text-right tabular-nums ${
+          lowHours ? "text-red-600 font-medium" : ""
+        }`}
+        title={
+          lowHours
+            ? "Schedule saved with almost no weekly hours — re-add this crew with the correct schedule."
+            : undefined
+        }
+      >
+        {hrsPerWeek != null ? hrsPerWeek.toFixed(1) : "—"}
+      </td>
       <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(cost)}</td>
       <td className="px-2 py-2 text-right tabular-nums font-medium text-[#b7820f]">
         {formatCurrency(sell)}

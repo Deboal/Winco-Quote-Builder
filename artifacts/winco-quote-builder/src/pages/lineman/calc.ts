@@ -107,6 +107,57 @@ export const DEFAULT_SCHEDULE: Schedule = {
   weeks: 1,
 };
 
+/** Total scheduled hours per person per week for a schedule (or snapshot). */
+export function scheduleWeeklyHours(s: {
+  wdHrs?: number | null;
+  wdDays?: number | null;
+  satHrs?: number | null;
+  sunHrs?: number | null;
+  holHrs?: number | null;
+}): number {
+  return (
+    (s.wdHrs ?? 0) * (s.wdDays ?? 0) +
+    (s.satHrs ?? 0) +
+    (s.sunHrs ?? 0) +
+    (s.holHrs ?? 0)
+  );
+}
+
+/**
+ * A schedule totaling ≤ 1 hr/person/week is treated as degenerate — almost
+ * certainly a data-entry accident (e.g. 1 hr × 1 day) rather than a real
+ * schedule, and it makes weekly cost collapse to ~cost/hr.
+ */
+export function isDegenerateSchedule(s: Parameters<typeof scheduleWeeklyHours>[0]): boolean {
+  return scheduleWeeklyHours(s) <= 1;
+}
+
+/**
+ * Seed the crew builder's schedule from the quote's own Days/Week and
+ * Hours/Day settings so the crew math agrees with the quote (e.g. "Assumes
+ * 6-10s" → 6 days × 10 hrs = 60 hrs/person/week). Days beyond 5 spill into
+ * Saturday (6th day) and Sunday (7th day); missing/invalid settings fall back
+ * to the standard default schedule.
+ */
+export function scheduleFromQuoteSettings(
+  hoursPerDay?: number | null,
+  daysPerWeek?: number | null,
+): Schedule {
+  const hrs =
+    hoursPerDay != null && hoursPerDay > 0 ? hoursPerDay : DEFAULT_SCHEDULE.wdHrs;
+  const days =
+    daysPerWeek != null && daysPerWeek > 0
+      ? Math.min(7, daysPerWeek)
+      : DEFAULT_SCHEDULE.wdDays;
+  return {
+    ...DEFAULT_SCHEDULE,
+    wdHrs: hrs,
+    wdDays: Math.min(5, days),
+    satHrs: days >= 6 ? hrs : 0,
+    sunHrs: days >= 7 ? hrs : 0,
+  };
+}
+
 /** Full OtConfig with required fields, defaulting from the Winco preset. */
 export function resolveOt(ot?: OtConfig | null): Required<OtConfig> {
   return {
