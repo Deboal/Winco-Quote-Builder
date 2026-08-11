@@ -152,6 +152,7 @@ export function LinemanRateBuilder({
   initialLineman,
   metaOverride,
   quoteScheduleDefaults,
+  pricingYear,
 }: {
   showPageHeader?: boolean;
   extraActions?: React.ReactNode;
@@ -171,6 +172,13 @@ export function LinemanRateBuilder({
    * carried forward from the quote (read-only here) rather than re-entered.
    */
   metaOverride?: { customer: string; date: string };
+  /**
+   * When embedded in a quote, price the live preview at this rate year (the
+   * quote's start year) so preview figures match the rows saved by
+   * "Add Crew to Quote". Standalone use leaves it unset and prices at the
+   * local's latest populated rate year.
+   */
+  pricingYear?: number;
 }) {
   const { data: locals, isLoading: loadingLocals } = useListLocals(undefined, {
     query: { queryKey: ["/api/locals"] },
@@ -266,16 +274,27 @@ export function LinemanRateBuilder({
     }
   }, [locals, localId]);
 
-  // Wage map from the latest rate year for the selected local.
+  // Wage map for the selected local, matching the engine's rate-year selection
+  // contract: exact match for pricingYear, else the latest year on or before
+  // it, else the most recent year. Without a pricingYear, use the latest.
+  const displayRateYear = useMemo(() => {
+    if (!rateYears || rateYears.length === 0) return undefined;
+    const sorted = [...rateYears].sort((a, b) => a.year - b.year);
+    if (pricingYear != null) {
+      const onOrBefore = sorted.filter((r) => r.year <= pricingYear);
+      return onOrBefore.length > 0
+        ? onOrBefore[onOrBefore.length - 1]
+        : sorted[sorted.length - 1];
+    }
+    return sorted[sorted.length - 1];
+  }, [rateYears, pricingYear]);
   const localWageMap = useMemo(() => {
     const m = new Map<number, number>();
-    if (!rateYears || rateYears.length === 0) return m;
-    const latest = [...rateYears].sort((a, b) => b.year - a.year)[0];
-    for (const w of latest.roleWages ?? []) {
+    for (const w of displayRateYear?.roleWages ?? []) {
       m.set(w.classificationId, w.hourlyWage);
     }
     return m;
-  }, [rateYears]);
+  }, [displayRateYear]);
 
   // Seed crew quantities once classifications load (first two by sort order default to 1).
   useEffect(() => {
@@ -355,6 +374,7 @@ export function LinemanRateBuilder({
     localId,
     crew: crewForCompute,
     ot: activeOt,
+    year: pricingYear ?? null,
   });
   useEffect(() => {
     if (localId == null || crewForCompute.length === 0 || totalHoursPerPerson <= 0) {
@@ -368,6 +388,7 @@ export function LinemanRateBuilder({
     compute({
       data: {
         localId,
+        ...(pricingYear != null ? { year: pricingYear } : {}),
         targetMargin: Math.max(0.0001, marginFraction(defaultPriceVal, priceMode)),
         toolingPerHour: 0,
         otConfigOverride: activeOt,
@@ -496,6 +517,22 @@ export function LinemanRateBuilder({
     weeks: schedule.weeks > 0 ? schedule.weeks : 1,
   };
 
+  // Rate year actually used by the engine (falls back to the locally-derived
+  // selection while a compute is in flight or before the first result).
+  const effectiveRateYear = rawResult
+    ? rawResult.rateYear ?? null
+    : displayRateYear?.year ?? null;
+  // Mirror the quote add flow's fallback warning: when the requested pricing
+  // year has no populated rates, say which year (or legacy rates) was used.
+  const rateYearWarning =
+    pricingYear != null && rawResult && !rawResult.requestedYearMatched
+      ? `${localLabel} has no rate year populated for ${pricingYear}; pricing used ${
+          rawResult.rateYear != null
+            ? `the ${rawResult.rateYear} rate schedule`
+            : "the local's legacy rates"
+        }.`
+      : null;
+
   const canExport = rows.length > 0;
   const isLoading = loadingLocals || loadingClasses || loadingBurden;
 
@@ -620,6 +657,21 @@ export function LinemanRateBuilder({
                   <p className="text-xs text-muted-foreground">
                     Journeyman scale {formatCurrency(selectedLocal.hourlyWage)}/hr
                     {selectedLocal.region ? ` · ${selectedLocal.region}` : ""}
+                  </p>
+                )}
+                {selectedLocal && (
+                  <p className="text-xs text-muted-foreground">
+                    {effectiveRateYear != null
+                      ? pricingYear != null
+                        ? `Pricing at the ${effectiveRateYear} rate schedule (quote start year ${pricingYear}).`
+                        : `Pricing at the ${effectiveRateYear} rate schedule (latest populated year).`
+                      : "Pricing from the local's legacy rates (no rate years populated)."}
+                  </p>
+                )}
+                {rateYearWarning && (
+                  <p className="flex items-start gap-1.5 text-xs text-amber-600">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{rateYearWarning}</span>
                   </p>
                 )}
               </div>

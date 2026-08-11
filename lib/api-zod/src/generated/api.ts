@@ -1299,7 +1299,9 @@ export const ComputeLinemanRateResponse = zod.object({
   "realizedMargin": zod.number()
 })),
   "crewWeeklyCost": zod.number(),
-  "crewWeeklySell": zod.number()
+  "crewWeeklySell": zod.number(),
+  "rateYear": zod.number().nullish(),
+  "requestedYearMatched": zod.boolean().optional()
 })
 
 

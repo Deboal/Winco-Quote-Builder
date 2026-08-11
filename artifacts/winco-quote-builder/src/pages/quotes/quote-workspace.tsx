@@ -1258,6 +1258,7 @@ function CrewTab({
               hoursPerDay: quote.hoursPerDay,
               daysPerWeek: quote.daysPerWeek,
             }}
+            pricingYear={quote.startYear}
             metaOverride={{
               customer: quote.customer,
               date: quote.dateIssued ?? "",

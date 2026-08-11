@@ -2195,6 +2195,8 @@ components:
             $ref: "#/components/schemas/LinemanClassResult"
         crewWeeklyCost: { type: number }
         crewWeeklySell: { type: number }
+        rateYear: { type: ["integer", "null"] }
+        requestedYearMatched: { type: boolean }
 
     Quote:
       type: object

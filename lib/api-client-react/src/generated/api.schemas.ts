@@ -1025,6 +1025,9 @@ export interface LinemanComputeResult {
   lines: LinemanClassResult[];
   crewWeeklyCost: number;
   crewWeeklySell: number;
+  /** @nullable */
+  rateYear?: number | null;
+  requestedYearMatched?: boolean;
 }
 
 export type QuotePricingPath = typeof QuotePricingPath[keyof typeof QuotePricingPath];
