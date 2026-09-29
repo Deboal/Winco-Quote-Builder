@@ -2,6 +2,7 @@ import { db, quotesTable, quoteLineItemsTable, quoteLinemanDetailTable } from "@
 import { eq } from "drizzle-orm";
 import { round2 } from "./money";
 import { mapLineItem } from "./serializers";
+import { splitDailyQuantity } from "./dailyPricing";
 
 function weeklyScheduleLabel(
   snap: { wdHrs: number; wdDays: number } | null | undefined,
@@ -43,7 +44,7 @@ export async function buildQuotePreview(quoteId: number) {
   const SECTION_LABELS: Record<string, string> = {
     eu_rate: "Exclusive Use Aircraft Rates",
     mobdemob: "Mobilization / Demobilization Requirements",
-    weekly: `Customer Project Weekly Rate (Assumes ${scheduleLabel})`,
+    weekly: quote.dailyQuote ? "Customer Project Daily Pricing" : `Customer Project Weekly Rate (Assumes ${scheduleLabel})`,
     // On exclusive-use quotes the lineman crew is quoted as a weekly rate of
     // its own, so its section header carries the assumed schedule.
     lineman:
@@ -73,6 +74,7 @@ export async function buildQuotePreview(quoteId: number) {
   years.sort((a, b) => a - b);
 
   let grandTotal = 0;
+  const yearDays = quote.dailyQuote ? splitDailyQuantity(quote, quote.billableDays) : null;
   const yearPreviews = years.map((year) => {
     const yearItems = items.filter((i) => i.year === year);
     const sections = SECTION_ORDER.filter((s) =>
@@ -127,6 +129,7 @@ export async function buildQuotePreview(quoteId: number) {
     return {
       year,
       weeks: yearWeeks,
+      ...(yearDays ? { days: yearDays.get(year) ?? 0 } : {}),
       mobTotal,
       weeklyTotal,
       linemanTotal,
@@ -138,6 +141,7 @@ export async function buildQuotePreview(quoteId: number) {
   return {
     quoteId,
     projectWeeks,
+    ...(quote.dailyQuote ? { projectDays: quote.billableDays } : {}),
     grandTotal: round2(grandTotal),
     years: yearPreviews,
   };

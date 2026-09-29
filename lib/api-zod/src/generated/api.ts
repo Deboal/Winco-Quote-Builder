@@ -1317,6 +1317,12 @@ export const ListQuoteCustomersResponseItem = zod.object({
 export const ListQuoteCustomersResponse = zod.array(ListQuoteCustomersResponseItem)
 
 
+export const listQuotesResponseBillableDaysExclusiveMin = 0;
+
+export const listQuotesResponseTrailerCountMin = 0;
+
+
+
 export const ListQuotesResponseItem = zod.object({
   "id": zod.number(),
   "quoteNumber": zod.string(),
@@ -1355,6 +1361,9 @@ export const ListQuotesResponseItem = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(listQuotesResponseBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(listQuotesResponseTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
@@ -1374,6 +1383,12 @@ export const ListQuotesResponseItem = zod.object({
   "previewStale": zod.boolean().optional()
 })
 export const ListQuotesResponse = zod.array(ListQuotesResponseItem)
+
+
+export const createQuoteBodyBillableDaysExclusiveMin = 0;
+
+export const createQuoteBodyTrailerCountMin = 0;
+
 
 
 export const CreateQuoteBody = zod.object({
@@ -1411,6 +1426,9 @@ export const CreateQuoteBody = zod.object({
   "mobLinemanHours": zod.number().optional(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(createQuoteBodyBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(createQuoteBodyTrailerCountMin).optional(),
   "hoursPerDay": zod.number().optional(),
   "excludeAircraft": zod.boolean().optional()
 })
@@ -1419,6 +1437,18 @@ export const CreateQuoteBody = zod.object({
 export const GetQuoteParams = zod.object({
   "id": zod.coerce.number()
 })
+
+export const getQuoteResponseQuoteBillableDaysExclusiveMin = 0;
+
+export const getQuoteResponseQuoteTrailerCountMin = 0;
+
+export const getQuoteResponseAircraftItemDailyFlightHoursMin = 0;
+
+export const getQuoteResponseAircraftItemDailyMobHoursMin = 0;
+
+export const getQuoteResponseAircraftItemDailyDemobHoursMin = 0;
+
+
 
 export const GetQuoteResponse = zod.object({
   "quote": zod.object({
@@ -1459,6 +1489,9 @@ export const GetQuoteResponse = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(getQuoteResponseQuoteBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(getQuoteResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
@@ -1487,6 +1520,9 @@ export const GetQuoteResponse = zod.object({
   "aircraftName": zod.string(),
   "weeksOnProject": zod.number(),
   "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(getQuoteResponseAircraftItemDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(getQuoteResponseAircraftItemDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(getQuoteResponseAircraftItemDailyDemobHoursMin).optional(),
   "sortOrder": zod.number()
 })),
   "lineItems": zod.array(zod.object({
@@ -1545,6 +1581,12 @@ export const UpdateQuoteParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const updateQuoteBodyBillableDaysExclusiveMin = 0;
+
+export const updateQuoteBodyTrailerCountMin = 0;
+
+
+
 export const UpdateQuoteBody = zod.object({
   "customer": zod.string().optional(),
   "contactName": zod.string().optional(),
@@ -1580,6 +1622,9 @@ export const UpdateQuoteBody = zod.object({
   "mobLinemanHours": zod.number().optional(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(updateQuoteBodyBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(updateQuoteBodyTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "status": zod.enum(['draft', 'confirmed', 'produced']).optional(),
   "rateVersionNote": zod.string().optional(),
@@ -1597,6 +1642,18 @@ export const UpdateQuoteBody = zod.object({
   "signatory2Label": zod.string().nullish(),
   "excludeAircraft": zod.boolean().optional()
 })
+
+export const updateQuoteResponseQuoteBillableDaysExclusiveMin = 0;
+
+export const updateQuoteResponseQuoteTrailerCountMin = 0;
+
+export const updateQuoteResponseAircraftItemDailyFlightHoursMin = 0;
+
+export const updateQuoteResponseAircraftItemDailyMobHoursMin = 0;
+
+export const updateQuoteResponseAircraftItemDailyDemobHoursMin = 0;
+
+
 
 export const UpdateQuoteResponse = zod.object({
   "quote": zod.object({
@@ -1637,6 +1694,9 @@ export const UpdateQuoteResponse = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(updateQuoteResponseQuoteBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(updateQuoteResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
@@ -1665,6 +1725,9 @@ export const UpdateQuoteResponse = zod.object({
   "aircraftName": zod.string(),
   "weeksOnProject": zod.number(),
   "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(updateQuoteResponseAircraftItemDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(updateQuoteResponseAircraftItemDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(updateQuoteResponseAircraftItemDailyDemobHoursMin).optional(),
   "sortOrder": zod.number()
 })),
   "lineItems": zod.array(zod.object({
@@ -1732,6 +1795,18 @@ export const GenerateQuoteLineItemsParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const generateQuoteLineItemsResponseQuoteBillableDaysExclusiveMin = 0;
+
+export const generateQuoteLineItemsResponseQuoteTrailerCountMin = 0;
+
+export const generateQuoteLineItemsResponseAircraftItemDailyFlightHoursMin = 0;
+
+export const generateQuoteLineItemsResponseAircraftItemDailyMobHoursMin = 0;
+
+export const generateQuoteLineItemsResponseAircraftItemDailyDemobHoursMin = 0;
+
+
+
 export const GenerateQuoteLineItemsResponse = zod.object({
   "quote": zod.object({
   "id": zod.number(),
@@ -1771,6 +1846,9 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(generateQuoteLineItemsResponseQuoteBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(generateQuoteLineItemsResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
@@ -1799,6 +1877,9 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "aircraftName": zod.string(),
   "weeksOnProject": zod.number(),
   "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(generateQuoteLineItemsResponseAircraftItemDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(generateQuoteLineItemsResponseAircraftItemDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(generateQuoteLineItemsResponseAircraftItemDailyDemobHoursMin).optional(),
   "sortOrder": zod.number()
 })),
   "lineItems": zod.array(zod.object({
@@ -1879,6 +1960,18 @@ export const ArrangeQuoteLineItemsBody = zod.object({
   "orderedIds": zod.array(zod.number())
 })
 
+export const arrangeQuoteLineItemsResponseQuoteBillableDaysExclusiveMin = 0;
+
+export const arrangeQuoteLineItemsResponseQuoteTrailerCountMin = 0;
+
+export const arrangeQuoteLineItemsResponseAircraftItemDailyFlightHoursMin = 0;
+
+export const arrangeQuoteLineItemsResponseAircraftItemDailyMobHoursMin = 0;
+
+export const arrangeQuoteLineItemsResponseAircraftItemDailyDemobHoursMin = 0;
+
+
+
 export const ArrangeQuoteLineItemsResponse = zod.object({
   "quote": zod.object({
   "id": zod.number(),
@@ -1918,6 +2011,9 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(arrangeQuoteLineItemsResponseQuoteBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(arrangeQuoteLineItemsResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
@@ -1946,6 +2042,9 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "aircraftName": zod.string(),
   "weeksOnProject": zod.number(),
   "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(arrangeQuoteLineItemsResponseAircraftItemDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(arrangeQuoteLineItemsResponseAircraftItemDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(arrangeQuoteLineItemsResponseAircraftItemDailyDemobHoursMin).optional(),
   "sortOrder": zod.number()
 })),
   "lineItems": zod.array(zod.object({
@@ -2098,11 +2197,22 @@ export const AddQuoteAircraftParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const addQuoteAircraftBodyDailyFlightHoursMin = 0;
+
+export const addQuoteAircraftBodyDailyMobHoursMin = 0;
+
+export const addQuoteAircraftBodyDailyDemobHoursMin = 0;
+
+
+
 export const AddQuoteAircraftBody = zod.object({
   "aircraftId": zod.number().optional(),
   "aircraftName": zod.string(),
   "weeksOnProject": zod.number(),
-  "avgHoursPerWeek": zod.number()
+  "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(addQuoteAircraftBodyDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(addQuoteAircraftBodyDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(addQuoteAircraftBodyDailyDemobHoursMin).optional()
 })
 
 
@@ -2110,12 +2220,35 @@ export const UpdateQuoteAircraftParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const updateQuoteAircraftBodyDailyFlightHoursMin = 0;
+
+export const updateQuoteAircraftBodyDailyMobHoursMin = 0;
+
+export const updateQuoteAircraftBodyDailyDemobHoursMin = 0;
+
+
+
 export const UpdateQuoteAircraftBody = zod.object({
   "aircraftId": zod.number().optional(),
   "aircraftName": zod.string().optional(),
   "weeksOnProject": zod.number().optional(),
-  "avgHoursPerWeek": zod.number().optional()
+  "avgHoursPerWeek": zod.number().optional(),
+  "dailyFlightHours": zod.number().min(updateQuoteAircraftBodyDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(updateQuoteAircraftBodyDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(updateQuoteAircraftBodyDailyDemobHoursMin).optional()
 })
+
+export const updateQuoteAircraftResponseQuoteBillableDaysExclusiveMin = 0;
+
+export const updateQuoteAircraftResponseQuoteTrailerCountMin = 0;
+
+export const updateQuoteAircraftResponseAircraftItemDailyFlightHoursMin = 0;
+
+export const updateQuoteAircraftResponseAircraftItemDailyMobHoursMin = 0;
+
+export const updateQuoteAircraftResponseAircraftItemDailyDemobHoursMin = 0;
+
+
 
 export const UpdateQuoteAircraftResponse = zod.object({
   "quote": zod.object({
@@ -2156,6 +2289,9 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(updateQuoteAircraftResponseQuoteBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(updateQuoteAircraftResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
@@ -2184,6 +2320,9 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "aircraftName": zod.string(),
   "weeksOnProject": zod.number(),
   "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(updateQuoteAircraftResponseAircraftItemDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(updateQuoteAircraftResponseAircraftItemDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(updateQuoteAircraftResponseAircraftItemDailyDemobHoursMin).optional(),
   "sortOrder": zod.number()
 })),
   "lineItems": zod.array(zod.object({
@@ -2242,6 +2381,18 @@ export const DeleteQuoteAircraftParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const deleteQuoteAircraftResponseQuoteBillableDaysExclusiveMin = 0;
+
+export const deleteQuoteAircraftResponseQuoteTrailerCountMin = 0;
+
+export const deleteQuoteAircraftResponseAircraftItemDailyFlightHoursMin = 0;
+
+export const deleteQuoteAircraftResponseAircraftItemDailyMobHoursMin = 0;
+
+export const deleteQuoteAircraftResponseAircraftItemDailyDemobHoursMin = 0;
+
+
+
 export const DeleteQuoteAircraftResponse = zod.object({
   "quote": zod.object({
   "id": zod.number(),
@@ -2281,6 +2432,9 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(deleteQuoteAircraftResponseQuoteBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(deleteQuoteAircraftResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
@@ -2309,6 +2463,9 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "aircraftName": zod.string(),
   "weeksOnProject": zod.number(),
   "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(deleteQuoteAircraftResponseAircraftItemDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(deleteQuoteAircraftResponseAircraftItemDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(deleteQuoteAircraftResponseAircraftItemDailyDemobHoursMin).optional(),
   "sortOrder": zod.number()
 })),
   "lineItems": zod.array(zod.object({
@@ -2371,9 +2528,11 @@ export const GetQuotePreviewResponse = zod.object({
   "quoteId": zod.number(),
   "grandTotal": zod.number(),
   "projectWeeks": zod.number().optional(),
+  "projectDays": zod.number().optional(),
   "years": zod.array(zod.object({
   "year": zod.number(),
   "weeks": zod.number(),
+  "days": zod.number().optional(),
   "mobTotal": zod.number(),
   "weeklyTotal": zod.number(),
   "linemanTotal": zod.number().optional(),
@@ -2408,6 +2567,18 @@ export const GetQuotePreviewResponse = zod.object({
 export const ProduceQuoteDocumentsParams = zod.object({
   "id": zod.coerce.number()
 })
+
+export const produceQuoteDocumentsResponseQuoteBillableDaysExclusiveMin = 0;
+
+export const produceQuoteDocumentsResponseQuoteTrailerCountMin = 0;
+
+export const produceQuoteDocumentsResponseAircraftItemDailyFlightHoursMin = 0;
+
+export const produceQuoteDocumentsResponseAircraftItemDailyMobHoursMin = 0;
+
+export const produceQuoteDocumentsResponseAircraftItemDailyDemobHoursMin = 0;
+
+
 
 export const ProduceQuoteDocumentsResponse = zod.object({
   "quote": zod.object({
@@ -2448,6 +2619,9 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(produceQuoteDocumentsResponseQuoteBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(produceQuoteDocumentsResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
@@ -2476,6 +2650,9 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "aircraftName": zod.string(),
   "weeksOnProject": zod.number(),
   "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(produceQuoteDocumentsResponseAircraftItemDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(produceQuoteDocumentsResponseAircraftItemDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(produceQuoteDocumentsResponseAircraftItemDailyDemobHoursMin).optional(),
   "sortOrder": zod.number()
 })),
   "lineItems": zod.array(zod.object({
@@ -2535,6 +2712,12 @@ export const DuplicateQuoteParams = zod.object({
 })
 
 
+export const getDashboardSummaryResponseRecentQuotesItemBillableDaysExclusiveMin = 0;
+
+export const getDashboardSummaryResponseRecentQuotesItemTrailerCountMin = 0;
+
+
+
 export const GetDashboardSummaryResponse = zod.object({
   "totalQuotes": zod.number(),
   "draftCount": zod.number(),
@@ -2579,6 +2762,9 @@ export const GetDashboardSummaryResponse = zod.object({
   "mobLinemanHours": zod.number().nullish(),
   "daysPerWeek": zod.number().optional(),
   "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(getDashboardSummaryResponseRecentQuotesItemBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(getDashboardSummaryResponseRecentQuotesItemTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),

@@ -2,6 +2,7 @@ import app from "./app";
 import { pool } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureStorage } from "./lib/storage";
+import { migrateDailyWorkbookRates } from "./lib/dailyRates";
 import {
   seedIfEmpty,
   flagSeedAdminPasswordChange,
@@ -109,6 +110,14 @@ async function ensureQuoteCountColumns(): Promise<void> {
 }
 
 async function ensureQuoteColumns(): Promise<void> {
+  await pool.query(`ALTER TABLE quotes
+    ADD COLUMN IF NOT EXISTS daily_quote boolean NOT NULL DEFAULT false,
+    ADD COLUMN IF NOT EXISTS billable_days double precision NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS trailer_count integer NOT NULL DEFAULT 1`);
+  await pool.query(`ALTER TABLE quote_aircraft
+    ADD COLUMN IF NOT EXISTS daily_flight_hours double precision NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS daily_mob_hours double precision NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS daily_demob_hours double precision NOT NULL DEFAULT 0`);
   await pool.query(
     `ALTER TABLE "quotes" ADD COLUMN IF NOT EXISTS "show_project_total" boolean NOT NULL DEFAULT true;`,
   );
@@ -441,6 +450,11 @@ async function main(): Promise<void> {
     await migrateDerivedItemMetadata();
   } catch (err) {
     logger.error({ err }, "Derived item metadata backfill failed");
+  }
+  try {
+    await migrateDailyWorkbookRates();
+  } catch (err) {
+    logger.error({ err }, "Daily workbook rate migration failed");
   }
   try {
     await syncLocals();

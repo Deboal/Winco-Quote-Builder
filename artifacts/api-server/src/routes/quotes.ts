@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { generateDailyLines } from "../lib/dailyPricing";
 import { eq, and, desc, sql } from "drizzle-orm";
 import {
   db,
@@ -73,9 +74,28 @@ router.get("/quotes", requireAuth, async (_req, res) => {
   res.json(rows.map(mapQuote));
 });
 
+async function dailyValidation(q: { dailyQuote?: boolean; pricingPath?: string; useDailyRate?: boolean; rateSetId?: number | null; linemanCount?: number; crewSize?: number; truckCount?: number; startDate?: string | null; endDate?: string | null; numYears?: number; mobTruckMiles?: number | null; mobPerDiemDays?: number | null; mobLinemanHours?: number | null }, quoteId?: number): Promise<string | null> {
+  if (!q.dailyQuote) return null;
+  if ([q.linemanCount, q.crewSize, q.truckCount, q.mobTruckMiles, q.mobPerDiemDays, q.mobLinemanHours].some(n => n != null && n < 0)) return "Daily quote quantities cannot be negative.";
+  if (q.numYears != null && q.numYears < 1) return "Daily quotes require at least one year.";
+  if (q.startDate && q.endDate && (!(Date.parse(q.endDate) >= Date.parse(q.startDate)))) return "Daily quote end date must be on or after the start date.";
+  if ((q.pricingPath ?? "standard") !== "standard" || q.useDailyRate) return "Daily quotes require standard schedule pricing and cannot use legacy daily aircraft pricing.";
+  if (q.rateSetId != null) {
+    const [set] = await db.select().from(rateSetsTable).where(eq(rateSetsTable.id, q.rateSetId));
+    if (!set || set.method !== "schedule" || set.pricingPath !== "standard") return "Daily quotes require a standard schedule-backed rate set.";
+  }
+  if (quoteId) {
+    const crew = await db.select().from(quoteLinemanDetailTable).where(eq(quoteLinemanDetailTable.quoteId, quoteId)).limit(1);
+    if (crew.length) return "Remove the saved union crew before enabling daily pricing.";
+  }
+  return null;
+}
+
 router.post("/quotes", requireEditor, async (req, res) => {
   const body = parseBody(CreateQuoteBody, req.body, res);
   if (!body) return;
+  const dailyError = await dailyValidation(body);
+  if (dailyError) { res.status(400).json({ error: dailyError }); return; }
   // Prefer dates: derive startYear / numYears / weeks from them, falling back to
   // any explicitly provided legacy fields.
   const derived = deriveSchedule(body.startDate, body.endDate);
@@ -130,6 +150,9 @@ router.post("/quotes", requireEditor, async (req, res) => {
       mobLinemanHours: body.mobLinemanHours ?? null,
       daysPerWeek: body.daysPerWeek ?? 6,
       useDailyRate: body.useDailyRate ?? false,
+      dailyQuote: body.dailyQuote ?? false,
+      billableDays: body.billableDays ?? 1,
+      trailerCount: body.trailerCount ?? 1,
       hoursPerDay: body.hoursPerDay ?? null,
       // Project-total quotes carry a subtotal/grand total; weekly-indicative
       // quotes show only the per-week section totals. Exclusive-use quotes are
@@ -242,6 +265,8 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     return;
   }
   const update: Record<string, unknown> = { updatedAt: new Date() };
+  const dailyError = await dailyValidation({ ...prev, ...body }, prev.id);
+  if (dailyError) { res.status(400).json({ error: dailyError }); return; }
   for (const k of [
     "customer",
     "contactName",
@@ -277,6 +302,9 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "mobLinemanHours",
     "daysPerWeek",
     "useDailyRate",
+    "dailyQuote",
+    "billableDays",
+    "trailerCount",
     "hoursPerDay",
     "excludeAircraft",
     "status",
@@ -352,6 +380,9 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "mobLinemanHours",
     "daysPerWeek",
     "useDailyRate",
+    "dailyQuote",
+    "billableDays",
+    "trailerCount",
     "excludeAircraft",
   ] as const;
   if (PRICING_INPUT_FIELDS.some((k) => body[k] !== undefined)) {
@@ -447,22 +478,14 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     return;
   }
 
+  const dailyError = await dailyValidation(quote, quote.id);
+  if (dailyError) { res.status(400).json({ error: dailyError }); return; }
   // Remove previously auto-generated mob/weekly/exclusive-use lines (keep
   // custom + lineman).
   const existing = await db
     .select()
     .from(quoteLineItemsTable)
     .where(eq(quoteLineItemsTable.quoteId, quote.id));
-  for (const li of existing) {
-    if (
-      !li.isCustom &&
-      (li.section === "mobdemob" ||
-        li.section === "weekly" ||
-        li.section === "eu_rate")
-    ) {
-      await db.delete(quoteLineItemsTable).where(eq(quoteLineItemsTable.id, li.id));
-    }
-  }
 
   // Load this quote's aircraft (synthesizing a default for legacy quotes).
   const specs = await resolveAircraftSpecs(quote);
@@ -548,7 +571,7 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
       return;
     }
     try {
-      lines = await generateStandardLines(
+      lines = quote.dailyQuote ? await generateDailyLines(scheduleId, quote, specs) : await generateStandardLines(
         scheduleId,
         quote.startYear,
         quote.numYears,
@@ -645,6 +668,12 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     );
   }
 
+  // Resolve every rate successfully before replacing any saved lines.
+  for (const li of existing) {
+    if (!li.isCustom && ["mobdemob", "weekly", "eu_rate"].includes(li.section)) {
+      await db.delete(quoteLineItemsTable).where(eq(quoteLineItemsTable.id, li.id));
+    }
+  }
   if (lines.length) {
     await db.insert(quoteLineItemsTable).values(
       lines.map((l) => ({
@@ -882,6 +911,9 @@ router.post("/quotes/:id/aircraft", requireEditor, async (req, res) => {
       aircraftName: body.aircraftName,
       weeksOnProject: body.weeksOnProject,
       avgHoursPerWeek: body.avgHoursPerWeek ?? DEFAULT_AVG_HOURS,
+      dailyFlightHours: body.dailyFlightHours ?? 0,
+      dailyMobHours: body.dailyMobHours ?? 0,
+      dailyDemobHours: body.dailyDemobHours ?? 0,
       sortOrder: (maxRow?.sortOrder ?? -1) + 1,
     })
     .returning();
@@ -921,6 +953,9 @@ router.patch("/quote-aircraft/:id", requireEditor, async (req, res) => {
   if (body.aircraftName !== undefined) update.aircraftName = body.aircraftName;
   if (body.weeksOnProject !== undefined) update.weeksOnProject = body.weeksOnProject;
   if (body.avgHoursPerWeek !== undefined) update.avgHoursPerWeek = body.avgHoursPerWeek;
+  if (body.dailyFlightHours !== undefined) update.dailyFlightHours = body.dailyFlightHours;
+  if (body.dailyMobHours !== undefined) update.dailyMobHours = body.dailyMobHours;
+  if (body.dailyDemobHours !== undefined) update.dailyDemobHours = body.dailyDemobHours;
   if (Object.keys(update).length) {
     await db
       .update(quoteAircraftTable)
@@ -996,6 +1031,7 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
 
   const [linemanQuote] = await db
     .select({
+      dailyQuote: quotesTable.dailyQuote,
       startDate: quotesTable.startDate,
       endDate: quotesTable.endDate,
       startYear: quotesTable.startYear,
@@ -1006,6 +1042,10 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
     .where(eq(quotesTable.id, params.data.id))
     .limit(1);
 
+  if (linemanQuote?.dailyQuote) {
+    res.status(400).json({ error: "Daily quotes use daily lineman wages; adding a weekly union crew is not supported." });
+    return;
+  }
   // Apply the crew to every project year, pulling each year's rates and weeks.
   const startYear = linemanQuote?.startYear ?? body.year;
   const numYears = Math.max(1, linemanQuote?.numYears ?? 1);
@@ -1241,6 +1281,9 @@ router.post("/quotes/:id/produce", requireEditor, async (req, res) => {
       aircraftName: a.aircraftName,
       weeksOnProject: a.weeksOnProject,
       avgHoursPerWeek: a.avgHoursPerWeek,
+      dailyFlightHours: a.dailyFlightHours,
+      dailyMobHours: a.dailyMobHours,
+      dailyDemobHours: a.dailyDemobHours,
     }));
 
   const pdfPath = await generatePdf(quote, preview, details, threshold, aircraft, termsOverride);
@@ -1332,6 +1375,9 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       mobLinemanHours: source.mobLinemanHours,
       daysPerWeek: source.daysPerWeek,
       useDailyRate: source.useDailyRate,
+      dailyQuote: source.dailyQuote,
+      billableDays: source.billableDays,
+      trailerCount: source.trailerCount,
       hoursPerDay: source.hoursPerDay,
       excludeAircraft: source.excludeAircraft,
       quoteType: source.quoteType,
@@ -1375,6 +1421,9 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
         aircraftName: a.aircraftName,
         weeksOnProject: a.weeksOnProject,
         avgHoursPerWeek: a.avgHoursPerWeek,
+        dailyFlightHours: a.dailyFlightHours,
+        dailyMobHours: a.dailyMobHours,
+        dailyDemobHours: a.dailyDemobHours,
         sortOrder: a.sortOrder,
       })),
     );

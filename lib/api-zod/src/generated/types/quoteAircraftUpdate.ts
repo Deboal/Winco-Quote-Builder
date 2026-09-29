@@ -11,4 +11,10 @@ export interface QuoteAircraftUpdate {
   aircraftName?: string;
   weeksOnProject?: number;
   avgHoursPerWeek?: number;
+  /** @minimum 0 */
+  dailyFlightHours?: number;
+  /** @minimum 0 */
+  dailyMobHours?: number;
+  /** @minimum 0 */
+  dailyDemobHours?: number;
 }

@@ -95,6 +95,9 @@ export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
 export const DEFAULT_AVG_HOURS = 18;
 
 export interface QuoteAircraftSpec {
+  dailyFlightHours?: number;
+  dailyMobHours?: number;
+  dailyDemobHours?: number;
   aircraftId: number | null;
   aircraftName: string;
   weeksOnProject: number;
@@ -932,6 +935,9 @@ export async function resolveAircraftSpecs(
         aircraftName: r.aircraftName,
         weeksOnProject: r.weeksOnProject,
         avgHoursPerWeek: r.avgHoursPerWeek,
+        dailyFlightHours: r.dailyFlightHours,
+        dailyMobHours: r.dailyMobHours,
+        dailyDemobHours: r.dailyDemobHours,
       }));
   }
   return [await buildDefaultAircraftSpec(quote)];

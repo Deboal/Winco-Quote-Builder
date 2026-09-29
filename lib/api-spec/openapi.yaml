@@ -2239,6 +2239,9 @@ components:
         mobLinemanHours: { type: ["integer", "null"] }
         daysPerWeek: { type: integer }
         useDailyRate: { type: boolean }
+        dailyQuote: { type: boolean }
+        billableDays: { type: number, minimum: 0, exclusiveMinimum: true }
+        trailerCount: { type: integer, minimum: 0 }
         hoursPerDay: { type: ["integer", "null"] }
         showProjectTotal: { type: boolean }
         excludeAircraft: { type: boolean }
@@ -2294,6 +2297,9 @@ components:
         mobLinemanHours: { type: integer }
         daysPerWeek: { type: integer }
         useDailyRate: { type: boolean }
+        dailyQuote: { type: boolean }
+        billableDays: { type: number, minimum: 0, exclusiveMinimum: true }
+        trailerCount: { type: integer, minimum: 0 }
         hoursPerDay: { type: integer }
         excludeAircraft: { type: boolean }
     QuoteUpdate:
@@ -2333,6 +2339,9 @@ components:
         mobLinemanHours: { type: integer }
         daysPerWeek: { type: integer }
         useDailyRate: { type: boolean }
+        dailyQuote: { type: boolean }
+        billableDays: { type: number, minimum: 0, exclusiveMinimum: true }
+        trailerCount: { type: integer, minimum: 0 }
         hoursPerDay: { type: ["integer", "null"] }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: string }
@@ -2363,6 +2372,9 @@ components:
         aircraftName: { type: string }
         weeksOnProject: { type: number }
         avgHoursPerWeek: { type: number }
+        dailyFlightHours: { type: number, minimum: 0 }
+        dailyMobHours: { type: number, minimum: 0 }
+        dailyDemobHours: { type: number, minimum: 0 }
         sortOrder: { type: integer }
     QuoteAircraftInput:
       type: object
@@ -2372,6 +2384,9 @@ components:
         aircraftName: { type: string }
         weeksOnProject: { type: number }
         avgHoursPerWeek: { type: number }
+        dailyFlightHours: { type: number, minimum: 0 }
+        dailyMobHours: { type: number, minimum: 0 }
+        dailyDemobHours: { type: number, minimum: 0 }
     QuoteAircraftUpdate:
       type: object
       properties:
@@ -2379,6 +2394,9 @@ components:
         aircraftName: { type: string }
         weeksOnProject: { type: number }
         avgHoursPerWeek: { type: number }
+        dailyFlightHours: { type: number, minimum: 0 }
+        dailyMobHours: { type: number, minimum: 0 }
+        dailyDemobHours: { type: number, minimum: 0 }
     QuoteLineItem:
       type: object
       required: [id, quoteId, year, section, label, units, rate, extension, sortOrder, isCustom]
@@ -2542,6 +2560,7 @@ components:
       properties:
         year: { type: integer }
         weeks: { type: number }
+        days: { type: number }
         mobTotal: { type: number }
         weeklyTotal: { type: number }
         linemanTotal: { type: number }
@@ -2557,6 +2576,7 @@ components:
         quoteId: { type: integer }
         grandTotal: { type: number }
         projectWeeks: { type: number }
+        projectDays: { type: number }
         years:
           type: array
           items:

@@ -8,6 +8,7 @@ const UNIT_DISPLAY: Record<string, { word: string; plural: string; noun?: string
   mi:              { word: "mile",  plural: "miles",  noun: "Truck",    nounPlural: "Trucks" },
   day:             { word: "day",   plural: "days" },
   day_per_crew:    { word: "day",   plural: "days",   noun: "Crew",     nounPlural: "Crew" },
+  day_per_lineman: { word: "day", plural: "days", noun: "Lineman", nounPlural: "Linemen" },
   week:            { word: "week",  plural: "weeks" },
   week_per_lineman:{ word: "week",  plural: "weeks",  noun: "Lineman",  nounPlural: "Linemen" },
   each:            { word: "ea",    plural: "ea" },
@@ -50,10 +51,10 @@ function fmtTimeDistance(it: { timeDistance?: number | null; units: number; unit
   return `${tdStr} \u00d7 ${fmtCount(it.units)} ${pluralizeNoun(nounRaw, it.units)}`;
 }
 
-function buildDefaultDetails(scheduleStr: string): string[] {
+function buildDefaultDetails(scheduleStr: string, daily = false): string[] {
   return [
     "Estimate is based on the scope, aircraft, and schedule described above.",
-    `Rates assume ${scheduleStr} per week unless otherwise noted.`,
+    daily ? "Daily pricing uses the quoted billable days and aircraft hours." : `Rates assume ${scheduleStr} per week unless otherwise noted.`,
     "Mobilization and demobilization are billed once per project unless re-mobilization is required.",
   ];
 }
@@ -70,7 +71,8 @@ function scheduleStrFromPreview(preview: QuotePreview): string {
   return "5-10s";
 }
 
-function sectionFooterLabel(sec: { section: string; label: string }): string {
+function sectionFooterLabel(sec: { section: string; label: string }, daily = false): string {
+  if (daily) return "Estimated Total";
   if (sec.section === "weekly") {
     const m = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label ?? "");
     return `Estimated Weekly Total Assumes ${m?.[1] ?? "5-10s"}`;
@@ -87,6 +89,7 @@ const RATE_SUFFIX: Record<string, string> = {
   mi: "/mi",
   day: "/day",
   day_per_crew: "/day/ea",
+  day_per_lineman: "/day/ea",
   week: "/wk",
   week_per_lineman: "/wk/ea",
   each: "/ea",
@@ -98,8 +101,8 @@ function fmtRateWithSuffix(it: { rate: number; unit?: string | null }): string {
   return `${formatCurrency(it.rate)}${suffix}`;
 }
 
-function buildTerms(threshold: number): string[] {
-  return [
+function buildTerms(threshold: number, daily = false): string[] {
+  const terms = [
     "FAA permits are not guaranteed and are subject to state and federal approval.",
     "Aircraft performance subject to change based on temperature and elevation.",
     "Winco reserves the right to bill ground run time of aircraft at the discretion of the PIC or when requested by crew foreman.",
@@ -115,6 +118,10 @@ function buildTerms(threshold: number): string[] {
     "In the event the aircraft and crew preposition early to avoid weather or other delays, additional costs may be incurred but will be communicated at the time of incursion; if significant, a small contingency may be added to the estimate total.",
     "Estimate valid for 30 days from issuance; rates issued are confidential to the receiver.",
   ];
+  return daily
+    ? terms.filter((t) => !t.includes("7 day/week") && !t.includes("weekly minimum requirements"))
+        .map((t) => t.replace(" Winco is negotiable on weekly or monthly minimums as well.", ""))
+    : terms;
 }
 
 const DEFAULT_THRESHOLD = 350;
@@ -126,12 +133,14 @@ function dateRangeText(quote: Quote): string {
   return quote.dateRange ?? "";
 }
 
-function aircraftSummary(aircraft: QuoteAircraft[]): string {
+function aircraftSummary(aircraft: QuoteAircraft[], daily = false): string {
   if (!aircraft.length) return "";
   return aircraft
     .map(
       (a) =>
-        `${a.aircraftName} (${a.weeksOnProject} wks, ${a.avgHoursPerWeek} hr/wk)`,
+        daily
+          ? `${a.aircraftName} (${a.dailyFlightHours ?? 0} flight hours, ${a.dailyMobHours ?? 0} mob hours, ${a.dailyDemobHours ?? 0} demob hours)`
+          : `${a.aircraftName} (${a.weeksOnProject} wks, ${a.avgHoursPerWeek} hr/wk)`,
     )
     .join("; ");
 }
@@ -167,11 +176,15 @@ export function QuotePreviewDocument({
   showProjectTotal?: boolean;
 }) {
   const scheduleStr = scheduleStrFromPreview(preview);
-  const details = estimateDetails && estimateDetails.length ? estimateDetails : buildDefaultDetails(scheduleStr);
+  const daily = quote.dailyQuote ?? false;
+  const details = estimateDetails && estimateDetails.length ? estimateDetails : buildDefaultDetails(scheduleStr, daily);
   const threshold = termsThreshold ?? DEFAULT_THRESHOLD;
   const displayProjectTotal = showProjectTotal ?? true;
-  const terms = termsOverride && termsOverride.length ? termsOverride : buildTerms(threshold);
-  const aircraftText = aircraftSummary(aircraft) || quote.aircraftRequested || "";
+  const terms = termsOverride && termsOverride.length ? termsOverride : buildTerms(threshold, daily);
+  const aircraftText = aircraftSummary(aircraft, daily) || quote.aircraftRequested || "";
+  const yearDuration = (yr: QuotePreview["years"][number]) => daily
+    ? `${round2(yr.days ?? quote.billableDays ?? 1)} billable days`
+    : `${round2(yr.weeks ?? 1)} weeks on project`;
 
   return (
     <div className="bg-white text-[#212934] text-sm">
@@ -192,7 +205,7 @@ export function QuotePreviewDocument({
         <h2 className="text-2xl font-extrabold">
           {quote.startYear} PROJECT ESTIMATE
           <span className="ml-3 text-base font-semibold text-gray-500">
-            {round2(preview.projectWeeks ?? 1)} weeks on project
+            {daily ? `${round2(preview.projectDays ?? quote.billableDays ?? 1)} billable days` : `${round2(preview.projectWeeks ?? 1)} weeks on project`}
           </span>
         </h2>
 
@@ -249,7 +262,7 @@ export function QuotePreviewDocument({
             <div key={yr.year} className="space-y-2">
               <div className="bg-[#FCB033] text-[#212934] font-extrabold px-3 py-2 text-base tracking-wide">
                 {yr.year} PROJECT ESTIMATE
-                {displayProjectTotal ? ` — ${round2(yr.weeks ?? 1)} weeks on project` : ""}
+                {displayProjectTotal ? ` — ${yearDuration(yr)}` : ""}
               </div>
               {yr.sections.map((sec) =>
                 sec.section === "eu_rate" ? (
@@ -298,7 +311,7 @@ export function QuotePreviewDocument({
                         <td className="px-3 py-1.5 border border-gray-300 text-right">
                           {fmtTimeDistance(it)}
                         </td>
-                        <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(it.rate)}</td>
+                        <td className="px-3 py-1.5 border border-gray-300 text-right">{daily ? fmtRateWithSuffix(it) : formatCurrency(it.rate)}</td>
                         <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(it.extension)}</td>
                       </tr>
                     ))}
@@ -306,12 +319,12 @@ export function QuotePreviewDocument({
                   <tfoot>
                     <tr className="bg-gray-100 font-bold">
                       <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
-                        {sectionFooterLabel(sec)}
-                        {sec.section !== "mobdemob" ? " (per week)" : ""}
+                        {sectionFooterLabel(sec, daily)}
+                        {sec.section !== "mobdemob" && !daily ? " (per week)" : ""}
                       </td>
                       <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(sec.subtotal)}</td>
                     </tr>
-                    {sec.section !== "mobdemob" && displayProjectTotal && (
+                    {sec.section !== "mobdemob" && displayProjectTotal && !daily && (
                       <tr className="bg-gray-50 font-bold">
                         <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
                           × {round2(yr.weeks ?? 1)} weeks on project
@@ -331,7 +344,7 @@ export function QuotePreviewDocument({
                   <tfoot>
                     <tr className="bg-[#212934] text-white font-extrabold">
                       <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
-                        Estimated Project Total ({yr.year}, {round2(yr.weeks ?? 1)} wks)
+                        Estimated Project Total ({yr.year}, {daily ? yearDuration(yr) : `${round2(yr.weeks ?? 1)} wks`})
                       </td>
                       <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(yr.projectTotal)}</td>
                     </tr>

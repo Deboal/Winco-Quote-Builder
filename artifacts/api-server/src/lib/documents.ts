@@ -34,6 +34,7 @@ const UNIT_DISPLAY: Record<string, { word: string; plural: string; suffix: strin
   mi:              { word: "mile",  plural: "miles",  suffix: "/mi",     noun: "Truck",    nounPlural: "Trucks" },
   day:             { word: "day",   plural: "days",   suffix: "/day" },
   day_per_crew:    { word: "day",   plural: "days",   suffix: "/day/ea", noun: "Crew",     nounPlural: "Crew" },
+  day_per_lineman: { word: "day", plural: "days", suffix: "/day/ea", noun: "Lineman", nounPlural: "Linemen" },
   week:            { word: "week",  plural: "weeks",  suffix: "/wk" },
   week_per_lineman:{ word: "week",  plural: "weeks",  suffix: "/wk/ea",  noun: "Lineman",  nounPlural: "Linemen" },
   each:            { word: "ea",    plural: "ea",     suffix: "/ea" },
@@ -104,6 +105,7 @@ interface PreviewSection {
 }
 interface PreviewYear {
   year: number;
+  days?: number;
   weeks: number;
   mobTotal: number;
   weeklyTotal: number;
@@ -139,6 +141,24 @@ const TERMS = (threshold: number): string[] => [
   "In the event the aircraft and crew preposition early to avoid weather or other delays, additional costs may be incurred but will be communicated at the time of incursion; if significant, a small contingency may be added to the estimate total.",
   "Estimate valid for 30 days from issuance; rates issued are confidential to the receiver.",
 ];
+
+function defaultTerms(threshold: number, daily: boolean): string[] {
+  const terms = TERMS(threshold);
+  if (!daily) return terms;
+  return terms
+    .filter((t) => !t.includes("7 day/week") && !t.includes("weekly minimum requirements"))
+    .map((t) => t.replace(" Winco is negotiable on weekly or monthly minimums as well.", ""));
+}
+
+function durationText(quote: QuoteRow): string {
+  return quote.duration || (quote.dailyQuote ? `${quote.billableDays} billable days` : "");
+}
+
+function yearDuration(quote: QuoteRow, yr: PreviewYear): string {
+  return quote.dailyQuote
+    ? `${round2(yr.days ?? quote.billableDays ?? 1)} billable days`
+    : `${round2(yr.weeks)} weeks on project`;
+}
 
 function money(n: number): string {
   return n.toLocaleString("en-US", {
@@ -313,6 +333,9 @@ export interface DocAircraft {
   aircraftName: string;
   weeksOnProject: number;
   avgHoursPerWeek: number;
+  dailyFlightHours?: number;
+  dailyMobHours?: number;
+  dailyDemobHours?: number;
 }
 
 function dateRangeText(quote: QuoteRow): string {
@@ -322,12 +345,14 @@ function dateRangeText(quote: QuoteRow): string {
   return quote.dateRange ?? "";
 }
 
-function aircraftSummary(aircraft: DocAircraft[]): string {
+function aircraftSummary(aircraft: DocAircraft[], daily = false): string {
   if (!aircraft.length) return "";
   return aircraft
     .map(
       (a) =>
-        `${a.aircraftName} (${round2(a.weeksOnProject)} wks, ${round2(a.avgHoursPerWeek)} hr/wk)`,
+        daily
+          ? `${a.aircraftName} (${round2(a.dailyFlightHours ?? 0)} flight hours, ${round2(a.dailyMobHours ?? 0)} mob hours, ${round2(a.dailyDemobHours ?? 0)} demob hours)`
+          : `${a.aircraftName} (${round2(a.weeksOnProject)} wks, ${round2(a.avgHoursPerWeek)} hr/wk)`,
     )
     .join("; ");
 }
@@ -372,7 +397,9 @@ export function buildHtml(
           </table>`;
           }
           const footerLabel =
-            sec.section === "weekly"
+            quote.dailyQuote
+              ? "Estimated Total"
+              : sec.section === "weekly"
               ? `Estimated Weekly Total Assumes ${scheduleMatch?.[1] ?? "5-10s"}`
               : sec.section === "mobdemob"
                 ? "Estimated Total"
@@ -400,7 +427,7 @@ export function buildHtml(
                 ? yr.linemanTotal
                 : null;
           const extRow =
-            extended != null && quote.showProjectTotal
+            extended != null && quote.showProjectTotal && !quote.dailyQuote
               ? `<tr class="subtotal-ext"><td colspan="3">&times; ${round2(yr.weeks)} weeks on project</td><td class="num">$${money(extended)}</td></tr>`
               : "";
           return `
@@ -414,7 +441,7 @@ export function buildHtml(
             </thead>
             <tbody>${rows}</tbody>
             <tfoot>
-              <tr class="subtotal"><td colspan="3">${footerLabel} (per week)</td><td class="num">$${money(sec.subtotal)}</td></tr>
+              <tr class="subtotal"><td colspan="3">${footerLabel}${quote.dailyQuote ? "" : " (per week)"}</td><td class="num">$${money(sec.subtotal)}</td></tr>
               ${extRow}
             </tfoot>
           </table>`;
@@ -422,11 +449,11 @@ export function buildHtml(
         .join("");
       const projectTotalRow = quote.showProjectTotal
         ? `<table class="rate-table"><tfoot>
-          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)</td><td class="num">$${money(yr.projectTotal)}</td></tr>
+          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num">$${money(yr.projectTotal)}</td></tr>
         </tfoot></table>`
         : "";
       const bannerText = quote.showProjectTotal
-        ? `${yr.year} PROJECT ESTIMATE &mdash; ${round2(yr.weeks)} weeks on project`
+        ? `${yr.year} PROJECT ESTIMATE &mdash; ${yearDuration(quote, yr)}`
         : `${yr.year} PROJECT ESTIMATE`;
       return `
         <div class="year-banner">${bannerText}</div>
@@ -439,7 +466,7 @@ export function buildHtml(
     .map((d) => `<li>${escapeHtml(d)}</li>`)
     .join("");
 
-  const termsList = (termsOverride.length ? termsOverride : TERMS(threshold))
+  const termsList = (termsOverride.length ? termsOverride : defaultTerms(threshold, quote.dailyQuote))
     .map((t) => `<li>${escapeHtml(t)}</li>`)
     .join("");
 
@@ -506,9 +533,9 @@ export function buildHtml(
       <table class="meta-table" style="width:100%;">
         ${metaRow("Project", quote.project)}
         ${metaRow("Owner", quote.owner ?? "")}
-        ${quote.excludeAircraft ? "" : metaRow("Aircraft", quote.aircraftRequested || "")}
+        ${quote.excludeAircraft ? "" : metaRow("Aircraft", quote.dailyQuote ? aircraftSummary(aircraft, true) || quote.aircraftRequested || "" : quote.aircraftRequested || "")}
         ${metaRow("Date Range", dateRangeText(quote))}
-        ${metaRow("Duration", quote.duration ?? "")}
+        ${metaRow("Duration", durationText(quote))}
         ${metaRow("Work Procedure", quote.workProcedure ?? "")}
       </table>
 
@@ -631,9 +658,9 @@ export async function generateExcel(
     ["Owner", quote.owner ?? ""],
     ...(quote.excludeAircraft
       ? []
-      : ([["Aircraft", quote.aircraftRequested || ""]] as [string, string][])),
+      : ([["Aircraft", quote.dailyQuote ? aircraftSummary(aircraft, true) || quote.aircraftRequested || "" : quote.aircraftRequested || ""]] as [string, string][])),
     ["Date Range", dateRangeText(quote)],
-    ["Duration", quote.duration ?? ""],
+    ["Duration", durationText(quote)],
     ["Work Procedure", quote.workProcedure ?? ""],
   ];
   for (const [k, v] of meta) {
@@ -660,7 +687,7 @@ export async function generateExcel(
   for (const yr of preview.years) {
     const banner = ws.getCell(`A${r}`);
     banner.value = quote.showProjectTotal
-      ? `${yr.year} PROJECT ESTIMATE — ${round2(yr.weeks)} weeks on project`
+      ? `${yr.year} PROJECT ESTIMATE — ${yearDuration(quote, yr)}`
       : `${yr.year} PROJECT ESTIMATE`;
     banner.font = { bold: true, size: 13, color: { argb: CHARCOAL } };
     banner.fill = fill(GOLD);
@@ -718,14 +745,16 @@ export async function generateExcel(
       }
       const scheduleMatchXl = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label);
       const footLabel =
-        sec.section === "weekly"
+        quote.dailyQuote
+          ? "Estimated Total"
+          : sec.section === "weekly"
           ? `Estimated Weekly Total Assumes ${scheduleMatchXl?.[1] ?? "5-10s"}`
           : sec.section === "mobdemob"
             ? "Estimated Total"
             : scheduleMatchXl
               ? `Estimated Weekly Total Assumes ${scheduleMatchXl[1]}`
               : "Lineman Crew Total";
-      const isPerWeek = sec.section === "weekly" || sec.section === "lineman";
+      const isPerWeek = !quote.dailyQuote && (sec.section === "weekly" || sec.section === "lineman");
       ws.getCell(r, 1).value = isPerWeek ? `${footLabel} (per week)` : footLabel;
       ws.getCell(r, 1).font = { bold: true };
       ws.mergeCells(r, 1, r, 3);
@@ -749,7 +778,7 @@ export async function generateExcel(
     }
     if (quote.showProjectTotal) {
       const pt = ws.getCell(r, 1);
-      pt.value = `Estimated Project Total (${yr.year}, ${round2(yr.weeks)} wks)`;
+      pt.value = `Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})`;
       pt.font = { bold: true, color: { argb: "FFFFFFFF" } };
       pt.fill = fill(CHARCOAL);
       ws.mergeCells(r, 1, r, 3);
@@ -762,7 +791,7 @@ export async function generateExcel(
     r += 1;
   }
 
-  const termsList = termsOverride.length ? termsOverride : TERMS(threshold);
+  const termsList = termsOverride.length ? termsOverride : defaultTerms(threshold, quote.dailyQuote);
   ws.getCell(`A${r}`).value = "Terms & Conditions";
   ws.getCell(`A${r}`).font = { bold: true, size: 12 };
   r += 1;

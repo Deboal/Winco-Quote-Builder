@@ -22,6 +22,7 @@ import { eq, inArray, and, ne } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "./auth";
 import { DEFAULT_OT_CONFIG, DEFAULT_AVG_HOURS } from "./pricing";
 import { logger } from "./logger";
+import { DAILY_RATE_ITEMS, DAILY_WORKBOOK_RATES } from "./dailyRates";
 
 // Legacy aircraft that Winco does not operate. They were seeded before the
 // fleet was restricted to MD500/530 and must be removed from existing
@@ -310,8 +311,9 @@ const RATE_ITEMS: {
   { itemKey: "ac_hourly", label: "AC Hourly", section: "weekly", unit: "per_hour", minNote: "18 hr/week minimum" },
   { itemKey: "lineman_dt", label: "Lineman DT", section: "weekly", unit: "per_hour", derivedRule: "lineman_dt = lineman_st x 2", derivedFromKey: "lineman_st", derivedOp: "multiply", derivedFactor: 2 },
   { itemKey: "trailer_wk", label: "Trailer & Tooling", section: "weekly", unit: "per_week" },
-  { itemKey: "trailer_day", label: "Trailer / Day", section: "weekly", unit: "per_day", derivedRule: "trailer_day = trailer_wk / 7", derivedFromKey: "trailer_wk", derivedOp: "divide", derivedFactor: 7 },
+  { itemKey: "trailer_day", label: "Trailer / Day", section: "weekly", unit: "per_day" },
   { itemKey: "linemen_6_10", label: "Linemen 6-10", section: "weekly", unit: "per_week_per_lineman", derivedRule: "linemen_6_10 = lineman_st x 80", derivedFromKey: "lineman_st", derivedOp: "multiply", derivedFactor: 80 },
+  ...DAILY_RATE_ITEMS,
 ];
 
 // rows: year then values matching RATE_ITEMS order
@@ -519,12 +521,22 @@ export async function seedIfEmpty(): Promise<void> {
   const valueRows: { scheduleItemId: number; year: number; rate: number }[] = [];
   for (const row of RATE_ROWS) {
     const year = row[0];
-    for (let i = 0; i < RATE_ITEMS.length; i++) {
+    for (let i = 0; i < 10; i++) {
       valueRows.push({
         scheduleItemId: itemRows[i].id,
         year,
-        rate: row[i + 1],
+        // New databases get the precise workbook trailer daily cell. Existing
+        // databases are only backfilled (never overwritten) by the migration.
+        rate: RATE_ITEMS[i].itemKey === "trailer_day"
+          ? DAILY_WORKBOOK_RATES.find((r) => r.year === year)?.trailer_day ?? row[i + 1]
+          : row[i + 1],
       });
+    }
+  }
+  for (const row of DAILY_WORKBOOK_RATES) {
+    for (const key of ["ac_blended_hourly", "lineman_day"] as const) {
+      const item = itemRows.find((it) => it.itemKey === key);
+      if (item) valueRows.push({ scheduleItemId: item.id, year: row.year, rate: row[key] });
     }
   }
   await db.insert(rateScheduleValuesTable).values(valueRows);

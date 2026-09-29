@@ -795,14 +795,16 @@ export default function QuoteWorkspace() {
                 quote={quote}
                 quoteId={quoteId}
                 aircraft={aircraft}
-                onSaved={() =>
-                  queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) })
-                }
+                onSaved={() => {
+                  queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
+                  queryClient.invalidateQueries({ queryKey: ["preview", quoteId] });
+                }}
               />
             </TabsContent>
 
             <TabsContent value="lines" className="space-y-6">
               <LineItemsTab
+                yearDays={preview?.years.map((year) => ({ year: year.year, days: year.days }))}
                 quote={quote}
                 quoteId={quoteId}
                 lineItems={lineItems}
@@ -817,7 +819,7 @@ export default function QuoteWorkspace() {
             </TabsContent>
 
             <TabsContent value="crew" className="space-y-6">
-              <CrewTab
+              {quote.dailyQuote ? <Alert><AlertTitle>Daily labor</AlertTitle><AlertDescription>Set Lineman Count and Billable Days in Pricing, then auto-generate lines. Daily labor uses count × days × the applicable daily rate; the weekly union crew builder is not used for daily quotes.</AlertDescription></Alert> : <CrewTab
                 quote={quote}
                 quoteId={quoteId}
                 lineman={lineman}
@@ -825,7 +827,7 @@ export default function QuoteWorkspace() {
                   queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
                   queryClient.invalidateQueries({ queryKey: ["preview", quoteId] });
                 }}
-              />
+              />}
             </TabsContent>
 
             <TabsContent value="preview" className="space-y-6">
@@ -890,11 +892,11 @@ export default function QuoteWorkspace() {
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="project_total">Full project total</SelectItem>
-                            <SelectItem value="weekly_indicative">Per-week (indicative)</SelectItem>
+                            <SelectItem value="weekly_indicative">{quote.dailyQuote ? "Daily rates (no project total)" : "Per-week (indicative)"}</SelectItem>
                           </SelectContent>
                         </Select>
                         <p className="text-xs text-muted-foreground">
-                          {(quote.quoteType ?? "project_total") === "weekly_indicative"
+                          {quote.dailyQuote ? (quote.quoteType === "weekly_indicative" ? "Daily and hourly rates without a project total." : "Full quoted quantities and project totals, without week multipliers.") : (quote.quoteType ?? "project_total") === "weekly_indicative"
                             ? "Shows an indicative weekly cost only — no project subtotal or grand total."
                             : "Shows extended weekly costs, a per-year project subtotal, and a grand total."}
                         </p>
@@ -902,6 +904,7 @@ export default function QuoteWorkspace() {
                     </CardContent>
                   </Card>
                   <EstimateTermsEditor
+                    dailyQuote={quote.dailyQuote ?? false}
                     key={quote.id}
                     quoteId={quoteId}
                     estimateDetails={quoteDetail.estimateDetails}
@@ -1010,8 +1013,8 @@ function parsedThresholdForPlaceholder(threshold: string): number {
     : DEFAULT_PER_DIEM_THRESHOLD;
 }
 
-function buildDefaultTerms(threshold: number): string[] {
-  return [
+function buildDefaultTerms(threshold: number, dailyQuote = false): string[] {
+  const terms = [
     "FAA permits are not guaranteed and are subject to state and federal approval.",
     "Aircraft performance subject to change based on temperature and elevation.",
     "Winco reserves the right to bill ground run time of aircraft at the discretion of the PIC or when requested by crew foreman.",
@@ -1027,15 +1030,18 @@ function buildDefaultTerms(threshold: number): string[] {
     "In the event the aircraft and crew preposition early to avoid weather or other delays, additional costs may be incurred but will be communicated at the time of incursion; if significant, a small contingency may be added to the estimate total.",
     "Estimate valid for 30 days from issuance; rates issued are confidential to the receiver.",
   ];
+  return dailyQuote ? terms.filter((term) => !term.includes("7 day/week") && !term.includes("weekly minimum requirements")).map((term) => term.startsWith("Aircraft may require") ? "Aircraft may require a 2-hour daily minimum on project." : term) : terms;
 }
 
 function EstimateTermsEditor({
+  dailyQuote,
   quoteId,
   estimateDetails,
   termsThreshold,
   termsOverride,
   onSaved,
 }: {
+  dailyQuote: boolean;
   quoteId: number;
   estimateDetails?: string[];
   termsThreshold?: number | null;
@@ -1090,11 +1096,12 @@ function EstimateTermsEditor({
 
   const defaultTermsPlaceholder = buildDefaultTerms(
     parsedThresholdForPlaceholder(threshold),
+    dailyQuote,
   ).join("\n");
 
   function loadDefaultTerms() {
     setTerms(
-      buildDefaultTerms(parsedThresholdForPlaceholder(threshold)).join("\n"),
+      buildDefaultTerms(parsedThresholdForPlaceholder(threshold), dailyQuote).join("\n"),
     );
   }
 
@@ -1114,7 +1121,7 @@ function EstimateTermsEditor({
             rows={6}
             value={details}
             onChange={(e) => setDetails(e.target.value)}
-            placeholder={DEFAULT_ESTIMATE_DETAILS.join("\n")}
+            placeholder={dailyQuote ? "Pricing uses explicit billable days and total quoted flight, mobilization and demobilization hours.\nDaily labor and trailers are priced by count × billable days." : DEFAULT_ESTIMATE_DETAILS.join("\n")}
           />
           <p className="text-xs text-muted-foreground">One bullet per line. Blank lines are ignored; leave empty to use the standard bullets.</p>
         </div>
@@ -1520,6 +1527,7 @@ const UNIT_OPTIONS: { value: string; label: string }[] = [
 ];
 
 function LineItemsTab({
+  yearDays,
   quote,
   quoteId,
   lineItems,
@@ -1528,6 +1536,7 @@ function LineItemsTab({
   warnings,
   onChanged,
 }: {
+  yearDays?: { year: number; days?: number }[];
   quote: Quote;
   quoteId: number;
   lineItems: QuoteLineItem[];
@@ -1538,7 +1547,7 @@ function LineItemsTab({
 }) {
   const projectWeeks =
     quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1;
-  const grandTotal = lineItems.reduce((sum, l) => sum + effExt(l), 0);
+  const grandTotal = lineItems.reduce((sum, l) => sum + effExt(l, quote.dailyQuote), 0);
 
   return (
     <Card>
@@ -1590,11 +1599,11 @@ function LineItemsTab({
         {lineItems.length > 0 && (
           <Alert className="mb-6 border-primary/40 bg-amber-50/60">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Weeks on project: {round2(projectWeeks)}</AlertTitle>
+            <AlertTitle>{quote.dailyQuote ? `Billable days: ${quote.billableDays}` : `Weeks on project: ${round2(projectWeeks)}`}</AlertTitle>
             <AlertDescription>
-              Mobilization lines are billed once. Every other line is a per-week
+              {quote.dailyQuote ? "Daily quantities include the full quoted duration. Aircraft hours are total hours; no week multiplier or flight-hour minimum is added." : <>Mobilization lines are billed once. Every other line is a per-week
               amount multiplied by its Weeks value, so per-year and project totals
-              reflect the full duration.
+              reflect the full duration.</>}
             </AlertDescription>
           </Alert>
         )}
@@ -1602,13 +1611,16 @@ function LineItemsTab({
           {Array.from({ length: quote.numYears }).map((_, i) => {
             const year = quote.startYear + i;
             const yearItems = lineItems.filter((l) => l.year === year);
-            const yearTotal = yearItems.reduce((sum, l) => sum + effExt(l), 0);
+            const yearTotal = yearItems.reduce((sum, l) => sum + effExt(l, quote.dailyQuote), 0);
             const nonMob = yearItems
               .filter((l) => l.section !== "mobdemob")
               .map((l) => normWeeks(l.weeks));
             const yearWeeks = nonMob.length ? Math.max(...nonMob) : projectWeeks;
             return (
               <YearLineItems
+                dailyQuote={quote.dailyQuote ?? false}
+                billableDays={yearDays?.find((entry) => entry.year === year)?.days}
+                ratesOnly={!!quote.dailyQuote && quote.quoteType === "weekly_indicative"}
                 key={year}
                 year={year}
                 items={yearItems}
@@ -1619,10 +1631,10 @@ function LineItemsTab({
               />
             );
           })}
-          <div className="bg-gray-900 text-white p-4 rounded-lg flex justify-between items-center shadow-md">
+          {!(quote.dailyQuote && quote.quoteType === "weekly_indicative") && <div className="bg-gray-900 text-white p-4 rounded-lg flex justify-between items-center shadow-md">
             <span className="text-lg font-bold">Grand Total</span>
             <span className="text-2xl font-bold text-primary">{formatCurrency(grandTotal)}</span>
-          </div>
+          </div>}
         </div>
       </CardContent>
     </Card>
@@ -1630,6 +1642,9 @@ function LineItemsTab({
 }
 
 function YearLineItems({
+  dailyQuote,
+  billableDays,
+  ratesOnly,
   year,
   items,
   quoteId,
@@ -1637,6 +1652,9 @@ function YearLineItems({
   yearWeeks,
   onChanged,
 }: {
+  dailyQuote: boolean;
+  billableDays?: number;
+  ratesOnly: boolean;
   year: number;
   items: QuoteLineItem[];
   quoteId: number;
@@ -1681,12 +1699,12 @@ function YearLineItems({
         <span>
           Year {year}
           <span className="ml-2 text-muted-foreground font-normal">
-            ({round2(yearWeeks)} wks)
+            ({dailyQuote ? (billableDays == null ? "daily quantities" : `${round2(billableDays)} days`) : `${round2(yearWeeks)} wks`})
           </span>
         </span>
         <div className="flex items-center gap-4">
           <span className="text-muted-foreground">
-            {items.length} items · {formatCurrency(yearTotal)}
+            {items.length} items{!ratesOnly && ` · ${formatCurrency(yearTotal)}`}
           </span>
           <Button size="sm" variant="outline" className="h-7" onClick={() => setAdding((v) => !v)}>
             <Plus className="w-3 h-3 mr-1" /> Add Line Item
@@ -1703,7 +1721,7 @@ function YearLineItems({
               <th className="px-2 py-2 text-right w-20">Units</th>
               <th className="px-2 py-2 text-right w-28">Rate</th>
               <th className="px-2 py-2 text-left w-36">Unit</th>
-              <th className="px-2 py-2 text-right w-20">Weeks</th>
+              <th className="px-2 py-2 text-right w-20">{dailyQuote ? "Basis" : "Weeks"}</th>
               <th className="px-4 py-2 text-right w-32">Extension</th>
               <th className="px-2 py-2 text-right w-24">Actions</th>
             </tr>
@@ -1717,6 +1735,7 @@ function YearLineItems({
           >
             {order.map((item) => (
               <LineItemRow
+                dailyQuote={dailyQuote}
                 key={item.id}
                 item={item}
                 onChanged={onChanged}
@@ -1725,6 +1744,7 @@ function YearLineItems({
             ))}
             {adding && (
               <AddLineItemRow
+                dailyQuote={dailyQuote}
                 quoteId={quoteId}
                 year={year}
                 onDone={() => setAdding(false)}
@@ -1746,10 +1766,12 @@ function YearLineItems({
 }
 
 function LineItemRow({
+  dailyQuote,
   item,
   onChanged,
   onDragPersist,
 }: {
+  dailyQuote: boolean;
   item: QuoteLineItem;
   onChanged: () => void;
   onDragPersist: () => void;
@@ -1765,7 +1787,7 @@ function LineItemRow({
   const [unit, setUnit] = useState(item.unit ?? UNIT_NONE);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const isMob = item.section === "mobdemob";
+  const isMob = dailyQuote || item.section === "mobdemob";
   const td = parseFloat(timeDistance) || 0;
   const u = parseFloat(units) || 0;
   const r = parseFloat(rate) || 0;
@@ -1879,7 +1901,7 @@ function LineItemRow({
       </td>
       <td className="px-2 py-1">
         {isMob ? (
-          <div className="h-8 flex items-center justify-end pr-2 text-muted-foreground" title="Mobilization is billed once">
+          <div className="h-8 flex items-center justify-end pr-2 text-muted-foreground" title={dailyQuote ? "Full quoted quantity; no weeks multiplier" : "Mobilization is billed once"}>
             —
           </div>
         ) : (
@@ -1951,11 +1973,13 @@ function LineItemRow({
 }
 
 function AddLineItemRow({
+  dailyQuote,
   quoteId,
   year,
   onDone,
   onChanged,
 }: {
+  dailyQuote: boolean;
   quoteId: number;
   year: number;
   onDone: () => void;
@@ -2013,9 +2037,9 @@ function AddLineItemRow({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {SECTION_OPTIONS.map((o) => (
+                {SECTION_OPTIONS.filter((o) => !dailyQuote || o.value === "weekly" || o.value === "mobdemob").map((o) => (
                   <SelectItem key={o.value} value={o.value}>
-                    {o.label}
+                    {dailyQuote && o.value === "weekly" ? "Daily" : o.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -2078,8 +2102,8 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 // Effective contribution of a line to project totals: mobilization is one-time
 // (never multiplied by weeks); every other line is its per-week base extension
 // multiplied by its own `weeks` factor exactly once.
-function effExt(l: QuoteLineItem): number {
-  return l.section === "mobdemob" ? l.extension : l.extension * normWeeks(l.weeks);
+function effExt(l: QuoteLineItem, dailyQuote = false): number {
+  return dailyQuote || l.section === "mobdemob" ? l.extension : l.extension * normWeeks(l.weeks);
 }
 
 function derivedWeeks(startDate: string, endDate: string): number | null {
@@ -2117,6 +2141,9 @@ function PricingConfigTab({
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
 
   const [pricingPath, setPricingPath] = useState(quote.pricingPath);
+  const [dailyQuote, setDailyQuote] = useState(quote.dailyQuote ?? false);
+  const [billableDays, setBillableDays] = useState(String(quote.billableDays ?? 1));
+  const [trailerCount, setTrailerCount] = useState(String(quote.trailerCount ?? 1));
   const [rateSetId, setRateSetId] = useState<number | null>(quote.rateSetId ?? null);
   const [startDate, setStartDate] = useState(quote.startDate ?? "");
   const [endDate, setEndDate] = useState(quote.endDate ?? "");
@@ -2175,10 +2202,14 @@ function PricingConfigTab({
       | {
           startDate: null;
           endDate: null;
-          weeksOnProject: number;
+          weeksOnProject?: number;
           startYear: number;
           numYears: number;
         };
+    if (dailyQuote && (!(Number(billableDays) > 0) || !Number.isFinite(Number(billableDays)) || !Number.isInteger(Number(trailerCount)) || Number(trailerCount) < 0)) {
+      toast({ title: "Enter positive billable days and a nonnegative whole trailer count", variant: "destructive" });
+      return;
+    }
     if (scheduleMode === "dates") {
       if (!startDate || !endDate) {
         toast({ title: "Start and end dates are required", variant: "destructive" });
@@ -2191,7 +2222,7 @@ function PricingConfigTab({
       schedule = { startDate, endDate };
     } else {
       const w = parseFloat(weeksOnProject);
-      if (!(w > 0)) {
+      if (!dailyQuote && !(w > 0)) {
         toast({
           title: "Enter the estimated weeks on project (greater than 0)",
           variant: "destructive",
@@ -2206,7 +2237,7 @@ function PricingConfigTab({
       schedule = {
         startDate: null,
         endDate: null,
-        weeksOnProject: w,
+        ...(dailyQuote ? {} : { weeksOnProject: w }),
         startYear: sy,
         numYears: Math.max(1, parseInt(numYears, 10) || 1),
       };
@@ -2216,6 +2247,9 @@ function PricingConfigTab({
         id: quoteId,
         data: {
           pricingPath,
+          dailyQuote,
+          billableDays: Number(billableDays),
+          trailerCount: Number(trailerCount),
           rateSetId: isExclusiveUse ? null : rateSetId,
           euWeeklyRate:
             euWeeklyRate.trim() === "" ? null : parseFloat(euWeeklyRate) || null,
@@ -2230,7 +2264,7 @@ function PricingConfigTab({
             hoursPerDay.trim() === ""
               ? null
               : Math.max(1, parseInt(hoursPerDay, 10) || 10),
-          useDailyRate,
+          useDailyRate: dailyQuote ? false : useDailyRate,
           ...(showMarginTier && effectiveTierId != null
             ? { marginTierId: effectiveTierId }
             : {}),
@@ -2251,6 +2285,22 @@ function PricingConfigTab({
           <CardDescription>Configure how this quote is priced.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="flex items-center justify-between rounded-md border p-3">
+            <div><Label htmlFor="daily-quote">Daily quote</Label><p className="text-xs text-muted-foreground">Explicit days and total aircraft hours; standard pricing only. Save before editing aircraft or regenerating lines.</p></div>
+            <Switch id="daily-quote" data-testid="switch-daily-quote" checked={dailyQuote} onCheckedChange={(checked) => {
+              setDailyQuote(checked);
+              if (checked) {
+                setPricingPath("standard");
+                if (selectedSet?.pricingPath !== "standard") setRateSetId(null);
+                setUseDailyRate(false);
+                if (!startDate || !endDate) setScheduleMode("weeks");
+              }
+            }} />
+          </div>
+          {dailyQuote && <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2"><Label htmlFor="billable-days">Billable Days</Label><Input id="billable-days" data-testid="input-billable-days" type="number" min={0} step="any" value={billableDays} onChange={(e) => setBillableDays(e.target.value)} /><p className="text-xs text-muted-foreground">Days and flight hours split by calendar-date shares across years, or evenly without dates. Aircraft mobilizes in the first year and demobilizes in the last.</p></div>
+            <div className="space-y-2"><Label htmlFor="trailer-count">Trailer Count</Label><Input id="trailer-count" data-testid="input-trailer-count" type="number" min={0} step={1} value={trailerCount} onChange={(e) => setTrailerCount(e.target.value)} /></div>
+          </div>}
           <div className="space-y-2">
             <Label>Rate Set</Label>
             <Select
@@ -2270,7 +2320,7 @@ function PricingConfigTab({
               <SelectContent>
                 <SelectItem value="none">— Manual (use pricing path below) —</SelectItem>
                 {activeRateSets.map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)}>
+                  <SelectItem key={s.id} value={String(s.id)} disabled={dailyQuote && s.pricingPath !== "standard"}>
                     {s.name}
                     {s.isDefault ? " (default)" : ""}
                   </SelectItem>
@@ -2291,7 +2341,7 @@ function PricingConfigTab({
               <Select
                 value={pricingPath}
                 onValueChange={(v) => setPricingPath(v as Quote["pricingPath"])}
-                disabled={selectedSet != null}
+                disabled={selectedSet != null || dailyQuote}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -2321,7 +2371,7 @@ function PricingConfigTab({
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="dates">Set start &amp; end dates</SelectItem>
-                  <SelectItem value="weeks">Estimate weeks + years</SelectItem>
+                  <SelectItem value="weeks">{dailyQuote ? "Quoted days + years (no dates)" : "Estimate weeks + years"}</SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
@@ -2351,7 +2401,7 @@ function PricingConfigTab({
                 <div className="space-y-2">
                   <Label>Derived Duration</Label>
                   <p className="text-sm text-muted-foreground pt-2">
-                    {weeks != null
+                    {dailyQuote ? `${billableDays} explicit billable days; dates determine pricing years only.` : weeks != null
                       ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"}; pricing years derived automatically.`
                       : "Set valid dates to derive project weeks."}
                   </p>
@@ -2359,7 +2409,7 @@ function PricingConfigTab({
               </>
             ) : (
               <>
-                <div className="space-y-2">
+                {!dailyQuote && <div className="space-y-2">
                   <Label htmlFor="weeks-on-project-input">Weeks on Project</Label>
                   <Input
                     id="weeks-on-project-input"
@@ -2373,7 +2423,7 @@ function PricingConfigTab({
                   <p className="text-xs text-muted-foreground">
                     Total weeks; split evenly across the years.
                   </p>
-                </div>
+                </div>}
                 <div className="space-y-2">
                   <Label htmlFor="start-year-input">Start Year</Label>
                   <Input
@@ -2435,7 +2485,7 @@ function PricingConfigTab({
                   onChange={(e) => setLinemanCount(e.target.value)}
                   className="h-8"
                 />
-                <p className="text-xs text-muted-foreground">Travel &amp; weekly wages</p>
+                <p className="text-xs text-muted-foreground">{dailyQuote ? "Travel & daily labor" : "Travel & weekly wages"}</p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="truck-count-input">Truck Count</Label>
@@ -2449,7 +2499,7 @@ function PricingConfigTab({
                 />
                 <p className="text-xs text-muted-foreground">Mob/demob &amp; onsite mileage</p>
               </div>
-              <div className="space-y-1.5">
+              {!dailyQuote && <div className="space-y-1.5">
                 <Label htmlFor="days-per-week-input">Days Per Week</Label>
                 <Input
                   id="days-per-week-input"
@@ -2461,8 +2511,8 @@ function PricingConfigTab({
                   className="h-8"
                 />
                 <p className="text-xs text-muted-foreground">Onsite truck mileage</p>
-              </div>
-              <div className="space-y-1.5">
+              </div>}
+              {!dailyQuote && <div className="space-y-1.5">
                 <Label htmlFor="hours-per-day-input">Hours Per Day</Label>
                 <Input
                   id="hours-per-day-input"
@@ -2477,9 +2527,9 @@ function PricingConfigTab({
                 <p className="text-xs text-muted-foreground">
                   Weekly-rate "Assumes N-Ms" label
                 </p>
-              </div>
+              </div>}
             </div>
-            <div className="flex items-start justify-between gap-4 rounded-md border bg-white p-3">
+            {!dailyQuote && <div className="flex items-start justify-between gap-4 rounded-md border bg-white p-3">
               <div className="space-y-0.5">
                 <Label htmlFor="use-daily-rate-switch">Use Daily Aircraft Rate</Label>
                 <p className="text-xs text-muted-foreground">
@@ -2493,7 +2543,7 @@ function PricingConfigTab({
                 checked={useDailyRate}
                 onCheckedChange={setUseDailyRate}
               />
-            </div>
+            </div>}
           </div>
 
           {isExclusiveUse && (
@@ -2576,6 +2626,7 @@ function PricingConfigTab({
 
       {!quote.excludeAircraft && (
         <AircraftManager
+          dailyQuote={quote.dailyQuote ?? false}
           quoteId={quoteId}
           quoteAircraft={aircraft}
           pricingPath={quote.pricingPath}
@@ -2630,11 +2681,13 @@ function FlightHoursInput({
 }
 
 function AircraftManager({
+  dailyQuote,
   quoteId,
   quoteAircraft,
   pricingPath,
   onChanged,
 }: {
+  dailyQuote: boolean;
   quoteId: number;
   quoteAircraft: QuoteAircraft[];
   pricingPath: string;
@@ -2662,6 +2715,7 @@ function AircraftManager({
   const [selectedName, setSelectedName] = useState<string>("");
   const [weeks, setWeeks] = useState("1");
   const [avgHours, setAvgHours] = useState("18");
+  const [dailyHours, setDailyHours] = useState({ dailyFlightHours: 0, dailyMobHours: 0, dailyDemobHours: 0 });
 
   // Default the add-aircraft selector to MD500/530 (or the first catalog
   // aircraft) once the catalog loads, so the common choice is pre-selected.
@@ -2678,6 +2732,7 @@ function AircraftManager({
       return;
     }
     const cat = catalog.find((a) => a.name === selectedName);
+    if (dailyQuote && !validDailyHours(dailyHours)) return;
     try {
       await addAircraft.mutateAsync({
         id: quoteId,
@@ -2686,12 +2741,14 @@ function AircraftManager({
           aircraftName: selectedName,
           weeksOnProject: parseFloat(weeks) || 0,
           avgHoursPerWeek: parseFloat(avgHours) || 0,
+          ...(dailyQuote ? dailyHours : {}),
         },
       });
       setAdding(false);
       setSelectedName("");
       setWeeks("1");
       setAvgHours("18");
+      setDailyHours({ dailyFlightHours: 0, dailyMobHours: 0, dailyDemobHours: 0 });
       onChanged();
       toast({ title: "Aircraft added" });
     } catch {
@@ -2705,7 +2762,7 @@ function AircraftManager({
         <div>
           <CardTitle>Aircraft</CardTitle>
           <CardDescription>
-            Each aircraft generates per-year flight-hour and weekly lines when you auto-generate.
+            {dailyQuote ? "Enter total hours over the quote, not hours per day. Flight, mob and demob use the same blended hourly rate; no booking minimum is added." : "Each aircraft generates per-year flight-hour and weekly lines when you auto-generate."}
           </CardDescription>
         </div>
         <Button size="sm" variant="outline" onClick={() => setAdding((v) => !v)}>
@@ -2718,14 +2775,15 @@ function AircraftManager({
             <thead className="border-b">
               <tr>
                 <th className="px-2 py-2 text-left">Aircraft</th>
-                <th className="px-2 py-2 text-right w-32">Weeks</th>
-                <th className="px-2 py-2 text-right w-40">Avg Hrs / Week</th>
+                {dailyQuote ? <th className="px-2 py-2 text-left" colSpan={2}>Total Flight / Mob / Demob Hours</th> : <><th className="px-2 py-2 text-right w-32">Weeks</th>
+                <th className="px-2 py-2 text-right w-40">Avg Hrs / Week</th></>}
                 <th className="px-2 py-2 text-right w-24">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {quoteAircraft.map((a) => (
                 <AircraftRow
+                  dailyQuote={dailyQuote}
                   key={a.id}
                   row={a}
                   priceIssue={aircraftPriceIssue(a)}
@@ -2760,7 +2818,7 @@ function AircraftManager({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            {dailyQuote ? <div className="col-span-4"><DailyHoursFields id="new" value={dailyHours} onChange={setDailyHours} /></div> : <><div className="space-y-2">
               <Label>Weeks</Label>
               <Input
                 type="number"
@@ -2772,7 +2830,7 @@ function AircraftManager({
             <div className="space-y-2">
               <Label>Avg Hrs / Week</Label>
               <FlightHoursInput value={avgHours} onChange={setAvgHours} />
-            </div>
+            </div></>}
             <div className="col-span-4 flex gap-2">
               <Button size="sm" onClick={handleAdd} disabled={addAircraft.isPending}>
                 {addAircraft.isPending ? (
@@ -2794,10 +2852,12 @@ function AircraftManager({
 }
 
 function AircraftRow({
+  dailyQuote,
   row,
   priceIssue,
   onChanged,
 }: {
+  dailyQuote: boolean;
   row: QuoteAircraft;
   priceIssue: string | null;
   onChanged: () => void;
@@ -2806,17 +2866,25 @@ function AircraftRow({
   const deleteAircraft = useDeleteQuoteAircraft();
   const [weeks, setWeeks] = useState(String(row.weeksOnProject));
   const [avgHours, setAvgHours] = useState(String(row.avgHoursPerWeek));
+  const [dailyHours, setDailyHours] = useState({
+    dailyFlightHours: row.dailyFlightHours ?? 0,
+    dailyMobHours: row.dailyMobHours ?? 0,
+    dailyDemobHours: row.dailyDemobHours ?? 0,
+  });
 
   const dirty =
-    weeks !== String(row.weeksOnProject) || avgHours !== String(row.avgHoursPerWeek);
+    weeks !== String(row.weeksOnProject) || avgHours !== String(row.avgHoursPerWeek) ||
+    (dailyQuote && (dailyHours.dailyFlightHours !== (row.dailyFlightHours ?? 0) || dailyHours.dailyMobHours !== (row.dailyMobHours ?? 0) || dailyHours.dailyDemobHours !== (row.dailyDemobHours ?? 0)));
 
   const handleSave = async () => {
+    if (dailyQuote && !validDailyHours(dailyHours)) return;
     try {
       await updateAircraft.mutateAsync({
         id: row.id,
         data: {
           weeksOnProject: parseFloat(weeks) || 0,
           avgHoursPerWeek: parseFloat(avgHours) || 0,
+          ...(dailyQuote ? dailyHours : {}),
         },
       });
       onChanged();
@@ -2849,7 +2917,7 @@ function AircraftRow({
           )}
         </div>
       </td>
-      <td className="px-2 py-2 text-right">
+      {dailyQuote ? <td colSpan={2} className="px-2 py-2"><DailyHoursFields id={String(row.id)} value={dailyHours} onChange={setDailyHours} /></td> : <><td className="px-2 py-2 text-right">
         <Input
           type="number"
           step="0.01"
@@ -2860,7 +2928,7 @@ function AircraftRow({
       </td>
       <td className="px-2 py-2 text-right">
         <FlightHoursInput value={avgHours} onChange={setAvgHours} />
-      </td>
+      </td></>}
       <td className="px-2 py-2 text-right">
         <div className="flex justify-end gap-1">
           {dirty && (
@@ -2887,4 +2955,23 @@ function AircraftRow({
       </td>
     </tr>
   );
+}
+
+type DailyHours = { dailyFlightHours: number; dailyMobHours: number; dailyDemobHours: number };
+
+function validDailyHours(value: DailyHours): boolean {
+  if (Object.values(value).every((hours) => Number.isFinite(hours) && hours >= 0)) return true;
+  toast({ title: "Aircraft hours must be finite, nonnegative numbers", variant: "destructive" });
+  return false;
+}
+
+function DailyHoursFields({ id, value, onChange }: { id: string; value: DailyHours; onChange: (value: DailyHours) => void }) {
+  const fields = [
+    ["dailyFlightHours", "Flight hours"],
+    ["dailyMobHours", "Mob hours"],
+    ["dailyDemobHours", "Demob hours"],
+  ] as const;
+  return <div className="grid grid-cols-3 gap-2">{fields.map(([key, label]) => (
+    <label key={key} className="space-y-1 text-xs">{label}<Input data-testid={`input-${key}-${id}`} aria-label={label} type="number" min={0} step="any" value={value[key]} onChange={(e) => onChange({ ...value, [key]: Number(e.target.value) })} /></label>
+  ))}</div>;
 }

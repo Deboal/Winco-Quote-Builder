@@ -11,5 +11,6 @@ export interface QuotePreview {
   quoteId: number;
   grandTotal: number;
   projectWeeks?: number;
+  projectDays?: number;
   years: QuoteYearPreview[];
 }

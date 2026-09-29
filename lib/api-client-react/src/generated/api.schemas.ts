@@ -1118,6 +1118,14 @@ export interface Quote {
   mobLinemanHours?: number | null;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  dailyQuote?: boolean;
+  /**
+     * @minimum 0
+     * @exclusiveMinimum true
+     */
+  billableDays?: number;
+  /** @minimum 0 */
+  trailerCount?: number;
   /** @nullable */
   hoursPerDay?: number | null;
   showProjectTotal?: boolean;
@@ -1204,6 +1212,14 @@ export interface QuoteInput {
   mobLinemanHours?: number;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  dailyQuote?: boolean;
+  /**
+     * @minimum 0
+     * @exclusiveMinimum true
+     */
+  billableDays?: number;
+  /** @minimum 0 */
+  trailerCount?: number;
   hoursPerDay?: number;
   excludeAircraft?: boolean;
 }
@@ -1274,6 +1290,14 @@ export interface QuoteUpdate {
   mobLinemanHours?: number;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  dailyQuote?: boolean;
+  /**
+     * @minimum 0
+     * @exclusiveMinimum true
+     */
+  billableDays?: number;
+  /** @minimum 0 */
+  trailerCount?: number;
   /** @nullable */
   hoursPerDay?: number | null;
   status?: QuoteUpdateStatus;
@@ -1311,6 +1335,12 @@ export interface QuoteAircraft {
   aircraftName: string;
   weeksOnProject: number;
   avgHoursPerWeek: number;
+  /** @minimum 0 */
+  dailyFlightHours?: number;
+  /** @minimum 0 */
+  dailyMobHours?: number;
+  /** @minimum 0 */
+  dailyDemobHours?: number;
   sortOrder: number;
 }
 
@@ -1319,6 +1349,12 @@ export interface QuoteAircraftInput {
   aircraftName: string;
   weeksOnProject: number;
   avgHoursPerWeek: number;
+  /** @minimum 0 */
+  dailyFlightHours?: number;
+  /** @minimum 0 */
+  dailyMobHours?: number;
+  /** @minimum 0 */
+  dailyDemobHours?: number;
 }
 
 export interface QuoteAircraftUpdate {
@@ -1326,6 +1362,12 @@ export interface QuoteAircraftUpdate {
   aircraftName?: string;
   weeksOnProject?: number;
   avgHoursPerWeek?: number;
+  /** @minimum 0 */
+  dailyFlightHours?: number;
+  /** @minimum 0 */
+  dailyMobHours?: number;
+  /** @minimum 0 */
+  dailyDemobHours?: number;
 }
 
 export type QuoteLineItemSection = typeof QuoteLineItemSection[keyof typeof QuoteLineItemSection];
@@ -1488,6 +1530,7 @@ export interface QuoteYearSection {
 export interface QuoteYearPreview {
   year: number;
   weeks: number;
+  days?: number;
   mobTotal: number;
   weeklyTotal: number;
   linemanTotal?: number;
@@ -1499,6 +1542,7 @@ export interface QuotePreview {
   quoteId: number;
   grandTotal: number;
   projectWeeks?: number;
+  projectDays?: number;
   years: QuoteYearPreview[];
 }
 

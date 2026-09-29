@@ -278,6 +278,9 @@ export const mapQuote = (r: QuoteRow) => ({
   mobLinemanHours: r.mobLinemanHours ?? null,
   daysPerWeek: r.daysPerWeek,
   useDailyRate: r.useDailyRate,
+  dailyQuote: r.dailyQuote,
+  billableDays: r.billableDays,
+  trailerCount: r.trailerCount,
   hoursPerDay: r.hoursPerDay ?? null,
   showProjectTotal: r.showProjectTotal,
   excludeAircraft: r.excludeAircraft,
@@ -330,6 +333,9 @@ export const mapQuoteAircraft = (r: QuoteAircraftRow) => ({
   aircraftName: r.aircraftName,
   weeksOnProject: r.weeksOnProject,
   avgHoursPerWeek: r.avgHoursPerWeek,
+  dailyFlightHours: r.dailyFlightHours,
+  dailyMobHours: r.dailyMobHours,
+  dailyDemobHours: r.dailyDemobHours,
   sortOrder: r.sortOrder,
 });
 

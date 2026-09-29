@@ -45,6 +45,14 @@ export interface QuoteInput {
   mobLinemanHours?: number;
   daysPerWeek?: number;
   useDailyRate?: boolean;
+  dailyQuote?: boolean;
+  /**
+     * @minimum 0
+     * @exclusiveMinimum true
+     */
+  billableDays?: number;
+  /** @minimum 0 */
+  trailerCount?: number;
   hoursPerDay?: number;
   excludeAircraft?: boolean;
 }

@@ -74,6 +74,9 @@ export const quotesTable = pgTable("quotes", {
   // When true, aircraft are billed at a per-day rate (computeDailyRate) for
   // short jobs instead of the weekly + flight-hour lines. Standard path only.
   useDailyRate: boolean("use_daily_rate").notNull().default(false),
+  dailyQuote: boolean("daily_quote").notNull().default(false),
+  billableDays: doublePrecision("billable_days").notNull().default(1),
+  trailerCount: integer("trailer_count").notNull().default(1),
   // Hours worked per on-site day. Display-only: combines with daysPerWeek to
   // render the "Assumes N-Ms" weekly-rate schedule label (e.g. 7-12s) when no
   // lineman schedule snapshot is present. Does not affect pricing.
@@ -111,6 +114,9 @@ export const quoteAircraftTable = pgTable("quote_aircraft", {
   aircraftName: text("aircraft_name").notNull(),
   weeksOnProject: doublePrecision("weeks_on_project").notNull().default(1),
   avgHoursPerWeek: doublePrecision("avg_hours_per_week").notNull().default(18),
+  dailyFlightHours: doublePrecision("daily_flight_hours").notNull().default(0),
+  dailyMobHours: doublePrecision("daily_mob_hours").notNull().default(0),
+  dailyDemobHours: doublePrecision("daily_demob_hours").notNull().default(0),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 

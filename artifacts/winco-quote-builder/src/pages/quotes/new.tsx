@@ -54,6 +54,9 @@ const newQuoteSchema = z
     linemanCount: z.coerce.number().int().min(0).default(4),
     truckCount: z.coerce.number().int().min(0).default(3),
     excludeAircraft: z.boolean().default(false),
+    dailyQuote: z.boolean().default(false),
+    billableDays: z.coerce.number().positive().default(1),
+    trailerCount: z.coerce.number().int().min(0).default(1),
   })
   .superRefine((v, ctx) => {
     if (v.scheduleMode === "dates") {
@@ -75,11 +78,11 @@ const newQuoteSchema = z
           message: "End date must be on or after the start date",
           path: ["endDate"],
         });
-    } else if (
+    } else if (!v.dailyQuote && (
       v.estimatedWeeks == null ||
       Number.isNaN(v.estimatedWeeks) ||
       v.estimatedWeeks <= 0
-    ) {
+    )) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: "Enter an estimated number of weeks (greater than 0)",
@@ -124,10 +127,14 @@ export default function NewQuote() {
       linemanCount: 4,
       truckCount: 3,
       excludeAircraft: false,
+      dailyQuote: false,
+      billableDays: 1,
+      trailerCount: 1,
     },
   });
 
   const scheduleMode = form.watch("scheduleMode");
+  const dailyQuote = form.watch("dailyQuote");
   const excludeAircraft = form.watch("excludeAircraft");
   const startDate = form.watch("startDate") ?? "";
   const endDate = form.watch("endDate") ?? "";
@@ -160,7 +167,7 @@ export default function NewQuote() {
         ? { ...rest, startDate: sd, endDate: ed }
         : {
             ...rest,
-            weeksOnProject: estimatedWeeks,
+            ...(rest.dailyQuote ? {} : { weeksOnProject: estimatedWeeks }),
             startYear,
             numYears,
           };
@@ -202,6 +209,26 @@ export default function NewQuote() {
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField control={form.control} name="dailyQuote" render={({ field }) => (
+                  <FormItem className="md:col-span-2 flex items-center justify-between rounded-lg border p-4">
+                    <div><FormLabel>Daily quote</FormLabel><FormDescription>Explicit billable days and total aircraft hours. No weekly multipliers.</FormDescription></div>
+                    <FormControl><Switch data-testid="switch-daily-quote" checked={field.value} onCheckedChange={(checked) => {
+                      field.onChange(checked);
+                      if (checked) {
+                        form.setValue("pricingPath", QuoteInputPricingPath.standard);
+                        form.setValue("scheduleMode", "weeks");
+                      }
+                    }} /></FormControl>
+                  </FormItem>
+                )} />
+                {dailyQuote && <>
+                  <FormField control={form.control} name="billableDays" render={({ field }) => (
+                    <FormItem><FormLabel>Billable Days</FormLabel><FormControl><Input data-testid="input-billable-days" type="number" min={0} step="any" {...field} /></FormControl><FormDescription>Total quoted days across the project. For multiple years, days and flight hours are split by calendar-date shares, or evenly when dates are not set.</FormDescription><FormMessage /></FormItem>
+                  )} />
+                  <FormField control={form.control} name="trailerCount" render={({ field }) => (
+                    <FormItem><FormLabel>Trailer Count</FormLabel><FormControl><Input data-testid="input-trailer-count" type="number" min={0} step={1} {...field} /></FormControl><FormDescription>Count × billable days × daily trailer rate.</FormDescription><FormMessage /></FormItem>
+                  )} />
+                </>}
 
                 <FormField
                   control={form.control}
@@ -292,11 +319,11 @@ export default function NewQuote() {
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="dates">Set start &amp; end dates</SelectItem>
-                          <SelectItem value="weeks">Estimate duration (weeks, no dates)</SelectItem>
+                          <SelectItem value="weeks">{dailyQuote ? "Quoted days + years (no dates)" : "Estimate duration (weeks, no dates)"}</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        {field.value === "dates"
+                        {dailyQuote ? "Billable days are entered explicitly; dates only determine pricing years." : field.value === "dates"
                           ? "Weeks on project and pricing years are derived from the dates."
                           : "Enter an estimated number of weeks; pricing uses the current year."}
                       </FormDescription>
@@ -331,7 +358,7 @@ export default function NewQuote() {
                             <Input type="date" {...field} value={field.value ?? ""} />
                           </FormControl>
                           <FormDescription>
-                            {weeks != null
+                            {dailyQuote ? "Pricing years are derived from dates; billable days remain explicit." : weeks != null
                               ? `≈ ${weeks} ${weeks === 1 ? "week" : "weeks"} on project; pricing years are derived automatically.`
                               : "Weeks on project and pricing years are derived from these dates."}
                           </FormDescription>
@@ -342,7 +369,7 @@ export default function NewQuote() {
                   </>
                 ) : (
                   <>
-                    <FormField
+                    {!dailyQuote && <FormField
                       control={form.control}
                       name="estimatedWeeks"
                       render={({ field }) => (
@@ -365,7 +392,7 @@ export default function NewQuote() {
                           <FormMessage />
                         </FormItem>
                       )}
-                    />
+                    />}
 
                     <FormField
                       control={form.control}
@@ -443,7 +470,7 @@ export default function NewQuote() {
                       <FormControl>
                         <Input type="number" min={0} {...field} />
                       </FormControl>
-                      <FormDescription>Linemen for travel and weekly wage lines.</FormDescription>
+                      <FormDescription>{dailyQuote ? "Linemen for travel and daily labor (count × billable days)." : "Linemen for travel and weekly wage lines."}</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -500,7 +527,7 @@ export default function NewQuote() {
                       <Select
                         onValueChange={field.onChange}
                         value={field.value}
-                        disabled={excludeAircraft}
+                        disabled={excludeAircraft || dailyQuote}
                       >
                         <FormControl>
                           <SelectTrigger>
@@ -514,7 +541,7 @@ export default function NewQuote() {
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        {excludeAircraft
+                        {dailyQuote ? "Daily quotes require the Standard Rate Schedule." : excludeAircraft
                           ? "Lineman-only quotes always use the Standard Rate Schedule (Large Project is aircraft-driven)."
                           : "Standard uses pre-defined rate schedules. Large Project uses built-up costs from aircraft + margin."}
                       </FormDescription>
@@ -537,11 +564,11 @@ export default function NewQuote() {
                         </FormControl>
                         <SelectContent>
                           <SelectItem value="project_total">Full project total</SelectItem>
-                          <SelectItem value="weekly_indicative">Per-week (indicative)</SelectItem>
+                          <SelectItem value="weekly_indicative">{dailyQuote ? "Daily rates (no project total)" : "Per-week (indicative)"}</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormDescription>
-                        {field.value === "weekly_indicative"
+                        {dailyQuote ? (field.value === "weekly_indicative" ? "Shows daily and hourly rates without a project total." : "Shows full quoted quantities and project totals, without week multipliers.") : field.value === "weekly_indicative"
                           ? "Shows an indicative weekly cost only — no project subtotal or grand total."
                           : "Shows extended weekly costs, a per-year project subtotal, and a grand total. Multi-year quotes always carry a subtotal."}
                       </FormDescription>
