@@ -371,7 +371,10 @@ export function buildHtml(
   const yearBlocks = preview.years
     .map((yr) => {
       const sectionTables = yr.sections
-        .map((sec) => {
+        .map((sec, sectionIndex) => {
+          const projectTotal = quote.showProjectTotal && sectionIndex === yr.sections.length - 1
+            ? `<tr class="project-total"><td colspan="${sec.section === "eu_rate" ? 1 : 3}">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num">$${money(yr.projectTotal)}</td></tr>`
+            : "";
           const scheduleMatch = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label);
           // Exclusive-use rate section: rates only — a two-column table with
           // no time/distance, no extension column, and no footer/subtotal.
@@ -383,17 +386,17 @@ export function buildHtml(
               <td>${escapeHtml(it.label)}</td>
               <td class="num">${escapeHtml(fmtRate(it))}</td>
             </tr>`,
-              )
-              .join("");
+              );
             return `
-          <table class="rate-table">
+          <table class="rate-table${sec.items.length <= 3 ? " short-section" : ""}">
             <thead>
               <tr class="section-head"><th colspan="2">${escapeHtml(sec.label)}</th></tr>
               <tr class="col-head">
                 <th>Item</th><th class="num">Rate</th>
               </tr>
             </thead>
-            <tbody>${rateRows}</tbody>
+            <tbody>${rateRows.slice(0, -1).join("")}</tbody>
+            <tbody class="section-ending">${rateRows.slice(-1).join("")}${projectTotal}</tbody>
           </table>`;
           }
           const footerLabel =
@@ -415,8 +418,7 @@ export function buildHtml(
               <td class="num">${escapeHtml(fmtRate(it))}</td>
               <td class="num">$${money(it.extension)}</td>
             </tr>`,
-            )
-            .join("");
+            );
           // For per-week sections (weekly + lineman) show the extension math
           // explicitly: per-week subtotal × this year's weeks = extended total.
           // Mobilization is one-time, so it shows only its single total.
@@ -431,7 +433,7 @@ export function buildHtml(
               ? `<tr class="subtotal-ext"><td colspan="3">&times; ${round2(yr.weeks)} weeks on project</td><td class="num">$${money(extended)}</td></tr>`
               : "";
           return `
-          <table class="rate-table">
+          <table class="rate-table${sec.items.length <= 3 ? " short-section" : ""}">
             <thead>
               <tr class="section-head"><th colspan="4">${escapeHtml(sec.label)}</th></tr>
               <tr class="col-head">
@@ -439,18 +441,22 @@ export function buildHtml(
                 <th class="num">Rate</th><th class="num">Total</th>
               </tr>
             </thead>
-            <tbody>${rows}</tbody>
-            <tfoot>
+            <tbody>${rows.slice(0, -1).join("")}</tbody>
+            <!-- Ordinary body rows: Chromium repeats table footers on every page.
+                 Keep the final item with its totals, not the entire long table. -->
+            <tbody class="section-ending">
+              ${rows.slice(-1).join("")}
               <tr class="subtotal"><td colspan="3">${footerLabel}${quote.dailyQuote ? "" : " (per week)"}</td><td class="num">$${money(sec.subtotal)}</td></tr>
               ${extRow}
-            </tfoot>
+              ${projectTotal}
+            </tbody>
           </table>`;
         })
         .join("");
-      const projectTotalRow = quote.showProjectTotal
-        ? `<table class="rate-table"><tfoot>
+      const projectTotalRow = quote.showProjectTotal && yr.sections.length === 0
+        ? `<table class="rate-table"><tbody>
           <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num">$${money(yr.projectTotal)}</td></tr>
-        </tfoot></table>`
+        </tbody></table>`
         : "";
       const bannerText = quote.showProjectTotal
         ? `${yr.year} PROJECT ESTIMATE &mdash; ${yearDuration(quote, yr)}`
@@ -493,6 +499,11 @@ export function buildHtml(
     .year-banner { background: ${GOLD_HEX}; color: ${CHARCOAL_HEX}; font-weight: 800; padding: 8px 12px; margin: 18px 0 8px; font-size: 13px; letter-spacing: 1px; }
     table.rate-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
     table.rate-table th, table.rate-table td { border: 1px solid #cfd4d8; padding: 5px 8px; }
+    table.rate-table thead { display: table-header-group; }
+    tr, .section-ending, .short-section, .top, .sig { break-inside: avoid; }
+    .year-banner, .section-title, .title { break-after: avoid; }
+    p, li { orphans: 2; widows: 2; }
+    td, li { overflow-wrap: anywhere; }
     .section-head th { background: ${CHARCOAL_HEX}; color: #fff; text-align: left; font-size: 11px; }
     .col-head th { background: #6c757d; color: #fff; font-size: 10px; }
     .num { text-align: right; }
@@ -500,7 +511,6 @@ export function buildHtml(
     tr.project-total td { background: ${CHARCOAL_HEX}; color: #fff; font-weight: 800; }
     .terms { font-size: 9.5px; }
     .terms li { margin-bottom: 5px; }
-    .page-break { page-break-before: always; }
     .sig { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; }
     .sig .line { border-top: 1px solid #212934; padding-top: 4px; width: 45%; font-size: 10px; }
     .sig .sig-cap { font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 8px; color: #555; margin-bottom: 2px; }
@@ -544,7 +554,6 @@ export function buildHtml(
 
       ${yearBlocks}
 
-      <div class="page-break"></div>
       <div class="title">Terms &amp; Conditions</div>
       <ul class="terms">${termsList}</ul>
       <div class="sig">
@@ -582,7 +591,7 @@ export async function generatePdf(
     const pdf = await page.pdf({
       format: "Letter",
       printBackground: true,
-      margin: { top: "0", bottom: "0", left: "0", right: "0" },
+      margin: { top: "0.25in", bottom: "0.25in", left: "0", right: "0" },
     });
     return objectStorageService.uploadObjectBytes(
       `documents/${fileName}`,
