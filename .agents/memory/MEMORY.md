@@ -2,3 +2,4 @@
 - [Vitest v4 in api-server](vitest-api-server.md) — vitest 4 removed poolOptions; use `singleFork: true` at the test root; golden tests connect to the dev DATABASE_URL directly (no separate test DB needed for fixture-isolated tests).
 - [Daily quote decisions](daily-quote-decisions.md) — confirmed trailer-day column, no new 18-hour minimum, and compatibility with the legacy aircraft-only daily option.
 - [PDF pagination](pdf-pagination.md) — verify real printed pages; Chromium repeats table footers, and oversized content must remain able to flow.
+- [Large-project extras](large-project-extras.md) — keep all-in aircraft pricing; charge only explicitly extra resources, never all support again.
