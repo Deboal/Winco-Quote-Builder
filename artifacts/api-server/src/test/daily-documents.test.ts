@@ -132,7 +132,8 @@ describe("daily customer documents", () => {
     const excel = uploads.get(excelPath.replace(/^\/objects\//, ""));
     expect(excel?.subarray(0, 2).toString()).toBe("PK");
     const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(excel!);
+    writeFileSync("/tmp/daily-verification.xlsx", excel!);
+    await workbook.xlsx.readFile("/tmp/daily-verification.xlsx");
     const sheet = workbook.getWorksheet("Estimate")!;
     const rows = Array.from({ length: sheet.rowCount }, (_, i) => [
       sheet.getCell(i + 1, 1).value,

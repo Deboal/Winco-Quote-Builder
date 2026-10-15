@@ -2198,6 +2198,22 @@ components:
         rateYear: { type: ["integer", "null"] }
         requestedYearMatched: { type: boolean }
 
+    LargeProjectExtras:
+      type: object
+      description: Explicit additional resources beyond the all-in aircraft price; never inferred from total crew/equipment counts. Saved union crews are separate.
+      required: [scheduleId, linemen, trailers, trucks, weeklyTruckMiles, mobTruckMiles, linemanTravelHours, perDiemCrew, weeklyPerDiemDays, mobPerDiemDays]
+      properties:
+        scheduleId: { type: ["integer", "null"], minimum: 1 }
+        linemen: { type: integer, minimum: 0 }
+        trailers: { type: integer, minimum: 0 }
+        trucks: { type: integer, minimum: 0 }
+        weeklyTruckMiles: { type: number, minimum: 0 }
+        mobTruckMiles: { type: number, minimum: 0 }
+        linemanTravelHours: { type: number, minimum: 0 }
+        perDiemCrew: { type: integer, minimum: 0 }
+        weeklyPerDiemDays: { type: number, minimum: 0, maximum: 7 }
+        mobPerDiemDays: { type: number, minimum: 0 }
+
     Quote:
       type: object
       required: [id, quoteNumber, customer, project, pricingPath, status, startYear, numYears]
@@ -2243,6 +2259,8 @@ components:
         billableDays: { type: number, minimum: 0, exclusiveMinimum: true }
         trailerCount: { type: integer, minimum: 0 }
         hoursPerDay: { type: ["integer", "null"] }
+        largeProjectExtras:
+          $ref: "#/components/schemas/LargeProjectExtras"
         showProjectTotal: { type: boolean }
         excludeAircraft: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
@@ -2302,6 +2320,8 @@ components:
         trailerCount: { type: integer, minimum: 0 }
         hoursPerDay: { type: integer }
         excludeAircraft: { type: boolean }
+        largeProjectExtras:
+          $ref: "#/components/schemas/LargeProjectExtras"
     QuoteUpdate:
       type: object
       properties:
@@ -2342,6 +2362,8 @@ components:
         dailyQuote: { type: boolean }
         billableDays: { type: number, minimum: 0, exclusiveMinimum: true }
         trailerCount: { type: integer, minimum: 0 }
+        largeProjectExtras:
+          $ref: "#/components/schemas/LargeProjectExtras"
         hoursPerDay: { type: ["integer", "null"] }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: string }

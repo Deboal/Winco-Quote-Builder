@@ -27,6 +27,7 @@ export * from './getDbTableRowsParams';
 export * from './healthStatus';
 export * from './largeProjectCostBasis';
 export * from './largeProjectCostBasisUpdate';
+export * from './largeProjectExtras';
 export * from './largeProjectPreviewInput';
 export * from './largeProjectPreviewResult';
 export * from './lineItemInput';

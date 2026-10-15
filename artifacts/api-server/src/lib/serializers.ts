@@ -281,6 +281,7 @@ export const mapQuote = (r: QuoteRow) => ({
   dailyQuote: r.dailyQuote,
   billableDays: r.billableDays,
   trailerCount: r.trailerCount,
+  largeProjectExtras: r.largeProjectExtras ?? undefined,
   hoursPerDay: r.hoursPerDay ?? null,
   showProjectTotal: r.showProjectTotal,
   excludeAircraft: r.excludeAircraft,

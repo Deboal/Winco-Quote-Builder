@@ -27,6 +27,10 @@ if (!DATABASE_URL) {
 
 const MIGRATIONS: { label: string; sql: string }[] = [
   {
+    label: "quotes: explicit large-project extras",
+    sql: "ALTER TABLE quotes ADD COLUMN IF NOT EXISTS large_project_extras jsonb",
+  },
+  {
     label: "quotes: add terms_override (jsonb, nullable)",
     sql: "ALTER TABLE quotes ADD COLUMN IF NOT EXISTS terms_override jsonb",
   },

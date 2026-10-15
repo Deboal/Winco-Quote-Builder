@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { generateDailyLines } from "../lib/dailyPricing";
+import { generateLargeProjectExtras, validateLargeProjectExtras } from "../lib/largeProjectExtras";
 import { eq, and, desc, sql } from "drizzle-orm";
 import {
   db,
@@ -94,6 +95,8 @@ async function dailyValidation(q: { dailyQuote?: boolean; pricingPath?: string; 
 router.post("/quotes", requireEditor, async (req, res) => {
   const body = parseBody(CreateQuoteBody, req.body, res);
   if (!body) return;
+  const extrasError = validateLargeProjectExtras(body.largeProjectExtras);
+  if (extrasError) { res.status(400).json({ error: extrasError }); return; }
   const dailyError = await dailyValidation(body);
   if (dailyError) { res.status(400).json({ error: dailyError }); return; }
   // Prefer dates: derive startYear / numYears / weeks from them, falling back to
@@ -153,6 +156,7 @@ router.post("/quotes", requireEditor, async (req, res) => {
       dailyQuote: body.dailyQuote ?? false,
       billableDays: body.billableDays ?? 1,
       trailerCount: body.trailerCount ?? 1,
+      largeProjectExtras: body.largeProjectExtras ?? null,
       hoursPerDay: body.hoursPerDay ?? null,
       // Project-total quotes carry a subtotal/grand total; weekly-indicative
       // quotes show only the per-week section totals. Exclusive-use quotes are
@@ -255,6 +259,8 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
   }
   const body = parseBody(UpdateQuoteBody, req.body, res);
   if (!body) return;
+  const extrasError = validateLargeProjectExtras(body.largeProjectExtras);
+  if (extrasError) { res.status(400).json({ error: extrasError }); return; }
   const [prev] = await db
     .select()
     .from(quotesTable)
@@ -305,6 +311,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "dailyQuote",
     "billableDays",
     "trailerCount",
+    "largeProjectExtras",
     "hoursPerDay",
     "excludeAircraft",
     "status",
@@ -383,6 +390,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "dailyQuote",
     "billableDays",
     "trailerCount",
+    "largeProjectExtras",
     "excludeAircraft",
   ] as const;
   if (PRICING_INPUT_FIELDS.some((k) => body[k] !== undefined)) {
@@ -660,6 +668,15 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     );
     lines = result.lines;
     warnings.push(...result.warnings);
+    try {
+      lines.push(...await generateLargeProjectExtras(quote.largeProjectExtras, yearWeeks));
+    } catch (err) {
+      if (err instanceof RateResolutionError) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
   }
 
   if (lines.length === 0 && warnings.length === 0) {
@@ -669,13 +686,14 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
   }
 
   // Resolve every rate successfully before replacing any saved lines.
+  await db.transaction(async (tx) => {
   for (const li of existing) {
     if (!li.isCustom && ["mobdemob", "weekly", "eu_rate"].includes(li.section)) {
-      await db.delete(quoteLineItemsTable).where(eq(quoteLineItemsTable.id, li.id));
+      await tx.delete(quoteLineItemsTable).where(eq(quoteLineItemsTable.id, li.id));
     }
   }
   if (lines.length) {
-    await db.insert(quoteLineItemsTable).values(
+    await tx.insert(quoteLineItemsTable).values(
       lines.map((l) => ({
         quoteId: quote.id,
         year: l.year,
@@ -696,10 +714,11 @@ router.post("/quotes/:id/generate-line-items", requireEditor, async (req, res) =
     );
   }
   const generatedAt = new Date();
-  await db
+  await tx
     .update(quotesTable)
     .set({ updatedAt: generatedAt, lineItemsGeneratedAt: generatedAt })
     .where(eq(quotesTable.id, quote.id));
+  });
   await writeAudit(req, {
     action: "UPDATE",
     tableName: "quote_line_items",
@@ -1378,6 +1397,7 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       dailyQuote: source.dailyQuote,
       billableDays: source.billableDays,
       trailerCount: source.trailerCount,
+      largeProjectExtras: source.largeProjectExtras,
       hoursPerDay: source.hoursPerDay,
       excludeAircraft: source.excludeAircraft,
       quoteType: source.quoteType,

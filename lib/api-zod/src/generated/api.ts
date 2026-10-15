@@ -1322,6 +1322,26 @@ export const listQuotesResponseBillableDaysExclusiveMin = 0;
 export const listQuotesResponseTrailerCountMin = 0;
 
 
+export const listQuotesResponseLargeProjectExtrasLinemenMin = 0;
+
+export const listQuotesResponseLargeProjectExtrasTrailersMin = 0;
+
+export const listQuotesResponseLargeProjectExtrasTrucksMin = 0;
+
+export const listQuotesResponseLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const listQuotesResponseLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const listQuotesResponseLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const listQuotesResponseLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const listQuotesResponseLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const listQuotesResponseLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const listQuotesResponseLargeProjectExtrasMobPerDiemDaysMin = 0;
+
+
 
 export const ListQuotesResponseItem = zod.object({
   "id": zod.number(),
@@ -1365,6 +1385,18 @@ export const ListQuotesResponseItem = zod.object({
   "billableDays": zod.number().gt(listQuotesResponseBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(listQuotesResponseTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(listQuotesResponseLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(listQuotesResponseLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(listQuotesResponseLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(listQuotesResponseLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(listQuotesResponseLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(listQuotesResponseLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(listQuotesResponseLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(listQuotesResponseLargeProjectExtrasWeeklyPerDiemDaysMin).max(listQuotesResponseLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(listQuotesResponseLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1388,6 +1420,26 @@ export const ListQuotesResponse = zod.array(ListQuotesResponseItem)
 export const createQuoteBodyBillableDaysExclusiveMin = 0;
 
 export const createQuoteBodyTrailerCountMin = 0;
+
+
+export const createQuoteBodyLargeProjectExtrasLinemenMin = 0;
+
+export const createQuoteBodyLargeProjectExtrasTrailersMin = 0;
+
+export const createQuoteBodyLargeProjectExtrasTrucksMin = 0;
+
+export const createQuoteBodyLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const createQuoteBodyLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const createQuoteBodyLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const createQuoteBodyLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const createQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const createQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const createQuoteBodyLargeProjectExtrasMobPerDiemDaysMin = 0;
 
 
 
@@ -1430,7 +1482,19 @@ export const CreateQuoteBody = zod.object({
   "billableDays": zod.number().gt(createQuoteBodyBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(createQuoteBodyTrailerCountMin).optional(),
   "hoursPerDay": zod.number().optional(),
-  "excludeAircraft": zod.boolean().optional()
+  "excludeAircraft": zod.boolean().optional(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(createQuoteBodyLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(createQuoteBodyLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(createQuoteBodyLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(createQuoteBodyLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(createQuoteBodyLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(createQuoteBodyLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(createQuoteBodyLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(createQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMin).max(createQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(createQuoteBodyLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.')
 })
 
 
@@ -1441,6 +1505,26 @@ export const GetQuoteParams = zod.object({
 export const getQuoteResponseQuoteBillableDaysExclusiveMin = 0;
 
 export const getQuoteResponseQuoteTrailerCountMin = 0;
+
+
+export const getQuoteResponseQuoteLargeProjectExtrasLinemenMin = 0;
+
+export const getQuoteResponseQuoteLargeProjectExtrasTrailersMin = 0;
+
+export const getQuoteResponseQuoteLargeProjectExtrasTrucksMin = 0;
+
+export const getQuoteResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const getQuoteResponseQuoteLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const getQuoteResponseQuoteLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const getQuoteResponseQuoteLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const getQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const getQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const getQuoteResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
 
 export const getQuoteResponseAircraftItemDailyFlightHoursMin = 0;
 
@@ -1493,6 +1577,18 @@ export const GetQuoteResponse = zod.object({
   "billableDays": zod.number().gt(getQuoteResponseQuoteBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(getQuoteResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(getQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1586,6 +1682,26 @@ export const updateQuoteBodyBillableDaysExclusiveMin = 0;
 export const updateQuoteBodyTrailerCountMin = 0;
 
 
+export const updateQuoteBodyLargeProjectExtrasLinemenMin = 0;
+
+export const updateQuoteBodyLargeProjectExtrasTrailersMin = 0;
+
+export const updateQuoteBodyLargeProjectExtrasTrucksMin = 0;
+
+export const updateQuoteBodyLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const updateQuoteBodyLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const updateQuoteBodyLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const updateQuoteBodyLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const updateQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const updateQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const updateQuoteBodyLargeProjectExtrasMobPerDiemDaysMin = 0;
+
+
 
 export const UpdateQuoteBody = zod.object({
   "customer": zod.string().optional(),
@@ -1625,6 +1741,18 @@ export const UpdateQuoteBody = zod.object({
   "dailyQuote": zod.boolean().optional(),
   "billableDays": zod.number().gt(updateQuoteBodyBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(updateQuoteBodyTrailerCountMin).optional(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(updateQuoteBodyLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(updateQuoteBodyLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(updateQuoteBodyLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(updateQuoteBodyLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(updateQuoteBodyLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(updateQuoteBodyLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(updateQuoteBodyLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(updateQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMin).max(updateQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(updateQuoteBodyLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "hoursPerDay": zod.number().nullish(),
   "status": zod.enum(['draft', 'confirmed', 'produced']).optional(),
   "rateVersionNote": zod.string().optional(),
@@ -1646,6 +1774,26 @@ export const UpdateQuoteBody = zod.object({
 export const updateQuoteResponseQuoteBillableDaysExclusiveMin = 0;
 
 export const updateQuoteResponseQuoteTrailerCountMin = 0;
+
+
+export const updateQuoteResponseQuoteLargeProjectExtrasLinemenMin = 0;
+
+export const updateQuoteResponseQuoteLargeProjectExtrasTrailersMin = 0;
+
+export const updateQuoteResponseQuoteLargeProjectExtrasTrucksMin = 0;
+
+export const updateQuoteResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const updateQuoteResponseQuoteLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const updateQuoteResponseQuoteLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const updateQuoteResponseQuoteLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const updateQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const updateQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const updateQuoteResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
 
 export const updateQuoteResponseAircraftItemDailyFlightHoursMin = 0;
 
@@ -1698,6 +1846,18 @@ export const UpdateQuoteResponse = zod.object({
   "billableDays": zod.number().gt(updateQuoteResponseQuoteBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(updateQuoteResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(updateQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1799,6 +1959,26 @@ export const generateQuoteLineItemsResponseQuoteBillableDaysExclusiveMin = 0;
 
 export const generateQuoteLineItemsResponseQuoteTrailerCountMin = 0;
 
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasLinemenMin = 0;
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasTrailersMin = 0;
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasTrucksMin = 0;
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
+
 export const generateQuoteLineItemsResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const generateQuoteLineItemsResponseAircraftItemDailyMobHoursMin = 0;
@@ -1850,6 +2030,18 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "billableDays": zod.number().gt(generateQuoteLineItemsResponseQuoteBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(generateQuoteLineItemsResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1964,6 +2156,26 @@ export const arrangeQuoteLineItemsResponseQuoteBillableDaysExclusiveMin = 0;
 
 export const arrangeQuoteLineItemsResponseQuoteTrailerCountMin = 0;
 
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasLinemenMin = 0;
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasTrailersMin = 0;
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasTrucksMin = 0;
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
+
 export const arrangeQuoteLineItemsResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const arrangeQuoteLineItemsResponseAircraftItemDailyMobHoursMin = 0;
@@ -2015,6 +2227,18 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "billableDays": zod.number().gt(arrangeQuoteLineItemsResponseQuoteBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(arrangeQuoteLineItemsResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2242,6 +2466,26 @@ export const updateQuoteAircraftResponseQuoteBillableDaysExclusiveMin = 0;
 
 export const updateQuoteAircraftResponseQuoteTrailerCountMin = 0;
 
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasLinemenMin = 0;
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasTrailersMin = 0;
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasTrucksMin = 0;
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const updateQuoteAircraftResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
+
 export const updateQuoteAircraftResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const updateQuoteAircraftResponseAircraftItemDailyMobHoursMin = 0;
@@ -2293,6 +2537,18 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "billableDays": zod.number().gt(updateQuoteAircraftResponseQuoteBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(updateQuoteAircraftResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2385,6 +2641,26 @@ export const deleteQuoteAircraftResponseQuoteBillableDaysExclusiveMin = 0;
 
 export const deleteQuoteAircraftResponseQuoteTrailerCountMin = 0;
 
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasLinemenMin = 0;
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasTrailersMin = 0;
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasTrucksMin = 0;
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
+
 export const deleteQuoteAircraftResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const deleteQuoteAircraftResponseAircraftItemDailyMobHoursMin = 0;
@@ -2436,6 +2712,18 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "billableDays": zod.number().gt(deleteQuoteAircraftResponseQuoteBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(deleteQuoteAircraftResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2572,6 +2860,26 @@ export const produceQuoteDocumentsResponseQuoteBillableDaysExclusiveMin = 0;
 
 export const produceQuoteDocumentsResponseQuoteTrailerCountMin = 0;
 
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasLinemenMin = 0;
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasTrailersMin = 0;
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasTrucksMin = 0;
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
+
 export const produceQuoteDocumentsResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const produceQuoteDocumentsResponseAircraftItemDailyMobHoursMin = 0;
@@ -2623,6 +2931,18 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "billableDays": zod.number().gt(produceQuoteDocumentsResponseQuoteBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(produceQuoteDocumentsResponseQuoteTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2717,6 +3037,26 @@ export const getDashboardSummaryResponseRecentQuotesItemBillableDaysExclusiveMin
 export const getDashboardSummaryResponseRecentQuotesItemTrailerCountMin = 0;
 
 
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasLinemenMin = 0;
+
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasTrailersMin = 0;
+
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasTrucksMin = 0;
+
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasMobPerDiemDaysMin = 0;
+
+
 
 export const GetDashboardSummaryResponse = zod.object({
   "totalQuotes": zod.number(),
@@ -2766,6 +3106,18 @@ export const GetDashboardSummaryResponse = zod.object({
   "billableDays": zod.number().gt(getDashboardSummaryResponseRecentQuotesItemBillableDaysExclusiveMin).optional(),
   "trailerCount": zod.number().min(getDashboardSummaryResponseRecentQuotesItemTrailerCountMin).optional(),
   "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeeklyPerDiemDaysMin).max(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),

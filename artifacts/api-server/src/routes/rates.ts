@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, inArray, desc, count } from "drizzle-orm";
+import { eq, inArray, desc, count, or, sql } from "drizzle-orm";
 import {
   db,
   rateSchedulesTable,
@@ -443,7 +443,10 @@ router.delete("/rate-schedules/:id", requireAdmin, async (req, res) => {
   const [usage] = await db
     .select({ value: count() })
     .from(quotesTable)
-    .where(eq(quotesTable.rateScheduleId, schedule.id));
+    .where(or(
+      eq(quotesTable.rateScheduleId, schedule.id),
+      sql`${quotesTable.largeProjectExtras}->>'scheduleId' = ${String(schedule.id)}`,
+    ));
   const quoteCount = usage?.value ?? 0;
   if (quoteCount > 0) {
     res.status(409).json({

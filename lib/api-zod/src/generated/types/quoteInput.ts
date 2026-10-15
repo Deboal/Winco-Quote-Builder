@@ -5,6 +5,7 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { LargeProjectExtras } from './largeProjectExtras';
 import type { QuoteInputPricingPath } from './quoteInputPricingPath';
 import type { QuoteInputQuoteType } from './quoteInputQuoteType';
 
@@ -55,4 +56,5 @@ export interface QuoteInput {
   trailerCount?: number;
   hoursPerDay?: number;
   excludeAircraft?: boolean;
+  largeProjectExtras?: LargeProjectExtras;
 }

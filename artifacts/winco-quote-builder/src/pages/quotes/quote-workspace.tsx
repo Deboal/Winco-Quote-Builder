@@ -61,6 +61,7 @@ import { QuoteUpdateStatus, QuoteLineItemSection } from "@workspace/api-client-r
 import type { Quote, QuoteLineItem, QuoteAircraft, QuoteLinemanDetail, LineItemInputSection } from "@workspace/api-client-react";
 import { useState, useEffect, useRef } from "react";
 import { QuotePreviewDocument } from "./quote-preview-document";
+import { LargeProjectExtrasFields, emptyExtras } from "./large-project-extras";
 import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
 import { scheduleWeeklyHours } from "../lineman/calc";
 import { CustomerAutocomplete } from "@/components/customer-autocomplete";
@@ -327,7 +328,7 @@ export default function QuoteWorkspace() {
       setGenerateWarnings(warnings);
       if (warnings.length) {
         toast({
-          title: "Some aircraft could not be priced",
+          title: "Some quote resources could not be priced",
           description: warnings.join(" "),
           variant: "destructive",
         });
@@ -335,7 +336,9 @@ export default function QuoteWorkspace() {
         toast({ title: "Line items generated successfully" });
       }
     } catch (e) {
-      toast({ title: "Failed to generate lines", variant: "destructive" });
+      const message = (e as { data?: { error?: string } }).data?.error ?? "Please try again.";
+      setGenerateWarnings([message]);
+      toast({ title: "Failed to generate lines", description: message, variant: "destructive" });
     }
   };
 
@@ -2144,6 +2147,7 @@ function PricingConfigTab({
   const [dailyQuote, setDailyQuote] = useState(quote.dailyQuote ?? false);
   const [billableDays, setBillableDays] = useState(String(quote.billableDays ?? 1));
   const [trailerCount, setTrailerCount] = useState(String(quote.trailerCount ?? 1));
+  const [extras, setExtras] = useState(quote.largeProjectExtras ?? { ...emptyExtras });
   const [rateSetId, setRateSetId] = useState<number | null>(quote.rateSetId ?? null);
   const [startDate, setStartDate] = useState(quote.startDate ?? "");
   const [endDate, setEndDate] = useState(quote.endDate ?? "");
@@ -2194,6 +2198,14 @@ function PricingConfigTab({
   const weeks = derivedWeeks(startDate, endDate);
 
   const handleSave = async () => {
+    if (isLargeProject && (
+      Object.entries(extras).some(([key, value]) => key !== "scheduleId" && (!Number.isFinite(value) || Number(value) < 0)) ||
+      [extras.linemen, extras.trailers, extras.trucks, extras.perDiemCrew].some(n => !Number.isInteger(n)) ||
+      extras.weeklyPerDiemDays > 7
+    )) {
+      toast({ title: "Enter nonnegative extra quantities, whole resource counts, and at most 7 per-diem days per week", variant: "destructive" });
+      return;
+    }
     // The schedule portion of the payload differs by mode. In weeks mode we
     // explicitly clear the dates (null) so the server stops deriving years from
     // stale dates and honors the supplied startYear / numYears instead.
@@ -2250,6 +2262,7 @@ function PricingConfigTab({
           dailyQuote,
           billableDays: Number(billableDays),
           trailerCount: Number(trailerCount),
+          ...(isLargeProject ? { largeProjectExtras: extras } : {}),
           rateSetId: isExclusiveUse ? null : rateSetId,
           euWeeklyRate:
             euWeeklyRate.trim() === "" ? null : parseFloat(euWeeklyRate) || null,
@@ -2455,7 +2468,8 @@ function PricingConfigTab({
             )}
           </div>
 
-          <div className="rounded-md border bg-gray-50 p-4 space-y-3">
+          {isLargeProject && <LargeProjectExtrasFields value={extras} onChange={setExtras} />}
+          {!isLargeProject && <div className="rounded-md border bg-gray-50 p-4 space-y-3">
             <div>
               <p className="text-sm font-medium">Crew &amp; Equipment Counts</p>
               <p className="text-xs text-muted-foreground mt-0.5">
@@ -2544,7 +2558,7 @@ function PricingConfigTab({
                 onCheckedChange={setUseDailyRate}
               />
             </div>}
-          </div>
+          </div>}
 
           {isExclusiveUse && (
             <div className="rounded-md border bg-gray-50 p-4 space-y-3">

@@ -110,6 +110,7 @@ async function ensureQuoteCountColumns(): Promise<void> {
 }
 
 async function ensureQuoteColumns(): Promise<void> {
+  await pool.query(`ALTER TABLE quotes ADD COLUMN IF NOT EXISTS large_project_extras jsonb`);
   await pool.query(`ALTER TABLE quotes
     ADD COLUMN IF NOT EXISTS daily_quote boolean NOT NULL DEFAULT false,
     ADD COLUMN IF NOT EXISTS billable_days double precision NOT NULL DEFAULT 1,

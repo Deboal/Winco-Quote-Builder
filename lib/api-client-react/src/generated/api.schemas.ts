@@ -1030,6 +1030,38 @@ export interface LinemanComputeResult {
   requestedYearMatched?: boolean;
 }
 
+/**
+ * Explicit additional resources beyond the all-in aircraft price; never inferred from total crew/equipment counts. Saved union crews are separate.
+ */
+export interface LargeProjectExtras {
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  scheduleId: number | null;
+  /** @minimum 0 */
+  linemen: number;
+  /** @minimum 0 */
+  trailers: number;
+  /** @minimum 0 */
+  trucks: number;
+  /** @minimum 0 */
+  weeklyTruckMiles: number;
+  /** @minimum 0 */
+  mobTruckMiles: number;
+  /** @minimum 0 */
+  linemanTravelHours: number;
+  /** @minimum 0 */
+  perDiemCrew: number;
+  /**
+     * @minimum 0
+     * @maximum 7
+     */
+  weeklyPerDiemDays: number;
+  /** @minimum 0 */
+  mobPerDiemDays: number;
+}
+
 export type QuotePricingPath = typeof QuotePricingPath[keyof typeof QuotePricingPath];
 
 
@@ -1128,6 +1160,7 @@ export interface Quote {
   trailerCount?: number;
   /** @nullable */
   hoursPerDay?: number | null;
+  largeProjectExtras?: LargeProjectExtras;
   showProjectTotal?: boolean;
   excludeAircraft?: boolean;
   status: QuoteStatus;
@@ -1222,6 +1255,7 @@ export interface QuoteInput {
   trailerCount?: number;
   hoursPerDay?: number;
   excludeAircraft?: boolean;
+  largeProjectExtras?: LargeProjectExtras;
 }
 
 export type QuoteUpdatePricingPath = typeof QuoteUpdatePricingPath[keyof typeof QuoteUpdatePricingPath];
@@ -1298,6 +1332,7 @@ export interface QuoteUpdate {
   billableDays?: number;
   /** @minimum 0 */
   trailerCount?: number;
+  largeProjectExtras?: LargeProjectExtras;
   /** @nullable */
   hoursPerDay?: number | null;
   status?: QuoteUpdateStatus;

@@ -9,6 +9,19 @@ import {
   jsonb,
 } from "drizzle-orm/pg-core";
 
+export interface LargeProjectExtras {
+  scheduleId: number | null;
+  linemen: number;
+  trailers: number;
+  trucks: number;
+  weeklyTruckMiles: number;
+  mobTruckMiles: number;
+  linemanTravelHours: number;
+  perDiemCrew: number;
+  weeklyPerDiemDays: number;
+  mobPerDiemDays: number;
+}
+
 export const quotesTable = pgTable("quotes", {
   id: serial("id").primaryKey(),
   quoteNumber: text("quote_number").notNull(),
@@ -77,6 +90,7 @@ export const quotesTable = pgTable("quotes", {
   dailyQuote: boolean("daily_quote").notNull().default(false),
   billableDays: doublePrecision("billable_days").notNull().default(1),
   trailerCount: integer("trailer_count").notNull().default(1),
+  largeProjectExtras: jsonb("large_project_extras").$type<LargeProjectExtras>(),
   // Hours worked per on-site day. Display-only: combines with daysPerWeek to
   // render the "Assumes N-Ms" weekly-rate schedule label (e.g. 7-12s) when no
   // lineman schedule snapshot is present. Does not affect pricing.
