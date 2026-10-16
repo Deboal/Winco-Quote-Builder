@@ -16,8 +16,8 @@ function weeklyScheduleLabel(
 
 const SECTION_ORDER = ["eu_rate", "mobdemob", "weekly", "lineman"];
 
-export async function buildQuotePreview(quoteId: number) {
-  const [quote] = await db
+export async function buildQuotePreview(quoteId: number, connection: Pick<typeof db, "select"> = db) {
+  const [quote] = await connection
     .select()
     .from(quotesTable)
     .where(eq(quotesTable.id, quoteId))
@@ -25,11 +25,11 @@ export async function buildQuotePreview(quoteId: number) {
   if (!quote) return null;
 
   const [items, linemanRows] = await Promise.all([
-    db
+    connection
       .select()
       .from(quoteLineItemsTable)
       .where(eq(quoteLineItemsTable.quoteId, quoteId)),
-    db
+    connection
       .select({ scheduleSnapshot: quoteLinemanDetailTable.scheduleSnapshot })
       .from(quoteLinemanDetailTable)
       .where(eq(quoteLinemanDetailTable.quoteId, quoteId))

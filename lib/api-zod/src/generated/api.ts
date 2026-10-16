@@ -2888,6 +2888,212 @@ export const GetQuotePreviewResponse = zod.object({
 })
 
 
+
+export const refreshQuoteDocumentsBulkBodyQuoteIdsMax = 10;
+
+
+
+export const RefreshQuoteDocumentsBulkBody = zod.object({
+  "quoteIds": zod.array(zod.number().min(1)).min(1).max(refreshQuoteDocumentsBulkBodyQuoteIdsMax)
+})
+
+export const RefreshQuoteDocumentsBulkResponseItem = zod.object({
+  "quoteId": zod.number(),
+  "outcome": zod.enum(['refreshed', 'current', 'protected', 'failed']),
+  "message": zod.string()
+})
+export const RefreshQuoteDocumentsBulkResponse = zod.array(RefreshQuoteDocumentsBulkResponseItem)
+
+
+export const PrepareQuoteEmailParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const prepareQuoteEmailResponseQuoteBillableDaysExclusiveMin = 0;
+
+export const prepareQuoteEmailResponseQuoteTrailerCountMin = 0;
+
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasLinemenMin = 0;
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasTrailersMin = 0;
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasTrucksMin = 0;
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin = 0;
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasMobTruckMilesMin = 0;
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasLinemanTravelHoursMin = 0;
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasPerDiemCrewMin = 0;
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
+
+export const prepareQuoteEmailResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
+
+export const prepareQuoteEmailResponseQuotePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const prepareQuoteEmailResponseQuotePageBreaksMax = 500;
+
+export const prepareQuoteEmailResponseAircraftItemDailyFlightHoursMin = 0;
+
+export const prepareQuoteEmailResponseAircraftItemDailyMobHoursMin = 0;
+
+export const prepareQuoteEmailResponseAircraftItemDailyDemobHoursMin = 0;
+
+
+
+export const PrepareQuoteEmailResponse = zod.object({
+  "quote": zod.object({
+  "id": zod.number(),
+  "quoteNumber": zod.string(),
+  "customer": zod.string(),
+  "contactName": zod.string().nullish(),
+  "contactEmail": zod.string().nullish(),
+  "contactPhone": zod.string().nullish(),
+  "customerLogoPath": zod.string().nullish(),
+  "project": zod.string(),
+  "owner": zod.string().nullish(),
+  "aircraftRequested": zod.string().nullish(),
+  "dateRange": zod.string().nullish(),
+  "duration": zod.string().nullish(),
+  "workProcedure": zod.string().nullish(),
+  "issuedBy": zod.string().nullish(),
+  "wincoContactEmail": zod.string().nullish(),
+  "wincoContactPhone": zod.string().nullish(),
+  "dateIssued": zod.string().nullish(),
+  "startDate": zod.string().nullish(),
+  "endDate": zod.string().nullish(),
+  "startYear": zod.number(),
+  "numYears": zod.number(),
+  "pricingPath": zod.enum(['standard', 'large_project', 'exclusive_use']),
+  "euWeeklyRate": zod.number().nullish(),
+  "euHourlyRate": zod.number().nullish(),
+  "quoteType": zod.enum(['project_total', 'weekly_indicative']).optional(),
+  "rateSetId": zod.number().nullish(),
+  "rateScheduleId": zod.number().nullish(),
+  "marginTierId": zod.number().nullish(),
+  "weeksOnProject": zod.number().nullish(),
+  "crewSize": zod.number().optional(),
+  "linemanCount": zod.number().optional(),
+  "truckCount": zod.number().optional(),
+  "mobTruckMiles": zod.number().nullish(),
+  "mobPerDiemDays": zod.number().nullish(),
+  "mobLinemanHours": zod.number().nullish(),
+  "daysPerWeek": zod.number().optional(),
+  "useDailyRate": zod.boolean().optional(),
+  "dailyQuote": zod.boolean().optional(),
+  "billableDays": zod.number().gt(prepareQuoteEmailResponseQuoteBillableDaysExclusiveMin).optional(),
+  "trailerCount": zod.number().min(prepareQuoteEmailResponseQuoteTrailerCountMin).optional(),
+  "hoursPerDay": zod.number().nullish(),
+  "largeProjectExtras": zod.object({
+  "scheduleId": zod.number().min(1).nullable(),
+  "linemen": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasLinemenMin),
+  "trailers": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasTrailersMin),
+  "trucks": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasTrucksMin),
+  "weeklyTruckMiles": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasWeeklyTruckMilesMin),
+  "mobTruckMiles": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasMobTruckMilesMin),
+  "linemanTravelHours": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasLinemanTravelHoursMin),
+  "perDiemCrew": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasPerDiemCrewMin),
+  "weeklyPerDiemDays": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(prepareQuoteEmailResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
+  "mobPerDiemDays": zod.number().min(prepareQuoteEmailResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(prepareQuoteEmailResponseQuotePageBreaksItemRegExp)).max(prepareQuoteEmailResponseQuotePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
+  "showProjectTotal": zod.boolean().optional(),
+  "excludeAircraft": zod.boolean().optional(),
+  "status": zod.enum(['draft', 'confirmed', 'produced']),
+  "rateVersionNote": zod.string().nullish(),
+  "signatoryName": zod.string().nullish(),
+  "signatoryTitle": zod.string().nullish(),
+  "signatoryEntity": zod.string().nullish(),
+  "signatoryLabel": zod.string().nullish(),
+  "signatory2Name": zod.string().nullish(),
+  "signatory2Title": zod.string().nullish(),
+  "signatory2Entity": zod.string().nullish(),
+  "signatory2Label": zod.string().nullish(),
+  "updatedAt": zod.string().nullish(),
+  "lineItemsGeneratedAt": zod.string().nullish(),
+  "pricingInputsUpdatedAt": zod.string().nullish(),
+  "previewStale": zod.boolean().optional()
+}),
+  "estimateDetails": zod.array(zod.string()).optional(),
+  "termsThreshold": zod.number().nullish(),
+  "termsOverride": zod.array(zod.string()).optional(),
+  "aircraft": zod.array(zod.object({
+  "id": zod.number(),
+  "quoteId": zod.number(),
+  "aircraftId": zod.number().nullish(),
+  "aircraftName": zod.string(),
+  "weeksOnProject": zod.number(),
+  "avgHoursPerWeek": zod.number(),
+  "dailyFlightHours": zod.number().min(prepareQuoteEmailResponseAircraftItemDailyFlightHoursMin).optional(),
+  "dailyMobHours": zod.number().min(prepareQuoteEmailResponseAircraftItemDailyMobHoursMin).optional(),
+  "dailyDemobHours": zod.number().min(prepareQuoteEmailResponseAircraftItemDailyDemobHoursMin).optional(),
+  "sortOrder": zod.number()
+})),
+  "lineItems": zod.array(zod.object({
+  "id": zod.number(),
+  "quoteId": zod.number(),
+  "year": zod.number(),
+  "section": zod.enum(['mobdemob', 'weekly', 'lineman', 'eu_rate']),
+  "label": zod.string(),
+  "timeDistance": zod.number().optional(),
+  "units": zod.number(),
+  "rate": zod.number(),
+  "extension": zod.number(),
+  "sourceNote": zod.string().nullish(),
+  "sortOrder": zod.number(),
+  "isCustom": zod.boolean(),
+  "weeksApplied": zod.boolean().optional(),
+  "weeks": zod.number().optional(),
+  "unit": zod.string().nullish(),
+  "noun": zod.string().nullish()
+})),
+  "lineman": zod.array(zod.object({
+  "id": zod.number(),
+  "quoteId": zod.number(),
+  "localId": zod.number(),
+  "localName": zod.string().nullish(),
+  "classificationId": zod.number(),
+  "classificationLabel": zod.string().nullish(),
+  "qty": zod.number(),
+  "costPerHr": zod.number().optional(),
+  "sellPerHr": zod.number().optional(),
+  "weeklyCost": zod.number().optional(),
+  "weeklySell": zod.number().optional(),
+  "realizedMargin": zod.number().optional(),
+  "scheduleSnapshot": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).nullish()
+})),
+  "documents": zod.array(zod.object({
+  "id": zod.number(),
+  "quoteId": zod.number(),
+  "type": zod.enum(['pdf', 'xlsx']),
+  "filePath": zod.string().optional(),
+  "downloadUrl": zod.string().optional(),
+  "generatedAt": zod.string().nullable()
+})),
+  "warnings": zod.array(zod.string()).optional().describe('Non-fatal messages from the last auto-generate (e.g. aircraft that could not be priced). Only populated by the generate-line-items endpoint.')
+})
+
+
+export const DownloadQuoteDocumentParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+export const DownloadOriginalQuoteDocumentParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
 export const ProduceQuoteDocumentsParams = zod.object({
   "id": zod.coerce.number()
 })

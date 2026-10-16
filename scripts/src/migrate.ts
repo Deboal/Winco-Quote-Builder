@@ -26,6 +26,7 @@ if (!DATABASE_URL) {
 }
 
 const MIGRATIONS: { label: string; sql: string }[] = [
+  { label: "documents: source fingerprint", sql: "ALTER TABLE quote_documents ADD COLUMN IF NOT EXISTS source_fingerprint text" },
   { label: "quotes: saved PDF page breaks", sql: "ALTER TABLE quotes ADD COLUMN IF NOT EXISTS page_breaks jsonb" },
   {
     label: "quotes: explicit large-project extras",

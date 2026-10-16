@@ -13,4 +13,4 @@ Keep manageable pricing sections intact and standard-length terms with both sign
 
 **Why:** The Winco team explicitly requested readable section boundaries and no signatures-only page, with about three quarters of an inch of signing space.
 
-**How to apply:** Assess fit at actual Letter print width, not by row count. Treat manual year/section breaks as presentation choices, never pricing inputs; existing files must change only when documents are produced again.
+**How to apply:** Assess fit at actual Letter print width, not by row count. Treat manual year/section breaks as presentation choices, never pricing inputs. Historical document bytes must remain unchanged; refreshed layouts create new versions (see document-refresh.md).

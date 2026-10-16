@@ -63,6 +63,8 @@ import { useState, useEffect, useRef } from "react";
 import { QuotePreviewDocument } from "./quote-preview-document";
 import { LargeProjectExtrasFields, emptyExtras } from "./large-project-extras";
 import { PdfPageBreaks } from "./pdf-page-breaks";
+import { PrepareQuoteEmail } from "./prepare-quote-email";
+import { useAuth } from "@/lib/auth";
 import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
 import { scheduleWeeklyHours } from "../lineman/calc";
 import { CustomerAutocomplete } from "@/components/customer-autocomplete";
@@ -139,6 +141,7 @@ export default function QuoteWorkspace() {
 
   const { data: quoteCustomers = [] } = useListQuoteCustomers();
 
+  const { user } = useAuth();
   const updateQuote = useUpdateQuote();
   const requestUploadUrl = useRequestUploadUrl();
   const generateLines = useGenerateQuoteLineItems();
@@ -188,6 +191,10 @@ export default function QuoteWorkspace() {
   }
 
   const { quote, lineItems, lineman, documents, aircraft } = quoteDetail;
+  const sortedDocuments = [...documents].sort((a, b) => b.id - a.id);
+  const currentDocumentIds = new Set(["pdf", "xlsx"].map(type => sortedDocuments.find(doc => doc.type === type)?.id));
+  const documentUrl = (doc: { id: number; downloadUrl?: string }) =>
+    currentDocumentIds.has(doc.id) ? doc.downloadUrl ?? `/api/documents/${doc.id}/download` : `/api/documents/${doc.id}/original`;
 
   function deriveSignatoryPreset(name: string | null | undefined, title: string | null | undefined, entity: string | null | undefined): string {
     if (!name && !title && !entity) return "none";
@@ -349,7 +356,7 @@ export default function QuoteWorkspace() {
       queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
       toast({ title: "Documents produced successfully" });
     } catch (e) {
-      toast({ title: "Failed to produce documents", variant: "destructive" });
+      toast({ title: "Failed to produce documents", description: (e as { data?: { error?: string } }).data?.error ?? "Please retry.", variant: "destructive" });
     }
   };
 
@@ -372,10 +379,11 @@ export default function QuoteWorkspace() {
   };
 
   const handlePreviewDoc = async (doc: { id: number; type: string; downloadUrl?: string }) => {
-    const url = doc.downloadUrl ?? `/api/documents/${doc.id}/download`;
+    const url = documentUrl(doc);
     setPreviewingDocId(doc.id);
     try {
-      const blob = await customFetch<Blob>(url, { responseType: "blob" });
+      const blob = await customFetch<Blob>(url, { responseType: "blob", cache: "no-store" });
+      void queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
       const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
       const objectUrl = URL.createObjectURL(pdfBlob);
       setPreviewUrl(prev => {
@@ -383,20 +391,23 @@ export default function QuoteWorkspace() {
         return objectUrl;
       });
     } catch (e) {
-      toast({ title: "Failed to preview document", description: "Please try again.", variant: "destructive" });
+      toast({ title: "Failed to preview document", description: "Document refresh or download failed. No outdated PDF was opened. Please retry.", variant: "destructive" });
     } finally {
       setPreviewingDocId(null);
     }
   };
 
   const handleDownloadDoc = async (doc: { id: number; type: string; filePath?: string; downloadUrl?: string }) => {
-    const url = doc.downloadUrl ?? `/api/documents/${doc.id}/download`;
+    const url = documentUrl(doc);
     setDownloadingDocId(doc.id);
     let objectUrl: string | null = null;
     try {
-      const blob = await customFetch<Blob>(url, { responseType: "blob" });
+      const blob = await customFetch<Blob>(url, { responseType: "blob", cache: "no-store" });
+      void queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) });
       const basename = doc.filePath ? doc.filePath.split(/[\\/]/).pop() : undefined;
-      const filename = basename || `quote-${quoteId}-document-${doc.id}.${doc.type === "pdf" ? "pdf" : "xlsx"}`;
+      const filename = currentDocumentIds.has(doc.id)
+        ? `${quote.quoteNumber}.${doc.type === "pdf" ? "pdf" : "xlsx"}`
+        : basename || `quote-${quoteId}-document-${doc.id}.${doc.type === "pdf" ? "pdf" : "xlsx"}`;
       objectUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = objectUrl;
@@ -405,7 +416,7 @@ export default function QuoteWorkspace() {
       a.click();
       a.remove();
     } catch (e) {
-      toast({ title: "Failed to download document", description: "Please try again.", variant: "destructive" });
+      toast({ title: "Failed to download document", description: "Document refresh or download failed. Please retry; outdated documents are not used as a fallback.", variant: "destructive" });
     } finally {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       setDownloadingDocId(null);
@@ -444,7 +455,7 @@ export default function QuoteWorkspace() {
             {duplicateQuote.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Copy className="h-4 w-4 mr-2" />}
             Duplicate
           </Button>
-          <Button onClick={handleProduceDocs} disabled={produceDocs.isPending}>
+          <Button onClick={handleProduceDocs} disabled={produceDocs.isPending || quote.status === "confirmed" || user?.role === "Viewer"}>
             {produceDocs.isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileText className="h-4 w-4 mr-2" />}
             Produce Documents
           </Button>
@@ -924,18 +935,22 @@ export default function QuoteWorkspace() {
                   <Card>
                     <CardHeader>
                       <CardTitle>Documents</CardTitle>
-                      <CardDescription>Generated PDFs and Excel files.</CardDescription>
+                      <CardDescription>Current files refresh before preview or download using saved pricing. Historical versions remain unchanged. Confirmed quotes are protected; duplicate one to revise it.</CardDescription>
                     </CardHeader>
                     <CardContent>
                       {documents.length === 0 ? (
                         <p className="text-sm text-muted-foreground text-center py-4">No documents produced yet.</p>
                       ) : (
                         <ul className="space-y-2">
-                          {documents.map(doc => (
+                          {sortedDocuments.map(doc => (
                             <li key={doc.id} className="flex items-center justify-between p-3 border rounded-md bg-gray-50 hover:bg-gray-100 transition-colors">
                               <div className="flex items-center gap-2">
                                 <FileText className={`h-4 w-4 ${doc.type === 'pdf' ? 'text-red-500' : 'text-green-600'}`} />
                                 <span className="text-sm font-medium uppercase">{doc.type}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {currentDocumentIds.has(doc.id) ? "Current" : "Previous version"}
+                                  {doc.generatedAt ? ` · ${new Date(doc.generatedAt).toLocaleString()}` : ""}
+                                </span>
                               </div>
                               <div className="flex items-center gap-1">
                                 {doc.type === 'pdf' && (
@@ -973,10 +988,11 @@ export default function QuoteWorkspace() {
                       )}
                       
                       <div className="mt-4 pt-4 border-t">
-                        <Button className="w-full" onClick={handleProduceDocs} disabled={produceDocs.isPending}>
+                        <Button className="w-full" onClick={handleProduceDocs} disabled={produceDocs.isPending || quote.status === "confirmed" || user?.role === "Viewer"}>
                           {produceDocs.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <FileText className="w-4 h-4 mr-2" />}
                           Produce New Version
                         </Button>
+                        {user?.role !== "Viewer" && <PrepareQuoteEmail quoteId={quoteId} />}
                       </div>
                     </CardContent>
                   </Card>

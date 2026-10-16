@@ -3,3 +3,4 @@
 - [Daily quote decisions](daily-quote-decisions.md) — confirmed trailer-day column, no new 18-hour minimum, and compatibility with the legacy aircraft-only daily option.
 - [PDF pagination](pdf-pagination.md) — verify real printed pages; Chromium repeats table footers, and oversized content must remain able to flow.
 - [Large-project extras](large-project-extras.md) — keep all-in aircraft pricing; charge only explicitly extra resources, never all support again.
+- [Document refresh policy](document-refresh.md) — refresh saved-price documents before use, retain history, protect confirmed quotes, and invalidate freshness when templates change.

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/lib/auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
+import { BulkDocumentRefresh } from "./bulk-document-refresh";
 
 export default function QuotesList() {
   const { user } = useAuth();
@@ -83,6 +84,7 @@ export default function QuotesList() {
         </Button>
       </div>
 
+      {user?.role === "Administrator" && <BulkDocumentRefresh quotes={filteredQuotes} />}
       <div className="bg-white rounded-md border shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">

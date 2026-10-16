@@ -63,7 +63,7 @@ import {
 } from "../lib/pricing";
 import { coerceOt } from "./lineman";
 import { round2 } from "../lib/money";
-import { generatePdf, generateExcel } from "../lib/documents";
+import { refreshDocuments, DocumentRefreshError } from "../lib/documentRefresh";
 import { ObjectStorageService } from "../lib/objectStorage";
 
 const router: IRouter = Router();
@@ -1282,62 +1282,24 @@ router.post("/quotes/:id/produce", requireEditor, async (req, res) => {
     res.status(404).json({ error: "Quote not found" });
     return;
   }
-  const preview = await buildQuotePreview(quote.id);
-  if (!preview) {
-    res.status(404).json({ error: "Quote not found" });
+  try {
+    const result = await refreshDocuments(quote.id, req.currentUser?.id ?? null, true);
+    if (result.outcome === "protected") {
+      res.status(409).json({ error: "Confirmed quotes are protected. Duplicate the quote to revise its documents." });
+      return;
+    }
+  } catch (error) {
+    req.log.error({ err: error }, "Document generation failed");
+    res.status(error instanceof DocumentRefreshError ? error.status : 500)
+      .json({ error: error instanceof DocumentRefreshError ? error.message : "Document generation failed. Existing documents are unchanged." });
     return;
   }
-  const [config] = await db.select().from(pricingConfigTable).limit(1);
-  const threshold =
-    quote.termsThreshold ?? config?.perDiemDirectbillThreshold ?? 284;
-  const details = quote.estimateDetails ?? [];
-  const termsOverride = quote.termsOverride ?? [];
-  const aircraftRows = await db
-    .select()
-    .from(quoteAircraftTable)
-    .where(eq(quoteAircraftTable.quoteId, quote.id));
-  const aircraft = aircraftRows
-    .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
-    .map((a) => ({
-      aircraftName: a.aircraftName,
-      weeksOnProject: a.weeksOnProject,
-      avgHoursPerWeek: a.avgHoursPerWeek,
-      dailyFlightHours: a.dailyFlightHours,
-      dailyMobHours: a.dailyMobHours,
-      dailyDemobHours: a.dailyDemobHours,
-    }));
-
-  const pdfPath = await generatePdf(quote, preview, details, threshold, aircraft, termsOverride);
-  const xlsxPath = await generateExcel(quote, preview, details, aircraft, threshold, termsOverride);
-
-  // Replace existing documents for this quote.
-  await db
-    .delete(quoteDocumentsTable)
-    .where(eq(quoteDocumentsTable.quoteId, quote.id));
-  await db.insert(quoteDocumentsTable).values([
-    {
-      quoteId: quote.id,
-      type: "pdf",
-      filePath: pdfPath,
-      generatedBy: req.currentUser?.id ?? null,
-    },
-    {
-      quoteId: quote.id,
-      type: "xlsx",
-      filePath: xlsxPath,
-      generatedBy: req.currentUser?.id ?? null,
-    },
-  ]);
-  await db
-    .update(quotesTable)
-    .set({ status: "produced", updatedAt: new Date() })
-    .where(eq(quotesTable.id, quote.id));
   await writeAudit(req, {
     action: "UPDATE",
     tableName: "quotes",
     recordId: quote.id,
     fieldName: "produce",
-    newValue: { pdf: pdfPath, xlsx: xlsxPath },
+    newValue: { versionCreated: true },
   });
   const envelope = await buildQuoteEnvelope(quote.id);
   res.json(envelope);

@@ -166,6 +166,7 @@ export const quoteDocumentsTable = pgTable("quote_documents", {
   filePath: text("file_path").notNull(),
   generatedAt: timestamp("generated_at").notNull().defaultNow(),
   generatedBy: integer("generated_by"),
+  sourceFingerprint: text("source_fingerprint"),
 });
 
 export type QuoteRow = typeof quotesTable.$inferSelect;

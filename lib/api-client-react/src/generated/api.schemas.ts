@@ -1564,6 +1564,30 @@ export interface QuoteDetail {
   warnings?: string[];
 }
 
+export interface DocumentRefreshSelection {
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  quoteIds: number[];
+}
+
+export type DocumentRefreshResultOutcome = typeof DocumentRefreshResultOutcome[keyof typeof DocumentRefreshResultOutcome];
+
+
+export const DocumentRefreshResultOutcome = {
+  refreshed: 'refreshed',
+  current: 'current',
+  protected: 'protected',
+  failed: 'failed',
+} as const;
+
+export interface DocumentRefreshResult {
+  quoteId: number;
+  outcome: DocumentRefreshResultOutcome;
+  message: string;
+}
+
 export interface QuoteYearSection {
   section: string;
   label: string;

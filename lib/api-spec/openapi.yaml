@@ -1203,6 +1203,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/QuotePreview"
+  /quotes/documents/refresh:
+    post:
+      operationId: refreshQuoteDocumentsBulk
+      tags: [quotes]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentRefreshSelection"
+      responses:
+        "200":
+          description: Per-quote refresh results (administrators only)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DocumentRefreshResult"
+  /quotes/{id}/prepare-email:
+    post:
+      operationId: prepareQuoteEmail
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Refreshed documents ready to attach, or preserved confirmed documents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuoteDetail"
+  /documents/{id}/download:
+    get:
+      operationId: downloadQuoteDocument
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Latest document bytes, refreshed for editable quotes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+  /documents/{id}/original:
+    get:
+      operationId: downloadOriginalQuoteDocument
+      tags: [quotes]
+      parameters:
+        - $ref: "#/components/parameters/IdParam"
+      responses:
+        "200":
+          description: Immutable historical document bytes without regeneration
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
   /quotes/{id}/produce:
     post:
       operationId: produceQuoteDocuments
@@ -2569,6 +2625,22 @@ components:
             could not be priced). Only populated by the generate-line-items
             endpoint.
           items: { type: string }
+    DocumentRefreshSelection:
+      type: object
+      required: [quoteIds]
+      properties:
+        quoteIds:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { type: integer, minimum: 1 }
+    DocumentRefreshResult:
+      type: object
+      required: [quoteId, outcome, message]
+      properties:
+        quoteId: { type: integer }
+        outcome: { type: string, enum: [refreshed, current, protected, failed] }
+        message: { type: string }
     QuoteDocument:
       type: object
       required: [id, quoteId, type, generatedAt]

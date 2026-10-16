@@ -32,6 +32,8 @@ import type {
   DashboardSummary,
   DbTableInfo,
   DbTableRows,
+  DocumentRefreshResult,
+  DocumentRefreshSelection,
   Error,
   ErrorEnvelope,
   GetDbTableRowsParams,
@@ -5059,6 +5061,277 @@ export function useGetQuotePreview<TData = Awaited<ReturnType<typeof getQuotePre
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetQuotePreviewQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRefreshQuoteDocumentsBulkUrl = () => {
+
+
+
+
+  return `/api/quotes/documents/refresh`
+}
+
+export const refreshQuoteDocumentsBulk = async (documentRefreshSelection: DocumentRefreshSelection, options?: RequestInit): Promise<DocumentRefreshResult[]> => {
+
+  return customFetch<DocumentRefreshResult[]>(getRefreshQuoteDocumentsBulkUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      documentRefreshSelection,)
+  }
+);}
+
+
+
+
+export const getRefreshQuoteDocumentsBulkMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshQuoteDocumentsBulk>>, TError,{data: BodyType<DocumentRefreshSelection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshQuoteDocumentsBulk>>, TError,{data: BodyType<DocumentRefreshSelection>}, TContext> => {
+
+const mutationKey = ['refreshQuoteDocumentsBulk'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshQuoteDocumentsBulk>>, {data: BodyType<DocumentRefreshSelection>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  refreshQuoteDocumentsBulk(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshQuoteDocumentsBulkMutationResult = NonNullable<Awaited<ReturnType<typeof refreshQuoteDocumentsBulk>>>
+    export type RefreshQuoteDocumentsBulkMutationBody = BodyType<DocumentRefreshSelection>
+    export type RefreshQuoteDocumentsBulkMutationError = ErrorType<unknown>
+
+    export const useRefreshQuoteDocumentsBulk = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshQuoteDocumentsBulk>>, TError,{data: BodyType<DocumentRefreshSelection>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof refreshQuoteDocumentsBulk>>,
+        TError,
+        {data: BodyType<DocumentRefreshSelection>},
+        TContext
+      > => {
+      return useMutation(getRefreshQuoteDocumentsBulkMutationOptions(options));
+    }
+
+export const getPrepareQuoteEmailUrl = (id: number,) => {
+
+
+
+
+  return `/api/quotes/${id}/prepare-email`
+}
+
+export const prepareQuoteEmail = async (id: number, options?: RequestInit): Promise<QuoteDetail> => {
+
+  return customFetch<QuoteDetail>(getPrepareQuoteEmailUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getPrepareQuoteEmailMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareQuoteEmail>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof prepareQuoteEmail>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['prepareQuoteEmail'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof prepareQuoteEmail>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  prepareQuoteEmail(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PrepareQuoteEmailMutationResult = NonNullable<Awaited<ReturnType<typeof prepareQuoteEmail>>>
+
+    export type PrepareQuoteEmailMutationError = ErrorType<unknown>
+
+    export const usePrepareQuoteEmail = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof prepareQuoteEmail>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof prepareQuoteEmail>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getPrepareQuoteEmailMutationOptions(options));
+    }
+
+export const getDownloadQuoteDocumentUrl = (id: number,) => {
+
+
+
+
+  return `/api/documents/${id}/download`
+}
+
+export const downloadQuoteDocument = async (id: number, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadQuoteDocumentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadQuoteDocumentQueryKey = (id: number,) => {
+    return [
+    `/api/documents/${id}/download`
+    ] as const;
+    }
+
+
+export const getDownloadQuoteDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadQuoteDocument>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadQuoteDocument>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadQuoteDocumentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadQuoteDocument>>> = ({ signal }) => downloadQuoteDocument(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadQuoteDocument>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadQuoteDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadQuoteDocument>>>
+export type DownloadQuoteDocumentQueryError = ErrorType<unknown>
+
+
+
+export function useDownloadQuoteDocument<TData = Awaited<ReturnType<typeof downloadQuoteDocument>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadQuoteDocument>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadQuoteDocumentQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDownloadOriginalQuoteDocumentUrl = (id: number,) => {
+
+
+
+
+  return `/api/documents/${id}/original`
+}
+
+export const downloadOriginalQuoteDocument = async (id: number, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadOriginalQuoteDocumentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadOriginalQuoteDocumentQueryKey = (id: number,) => {
+    return [
+    `/api/documents/${id}/original`
+    ] as const;
+    }
+
+
+export const getDownloadOriginalQuoteDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadOriginalQuoteDocument>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadOriginalQuoteDocument>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadOriginalQuoteDocumentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadOriginalQuoteDocument>>> = ({ signal }) => downloadOriginalQuoteDocument(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadOriginalQuoteDocument>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadOriginalQuoteDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadOriginalQuoteDocument>>>
+export type DownloadOriginalQuoteDocumentQueryError = ErrorType<unknown>
+
+
+
+export function useDownloadOriginalQuoteDocument<TData = Awaited<ReturnType<typeof downloadOriginalQuoteDocument>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadOriginalQuoteDocument>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadOriginalQuoteDocumentQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
