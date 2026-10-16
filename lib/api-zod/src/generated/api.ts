@@ -1341,6 +1341,9 @@ export const listQuotesResponseLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
 
 export const listQuotesResponseLargeProjectExtrasMobPerDiemDaysMin = 0;
 
+export const listQuotesResponsePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const listQuotesResponsePageBreaksMax = 500;
+
 
 
 export const ListQuotesResponseItem = zod.object({
@@ -1397,6 +1400,7 @@ export const ListQuotesResponseItem = zod.object({
   "weeklyPerDiemDays": zod.number().min(listQuotesResponseLargeProjectExtrasWeeklyPerDiemDaysMin).max(listQuotesResponseLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(listQuotesResponseLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(listQuotesResponsePageBreaksItemRegExp)).max(listQuotesResponsePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1440,6 +1444,9 @@ export const createQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
 export const createQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
 
 export const createQuoteBodyLargeProjectExtrasMobPerDiemDaysMin = 0;
+
+export const createQuoteBodyPageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const createQuoteBodyPageBreaksMax = 500;
 
 
 
@@ -1494,7 +1501,8 @@ export const CreateQuoteBody = zod.object({
   "perDiemCrew": zod.number().min(createQuoteBodyLargeProjectExtrasPerDiemCrewMin),
   "weeklyPerDiemDays": zod.number().min(createQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMin).max(createQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(createQuoteBodyLargeProjectExtrasMobPerDiemDaysMin)
-}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.')
+}).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(createQuoteBodyPageBreaksItemRegExp)).max(createQuoteBodyPageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.')
 })
 
 
@@ -1525,6 +1533,9 @@ export const getQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
 export const getQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
 
 export const getQuoteResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
+
+export const getQuoteResponseQuotePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const getQuoteResponseQuotePageBreaksMax = 500;
 
 export const getQuoteResponseAircraftItemDailyFlightHoursMin = 0;
 
@@ -1589,6 +1600,7 @@ export const GetQuoteResponse = zod.object({
   "weeklyPerDiemDays": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(getQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(getQuoteResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(getQuoteResponseQuotePageBreaksItemRegExp)).max(getQuoteResponseQuotePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1701,6 +1713,9 @@ export const updateQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
 
 export const updateQuoteBodyLargeProjectExtrasMobPerDiemDaysMin = 0;
 
+export const updateQuoteBodyPageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const updateQuoteBodyPageBreaksMax = 500;
+
 
 
 export const UpdateQuoteBody = zod.object({
@@ -1753,6 +1768,7 @@ export const UpdateQuoteBody = zod.object({
   "weeklyPerDiemDays": zod.number().min(updateQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMin).max(updateQuoteBodyLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(updateQuoteBodyLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(updateQuoteBodyPageBreaksItemRegExp)).max(updateQuoteBodyPageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "hoursPerDay": zod.number().nullish(),
   "status": zod.enum(['draft', 'confirmed', 'produced']).optional(),
   "rateVersionNote": zod.string().optional(),
@@ -1794,6 +1810,9 @@ export const updateQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin = 0;
 export const updateQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax = 7;
 
 export const updateQuoteResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
+
+export const updateQuoteResponseQuotePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const updateQuoteResponseQuotePageBreaksMax = 500;
 
 export const updateQuoteResponseAircraftItemDailyFlightHoursMin = 0;
 
@@ -1858,6 +1877,7 @@ export const UpdateQuoteResponse = zod.object({
   "weeklyPerDiemDays": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(updateQuoteResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(updateQuoteResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(updateQuoteResponseQuotePageBreaksItemRegExp)).max(updateQuoteResponseQuotePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -1979,6 +1999,9 @@ export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemD
 
 export const generateQuoteLineItemsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
 
+export const generateQuoteLineItemsResponseQuotePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const generateQuoteLineItemsResponseQuotePageBreaksMax = 500;
+
 export const generateQuoteLineItemsResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const generateQuoteLineItemsResponseAircraftItemDailyMobHoursMin = 0;
@@ -2042,6 +2065,7 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "weeklyPerDiemDays": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(generateQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(generateQuoteLineItemsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(generateQuoteLineItemsResponseQuotePageBreaksItemRegExp)).max(generateQuoteLineItemsResponseQuotePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2176,6 +2200,9 @@ export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDa
 
 export const arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
 
+export const arrangeQuoteLineItemsResponseQuotePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const arrangeQuoteLineItemsResponseQuotePageBreaksMax = 500;
+
 export const arrangeQuoteLineItemsResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const arrangeQuoteLineItemsResponseAircraftItemDailyMobHoursMin = 0;
@@ -2239,6 +2266,7 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "weeklyPerDiemDays": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(arrangeQuoteLineItemsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(arrangeQuoteLineItemsResponseQuotePageBreaksItemRegExp)).max(arrangeQuoteLineItemsResponseQuotePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2486,6 +2514,9 @@ export const updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDays
 
 export const updateQuoteAircraftResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
 
+export const updateQuoteAircraftResponseQuotePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const updateQuoteAircraftResponseQuotePageBreaksMax = 500;
+
 export const updateQuoteAircraftResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const updateQuoteAircraftResponseAircraftItemDailyMobHoursMin = 0;
@@ -2549,6 +2580,7 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "weeklyPerDiemDays": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(updateQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(updateQuoteAircraftResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(updateQuoteAircraftResponseQuotePageBreaksItemRegExp)).max(updateQuoteAircraftResponseQuotePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2661,6 +2693,9 @@ export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDays
 
 export const deleteQuoteAircraftResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
 
+export const deleteQuoteAircraftResponseQuotePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const deleteQuoteAircraftResponseQuotePageBreaksMax = 500;
+
 export const deleteQuoteAircraftResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const deleteQuoteAircraftResponseAircraftItemDailyMobHoursMin = 0;
@@ -2724,6 +2759,7 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "weeklyPerDiemDays": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(deleteQuoteAircraftResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(deleteQuoteAircraftResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(deleteQuoteAircraftResponseQuotePageBreaksItemRegExp)).max(deleteQuoteAircraftResponseQuotePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -2880,6 +2916,9 @@ export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyPerDiemDa
 
 export const produceQuoteDocumentsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin = 0;
 
+export const produceQuoteDocumentsResponseQuotePageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const produceQuoteDocumentsResponseQuotePageBreaksMax = 500;
+
 export const produceQuoteDocumentsResponseAircraftItemDailyFlightHoursMin = 0;
 
 export const produceQuoteDocumentsResponseAircraftItemDailyMobHoursMin = 0;
@@ -2943,6 +2982,7 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "weeklyPerDiemDays": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMin).max(produceQuoteDocumentsResponseQuoteLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(produceQuoteDocumentsResponseQuoteLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(produceQuoteDocumentsResponseQuotePageBreaksItemRegExp)).max(produceQuoteDocumentsResponseQuotePageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),
@@ -3056,6 +3096,9 @@ export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeekly
 
 export const getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasMobPerDiemDaysMin = 0;
 
+export const getDashboardSummaryResponseRecentQuotesItemPageBreaksItemRegExp = new RegExp('^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$');
+export const getDashboardSummaryResponseRecentQuotesItemPageBreaksMax = 500;
+
 
 
 export const GetDashboardSummaryResponse = zod.object({
@@ -3118,6 +3161,7 @@ export const GetDashboardSummaryResponse = zod.object({
   "weeklyPerDiemDays": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeeklyPerDiemDaysMin).max(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasWeeklyPerDiemDaysMax),
   "mobPerDiemDays": zod.number().min(getDashboardSummaryResponseRecentQuotesItemLargeProjectExtrasMobPerDiemDaysMin)
 }).optional().describe('Explicit additional resources beyond the all-in aircraft price; never inferred from total crew\/equipment counts. Saved union crews are separate.'),
+  "pageBreaks": zod.array(zod.string().regex(getDashboardSummaryResponseRecentQuotesItemPageBreaksItemRegExp)).max(getDashboardSummaryResponseRecentQuotesItemPageBreaksMax).optional().describe('Stable year\/section identities that start a new PDF page. Empty means automatic layout.'),
   "showProjectTotal": zod.boolean().optional(),
   "excludeAircraft": zod.boolean().optional(),
   "status": zod.enum(['draft', 'confirmed', 'produced']),

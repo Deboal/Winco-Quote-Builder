@@ -157,6 +157,7 @@ router.post("/quotes", requireEditor, async (req, res) => {
       billableDays: body.billableDays ?? 1,
       trailerCount: body.trailerCount ?? 1,
       largeProjectExtras: body.largeProjectExtras ?? null,
+      pageBreaks: body.pageBreaks ?? [],
       hoursPerDay: body.hoursPerDay ?? null,
       // Project-total quotes carry a subtotal/grand total; weekly-indicative
       // quotes show only the per-week section totals. Exclusive-use quotes are
@@ -312,6 +313,7 @@ router.patch("/quotes/:id", requireEditor, async (req, res) => {
     "billableDays",
     "trailerCount",
     "largeProjectExtras",
+    "pageBreaks",
     "hoursPerDay",
     "excludeAircraft",
     "status",
@@ -1398,6 +1400,7 @@ router.post("/quotes/:id/duplicate", requireEditor, async (req, res) => {
       billableDays: source.billableDays,
       trailerCount: source.trailerCount,
       largeProjectExtras: source.largeProjectExtras,
+      pageBreaks: source.pageBreaks,
       hoursPerDay: source.hoursPerDay,
       excludeAircraft: source.excludeAircraft,
       quoteType: source.quoteType,

@@ -1031,6 +1031,12 @@ export interface LinemanComputeResult {
 }
 
 /**
+ * Stable year/section identities that start a new PDF page. Empty means automatic layout.
+ * @maxItems 500
+ */
+export type QuotePageBreaks = string[];
+
+/**
  * Explicit additional resources beyond the all-in aircraft price; never inferred from total crew/equipment counts. Saved union crews are separate.
  */
 export interface LargeProjectExtras {
@@ -1161,6 +1167,7 @@ export interface Quote {
   /** @nullable */
   hoursPerDay?: number | null;
   largeProjectExtras?: LargeProjectExtras;
+  pageBreaks?: QuotePageBreaks;
   showProjectTotal?: boolean;
   excludeAircraft?: boolean;
   status: QuoteStatus;
@@ -1256,6 +1263,7 @@ export interface QuoteInput {
   hoursPerDay?: number;
   excludeAircraft?: boolean;
   largeProjectExtras?: LargeProjectExtras;
+  pageBreaks?: QuotePageBreaks;
 }
 
 export type QuoteUpdatePricingPath = typeof QuoteUpdatePricingPath[keyof typeof QuoteUpdatePricingPath];
@@ -1333,6 +1341,7 @@ export interface QuoteUpdate {
   /** @minimum 0 */
   trailerCount?: number;
   largeProjectExtras?: LargeProjectExtras;
+  pageBreaks?: QuotePageBreaks;
   /** @nullable */
   hoursPerDay?: number | null;
   status?: QuoteUpdateStatus;

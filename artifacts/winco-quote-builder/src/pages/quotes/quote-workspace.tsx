@@ -62,6 +62,7 @@ import type { Quote, QuoteLineItem, QuoteAircraft, QuoteLinemanDetail, LineItemI
 import { useState, useEffect, useRef } from "react";
 import { QuotePreviewDocument } from "./quote-preview-document";
 import { LargeProjectExtrasFields, emptyExtras } from "./large-project-extras";
+import { PdfPageBreaks } from "./pdf-page-breaks";
 import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
 import { scheduleWeeklyHours } from "../lineman/calc";
 import { CustomerAutocomplete } from "@/components/customer-autocomplete";
@@ -834,6 +835,8 @@ export default function QuoteWorkspace() {
             </TabsContent>
 
             <TabsContent value="preview" className="space-y-6">
+              {preview && <PdfPageBreaks key={quote.id} quote={quote} preview={preview}
+                onSaved={() => queryClient.invalidateQueries({ queryKey: getGetQuoteQueryKey(quoteId) })} />}
               <PreviewStaleBanner
                 stale={!!quote.previewStale}
                 onRegenerate={handleGenerateLines}
@@ -843,9 +846,9 @@ export default function QuoteWorkspace() {
                 <div className="md:col-span-2 space-y-6">
                   <Card className="overflow-hidden">
                     <CardHeader>
-                      <CardTitle>Quote Preview</CardTitle>
+                      <CardTitle>Live Quote Preview (unpaginated)</CardTitle>
                       <CardDescription>
-                        Customer-facing quote as it will read — line items, totals, and terms. No file is produced.
+                        Content preview only; page breaks and signing space are shown in the produced PDF. Use Produce Documents, then PDF Preview to check the exact pages.
                       </CardDescription>
                     </CardHeader>
                     <CardContent className="p-0 border-t">

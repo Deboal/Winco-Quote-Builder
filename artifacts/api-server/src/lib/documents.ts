@@ -5,6 +5,7 @@ import ExcelJS from "exceljs";
 import puppeteer from "puppeteer";
 import type { QuoteRow } from "@workspace/db";
 import { round2 } from "./money";
+import { preparePdfLayout } from "./pdfLayout";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 
 const objectStorageService = new ObjectStorageService();
@@ -367,6 +368,7 @@ export function buildHtml(
   custLogo: string = "",
 ): string {
   const winLogo = logoDataUri();
+  const pageBreaks = new Set(quote.pageBreaks ?? []);
 
   const yearBlocks = preview.years
     .map((yr) => {
@@ -452,6 +454,18 @@ export function buildHtml(
             </tbody>
           </table>`;
         })
+        .map((table, index) => {
+          const section = yr.sections[index];
+          const forced = index === 0
+            ? pageBreaks.has(`${yr.year}:year`) || pageBreaks.has(`${yr.year}:${section.section}`)
+            : pageBreaks.has(`${yr.year}:${section.section}`);
+          const bannerText = quote.showProjectTotal
+            ? `${yr.year} PROJECT ESTIMATE &mdash; ${yearDuration(quote, yr)}`
+            : `${yr.year} PROJECT ESTIMATE`;
+          return `<div class="pricing-group${forced ? " new-page" : ""}">
+            ${index === 0 ? `<div class="year-banner">${bannerText}</div>` : ""}
+            ${table}</div>`;
+        })
         .join("");
       const projectTotalRow = quote.showProjectTotal && yr.sections.length === 0
         ? `<table class="rate-table"><tbody>
@@ -462,7 +476,7 @@ export function buildHtml(
         ? `${yr.year} PROJECT ESTIMATE &mdash; ${yearDuration(quote, yr)}`
         : `${yr.year} PROJECT ESTIMATE`;
       return `
-        <div class="year-banner">${bannerText}</div>
+        ${yr.sections.length === 0 ? `<div class="year-banner${pageBreaks.has(`${yr.year}:year`) ? " new-page" : ""}">${bannerText}</div>` : ""}
         ${sectionTables}
         ${projectTotalRow}`;
     })
@@ -500,7 +514,8 @@ export function buildHtml(
     table.rate-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
     table.rate-table th, table.rate-table td { border: 1px solid #cfd4d8; padding: 5px 8px; }
     table.rate-table thead { display: table-header-group; }
-    tr, .section-ending, .short-section, .top, .sig { break-inside: avoid; }
+    tr, .section-ending, .top, .sig, .keep-together { break-inside: avoid; }
+    .new-page { break-before: page; }
     .year-banner, .section-title, .title { break-after: avoid; }
     p, li { orphans: 2; widows: 2; }
     td, li { overflow-wrap: anywhere; }
@@ -511,7 +526,8 @@ export function buildHtml(
     tr.project-total td { background: ${CHARCOAL_HEX}; color: #fff; font-weight: 800; }
     .terms { font-size: 9.5px; }
     .terms li { margin-bottom: 5px; }
-    .sig { margin-top: 40px; display: flex; justify-content: space-between; gap: 40px; }
+    .sig { padding-top: 0.75in; display: flex; justify-content: space-between; gap: 40px; }
+    .terms-signatures, .terms-tail { display: flow-root; }
     .sig .line { border-top: 1px solid #212934; padding-top: 4px; width: 45%; font-size: 10px; }
     .sig .sig-cap { font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 8px; color: #555; margin-bottom: 2px; }
     .footer-band { background: ${CHARCOAL_HEX}; color: #fff; text-align: center; padding: 8px; font-size: 9px; letter-spacing: 2px; text-transform: uppercase; margin-top: 20px; }
@@ -554,11 +570,13 @@ export function buildHtml(
 
       ${yearBlocks}
 
+      <div class="terms-signatures">
       <div class="title">Terms &amp; Conditions</div>
       <ul class="terms">${termsList}</ul>
       <div class="sig">
         ${sigBlock(quote.signatoryLabel, quote.signatoryName, quote.signatoryTitle, quote.signatoryEntity, "Winco Powerline Services")}
         ${sigBlock(quote.signatory2Label, quote.signatory2Name, quote.signatory2Title, quote.signatory2Entity, "")}
+      </div>
       </div>
     </div>
     <div class="footer-band">Winco Powerline Services &mdash; A Quanta Services Company</div>
@@ -586,7 +604,11 @@ export async function generatePdf(
   });
   try {
     const page = await browser.newPage();
+    await page.setViewport({ width: 816, height: 1056 });
+    await page.emulateMediaType("print");
     await page.setContent(html, { waitUntil: "load" });
+    await page.evaluate("document.fonts.ready");
+    await page.evaluate(preparePdfLayout);
     const fileName = `quote-${quote.id}-${Date.now()}.pdf`;
     const pdf = await page.pdf({
       format: "Letter",

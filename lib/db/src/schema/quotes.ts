@@ -64,6 +64,7 @@ export const quotesTable = pgTable("quotes", {
   estimateDetails: jsonb("estimate_details").$type<string[]>(),
   termsThreshold: doublePrecision("terms_threshold"),
   termsOverride: jsonb("terms_override").$type<string[]>(),
+  pageBreaks: jsonb("page_breaks").$type<string[]>(),
   // Signature block 1 (default role: Project Manager). The *Label is the
   // editable role heading shown above the block in the PDF/Excel.
   signatoryName: text("signatory_name"),

@@ -2198,6 +2198,14 @@ components:
         rateYear: { type: ["integer", "null"] }
         requestedYearMatched: { type: boolean }
 
+    QuotePageBreaks:
+      type: array
+      maxItems: 500
+      items:
+        type: string
+        pattern: '^[0-9]{4}:(year|eu_rate|mobdemob|weekly|lineman)$'
+      description: Stable year/section identities that start a new PDF page. Empty means automatic layout.
+
     LargeProjectExtras:
       type: object
       description: Explicit additional resources beyond the all-in aircraft price; never inferred from total crew/equipment counts. Saved union crews are separate.
@@ -2261,6 +2269,8 @@ components:
         hoursPerDay: { type: ["integer", "null"] }
         largeProjectExtras:
           $ref: "#/components/schemas/LargeProjectExtras"
+        pageBreaks:
+          $ref: "#/components/schemas/QuotePageBreaks"
         showProjectTotal: { type: boolean }
         excludeAircraft: { type: boolean }
         status: { type: string, enum: [draft, confirmed, produced] }
@@ -2322,6 +2332,8 @@ components:
         excludeAircraft: { type: boolean }
         largeProjectExtras:
           $ref: "#/components/schemas/LargeProjectExtras"
+        pageBreaks:
+          $ref: "#/components/schemas/QuotePageBreaks"
     QuoteUpdate:
       type: object
       properties:
@@ -2364,6 +2376,8 @@ components:
         trailerCount: { type: integer, minimum: 0 }
         largeProjectExtras:
           $ref: "#/components/schemas/LargeProjectExtras"
+        pageBreaks:
+          $ref: "#/components/schemas/QuotePageBreaks"
         hoursPerDay: { type: ["integer", "null"] }
         status: { type: string, enum: [draft, confirmed, produced] }
         rateVersionNote: { type: string }

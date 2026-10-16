@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LargeProjectExtras } from './largeProjectExtras';
+import type { QuotePageBreaks } from './quotePageBreaks';
 import type { QuoteUpdatePricingPath } from './quoteUpdatePricingPath';
 import type { QuoteUpdateQuoteType } from './quoteUpdateQuoteType';
 import type { QuoteUpdateStatus } from './quoteUpdateStatus';
@@ -59,6 +60,7 @@ export interface QuoteUpdate {
   /** @minimum 0 */
   trailerCount?: number;
   largeProjectExtras?: LargeProjectExtras;
+  pageBreaks?: QuotePageBreaks;
   /** @nullable */
   hoursPerDay?: number | null;
   status?: QuoteUpdateStatus;

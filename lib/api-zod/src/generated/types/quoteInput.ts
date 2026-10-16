@@ -8,6 +8,7 @@
 import type { LargeProjectExtras } from './largeProjectExtras';
 import type { QuoteInputPricingPath } from './quoteInputPricingPath';
 import type { QuoteInputQuoteType } from './quoteInputQuoteType';
+import type { QuotePageBreaks } from './quotePageBreaks';
 
 export interface QuoteInput {
   customer: string;
@@ -57,4 +58,5 @@ export interface QuoteInput {
   hoursPerDay?: number;
   excludeAircraft?: boolean;
   largeProjectExtras?: LargeProjectExtras;
+  pageBreaks?: QuotePageBreaks;
 }

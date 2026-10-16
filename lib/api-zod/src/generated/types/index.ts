@@ -99,6 +99,7 @@ export * from './quoteLineItem';
 export * from './quoteLineItemSection';
 export * from './quoteLinemanDetail';
 export * from './quoteLinemanDetailScheduleSnapshot';
+export * from './quotePageBreaks';
 export * from './quotePreview';
 export * from './quotePricingPath';
 export * from './quoteQuoteType';
