@@ -14,3 +14,9 @@ Keep manageable pricing sections intact and standard-length terms with both sign
 **Why:** The Winco team explicitly requested readable section boundaries and no signatures-only page, with about three quarters of an inch of signing space.
 
 **How to apply:** Assess fit at actual Letter print width, not by row count. Treat manual year/section breaks as presentation choices, never pricing inputs. Historical document bytes must remain unchanged; refreshed layouts create new versions (see document-refresh.md).
+
+When comparing extracted PDF text across visual revisions, separate the company header and page footer from ordered business content.
+
+**Why:** Chromium may extract an absolutely positioned first-page header after the body text; letter-spaced headings can also extract as separate characters. These are reading-order differences, not missing quote content.
+
+**How to apply:** Normalize whitespace and remove only identified decorative header/footer text, then assert ordered business-text and currency parity independently of visual comparison.

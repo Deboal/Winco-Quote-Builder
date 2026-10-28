@@ -51,6 +51,15 @@ async function render(name: string, preview: Preview, overrides: Partial<QuoteRo
 afterEach(() => vi.restoreAllMocks());
 
 describe("rendered PDF pagination", () => {
+  it("preserves long project metadata with the new header and numbered footer", async () => {
+    const { text, pages } = await render("long-metadata", fixture(2), {
+      quoteNumber: "STYLE-REVIEW",
+      project: "PROJECT-START " + "Long customer project name ".repeat(40) + " PROJECT-END",
+      workProcedure: "PROCEDURE-START " + "Long procedure description ".repeat(60) + " PROCEDURE-END",
+    });
+    for (const marker of ["PROJECT-START", "PROJECT-END", "PROCEDURE-START", "PROCEDURE-END"]) expect(text).toContain(marker);
+    pages.forEach((page, i) => expect(page).toMatch(new RegExp(`STYLE-REVIEW\\\\s*\\\\|\\\\s*${i + 1}\\\\s*/\\\\s*${pages.length}`.replaceAll("\\\\", "\\"))));
+  });
   it("prints a long table's items in order and its totals only once, after the last item", async () => {
     const { text, pages } = await render("long-weekly", fixture(65));
     expect(pages.length).toBeGreaterThan(1);

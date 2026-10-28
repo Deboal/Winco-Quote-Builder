@@ -5,7 +5,7 @@ import { buildQuotePreview } from "./quotePreview";
 import { generatePdf, generateExcel } from "./documents";
 
 // Bump whenever document layout or default wording changes.
-export const DOCUMENT_TEMPLATE_VERSION = "2026-10-pagination-1";
+export const DOCUMENT_TEMPLATE_VERSION = "2026-10-black-bold-1";
 export class DocumentRefreshError extends Error {
   constructor(message: string, public status = 409) { super(message); }
 }

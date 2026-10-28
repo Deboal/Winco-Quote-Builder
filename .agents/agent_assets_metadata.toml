@@ -6,24 +6,28 @@ id = "q_D1CE-x63BNwTY7IBiJy"
 uri = "file://artifacts/winco-demo-video/public/audio/bg_music.mp3"
 type = "audio"
 title = "background music"
+logical_id = "2c7b3ce6-75bc-4873-8270-f60bc3ad4b49"
 
 [[outputs]]
 id = "yskCRKA_dHKY7uUPLQzWP"
 uri = "file://attached_assets/generated/Irby_Arklahoma_Quote_regenerated.pdf"
 type = "pdf"
 title = "Irby / OGE Arklahoma 2027-2028 Quote (regenerated, WQ-2027-0050)"
+logical_id = "f7d784a5-27d6-4940-981c-6833e3b5d01b"
 
 [[outputs]]
 id = "4q2oBokYf3RBIYxS1ny7v"
 uri = "file://attached_assets/generated/Irby_Arklahoma_Quote_weekly_indicative.pdf"
 type = "pdf"
 title = "Irby Arklahoma Quote — Per-Week Indicative"
+logical_id = "8609bd18-12c8-4e63-89e3-4a00626abb0a"
 
 [[outputs]]
 id = "uQg2lsjZMfw1FMadZ_Ef3"
 uri = "file://exports/Del-Sol_Irby_Quote_WQ-2026-0293.pdf"
 type = "pdf"
 title = "Del Sol / Irby Quote — WQ-2026-0293"
+logical_id = "49ea35d4-c8bf-488c-90c0-bd2317e980a3"
 
 [[outputs]]
 id = "b9fY_9h6HlB1P9ZbhD1Cn"
@@ -31,6 +35,7 @@ uri = "file://sample-quotes/EU-Sample-Aircraft-Only.pdf"
 type = "pdf"
 title = "EU Sample — Aircraft Only"
 description = "Exclusive Use quote WQ-2026-0557: rate-only aircraft table ($46,364.04/wk, $993.24/hr), no time/distance or total columns."
+logical_id = "e560a1c8-8e88-42aa-9259-838573205142"
 
 [[outputs]]
 id = "cnQbp7kYl2x6fXzgqgycN"
@@ -38,3 +43,46 @@ uri = "file://sample-quotes/EU-Sample-With-Foreman.pdf"
 type = "pdf"
 title = "EU Sample — With Foreman"
 description = "Exclusive Use quote WQ-2026-0558: EU aircraft rates plus foreman weekly section footing to $20,167.00 (Assumes 6-10s)."
+logical_id = "bacff36e-09b1-4a13-84a6-811f293eeb69"
+
+[[outputs]]
+id = "nAn3965oa8qPcd8a_fBhj"
+uri = "file://generated-artifacts/quote-review/WINCO-Team-Review.pdf"
+type = "pdf"
+title = "Winco quote — team review PDF"
+description = "Exported through the application's document flow using isolated review data from your sample. New styling, existing terms and mechanics preserved; not a new commercial bid."
+logical_id = "eaa9cfb8-274f-4ba4-9375-2f66f86267ff"
+content_hash = "sha256:a253dd3bdf268a678ba43e9f3b88a4d5b8eec7a998341fe27d98d721f62e1571"
+size = 422214
+mtime_ms = 1793228509030
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:a1f5ad8a-1519-4c29-96a2-9e55ec3bc953/eaa9cfb8-274f-4ba4-9375-2f66f86267ff/e14a2aff-05b5-4b1b-8c45-17291359ba4c"
+storage_version_token = "1793228801147231"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "2QaKh0HENUdhw4x5Tf8LY"
+uri = "file://generated-artifacts/quote-review/WINCO-Style-Comparison.pdf"
+type = "pdf"
+title = "Original sample vs. system export"
+description = "All three pages side by side for the team's visual review."
+logical_id = "d293a2a3-6b7a-4981-b69a-482097382e83"
+content_hash = "sha256:8be525a5bc21d784f631efad8fc94c262c0f286b037b03414629b3882d4eadda"
+size = 772039
+mtime_ms = 1793228744738
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:a1f5ad8a-1519-4c29-96a2-9e55ec3bc953/d293a2a3-6b7a-4981-b69a-482097382e83/9d1d3ded-9cf2-467e-8cb3-75715ee8c338"
+storage_version_token = "1793228802096899"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "xEvxPq0w3bnbP3H_ax3Pd"
+uri = "file://generated-artifacts/quote-review/WINCO-Review-Summary.pdf"
+type = "pdf"
+title = "Styling test results and differences"
+description = "Comparison checklist, unchanged-content checks, and documented differences from the sample."
+logical_id = "693f450d-5138-49c9-af8d-d367beea2f44"
+content_hash = "sha256:778446165152584d767e82165250d26928963dc199b5eab3d00b37b1f256e5a8"
+size = 8970
+mtime_ms = 1793228778710
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:a1f5ad8a-1519-4c29-96a2-9e55ec3bc953/693f450d-5138-49c9-af8d-d367beea2f44/c1750e0c-f9f3-47b1-84eb-b2bf026970dd"
+storage_version_token = "1793228802706697"
+content_type = "application/pdf"

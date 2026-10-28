@@ -2,7 +2,7 @@
 // Measuring rendered heights (not item counts) lets short sections stay intact
 // while oversized descriptions and terms retain normal document flow.
 export const preparePdfLayout = `(() => {
-  const pageHeight = 10.5 * 96;
+  const pageHeight = 10.25 * 96;
   const limit = pageHeight - 24;
   const height = el => el.getBoundingClientRect().height;
   document.querySelectorAll('.pricing-group').forEach(group => {

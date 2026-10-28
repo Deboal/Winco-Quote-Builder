@@ -6,6 +6,7 @@ import puppeteer from "puppeteer";
 import type { QuoteRow } from "@workspace/db";
 import { round2 } from "./money";
 import { preparePdfLayout } from "./pdfLayout";
+import { reverseLogo, pdfBrandStyles, pdfFooter } from "./pdfBrand";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 
 const objectStorageService = new ObjectStorageService();
@@ -367,7 +368,7 @@ export function buildHtml(
   termsOverride: string[] = [],
   custLogo: string = "",
 ): string {
-  const winLogo = logoDataUri();
+  const winLogo = reverseLogo;
   const pageBreaks = new Set(quote.pageBreaks ?? []);
 
   const yearBlocks = preview.years
@@ -531,12 +532,14 @@ export function buildHtml(
     .sig .line { border-top: 1px solid #212934; padding-top: 4px; width: 45%; font-size: 10px; }
     .sig .sig-cap { font-weight: 700; text-transform: uppercase; letter-spacing: 1px; font-size: 8px; color: #555; margin-bottom: 2px; }
     .footer-band { background: ${CHARCOAL_HEX}; color: #fff; text-align: center; padding: 8px; font-size: 9px; letter-spacing: 2px; text-transform: uppercase; margin-top: 20px; }
+    ${pdfBrandStyles}
   </style></head><body>
     <div class="band">
       ${winLogo ? `<img src="${winLogo}"/>` : `<div style="font-weight:800;font-size:18px;">WINCO POWERLINE SERVICES</div>`}
-      <div class="addr">WINCO POWERLINE SERVICES<br/>22300 YELLOW GATE LANE NE<br/>AURORA, OR 97002<br/>503.678.6060<br/>WWW.WINCOSERVICES.COM</div>
+      <div class="addr"><strong>WINCO POWERLINE SERVICES</strong><br/>22300 YELLOW GATE LANE NE | AURORA, OR 97002<br/>503.678.6060 | WWW.WINCOSERVICES.COM
+        <div class="subband">A Quanta Services Company &mdash; Industry Leading Precision</div>
+      </div>
     </div>
-    <div class="subband">A Quanta Services Company &mdash; Industry Leading Precision</div>
     <div class="content">
       <div class="title">${quote.startYear} PROJECT ESTIMATE</div>
       <div class="top">
@@ -613,7 +616,11 @@ export async function generatePdf(
     const pdf = await page.pdf({
       format: "Letter",
       printBackground: true,
-      margin: { top: "0.25in", bottom: "0.25in", left: "0", right: "0" },
+      preferCSSPageSize: true,
+      displayHeaderFooter: true,
+      headerTemplate: "<span></span>",
+      footerTemplate: pdfFooter(quote.quoteNumber),
+      margin: { top: "0.25in", bottom: "0.5in", left: "0", right: "0" },
     });
     return objectStorageService.uploadObjectBytes(
       `documents/${fileName}`,
