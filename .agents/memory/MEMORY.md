@@ -5,3 +5,4 @@
 - [Large-project extras](large-project-extras.md) — keep all-in aircraft pricing; charge only explicitly extra resources, never all support again.
 - [Document refresh policy](document-refresh.md) — refresh saved-price documents before use, retain history, protect confirmed quotes, and invalidate freshness when templates change.
 - [Quote restyling boundary](quote-restyling.md) — new sample is visual reference only; stop for approval before any nonvisual change.
+- [Union wage transitions](union-transition-policy.md) — user chose the week's starting rate for weeks spanning a union wage increase.
