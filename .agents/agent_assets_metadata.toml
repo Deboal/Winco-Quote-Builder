@@ -86,3 +86,45 @@ mtime_ms = 1793228778710
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:a1f5ad8a-1519-4c29-96a2-9e55ec3bc953/693f450d-5138-49c9-af8d-d367beea2f44/c1750e0c-f9f3-47b1-84eb-b2bf026970dd"
 storage_version_token = "1793228802706697"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "nKmwT-gRd4vBm3TMxoWNB"
+uri = "file://attached_assets/union-feature-guide/01-union-local-rate-schedules.png"
+type = "image"
+title = "1. Set each union’s effective dates"
+description = "Administration → Union Locals → edit a local → Rate Schedules. Add or expand a schedule and set Effective From. Screenshot uses temporary example data."
+logical_id = "48a8962a-e96f-4559-9d6c-80ab1aaf504d"
+content_hash = "sha256:d86d5a9bc7dc671a670daef33cfaf888eff75ec858b737b0b66be57c76bb1da8"
+size = 46777
+mtime_ms = 1794069716244
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:a1f5ad8a-1519-4c29-96a2-9e55ec3bc953/48a8962a-e96f-4559-9d6c-80ab1aaf504d/b750e11c-3631-4c52-b261-5f2f2c766577"
+storage_version_token = "1794069814978769"
+content_type = "image/png"
+
+[[outputs]]
+id = "rUD5Xb4mvywvENjMDJiEN"
+uri = "file://attached_assets/union-feature-guide/02-workweek-controls-compact.png"
+type = "image"
+title = "2. Set the workweek start and duration"
+description = "Administration → Lineman Rates. Set Workweek anchor (first work week) and Project weeks. These are two cropped sections from the same screen."
+logical_id = "406751d6-c4f9-4bd2-ba73-b610ad7f2903"
+content_hash = "sha256:80567ce7c9368a0645c12317336189c6ba8db1e37a4495c11431d6df5b9dcb55"
+size = 38425
+mtime_ms = 1794069806664
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:a1f5ad8a-1519-4c29-96a2-9e55ec3bc953/406751d6-c4f9-4bd2-ba73-b610ad7f2903/45baa787-c2d1-4b75-a2d3-82c44e4a01f3"
+storage_version_token = "1794069815773665"
+content_type = "image/png"
+
+[[outputs]]
+id = "s2Z3qUakjcTbigmUkpdrf"
+uri = "file://attached_assets/union-feature-guide/03-rate-periods.png"
+type = "image"
+title = "3. Review which rates apply"
+description = "On Lineman Rates, scroll to Rate Periods after configuring the crew. This example keeps the January rate for the week starting January 29, then applies the February 1 increase to the next week starting February 5."
+logical_id = "54f59d32-b875-47db-ad18-207bbf985e2f"
+content_hash = "sha256:b6dcdc4a2c689554de37a6668bea291ac8abdf228eaab7f26cc0aad4f71061df"
+size = 24270
+mtime_ms = 1794069716408
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:a1f5ad8a-1519-4c29-96a2-9e55ec3bc953/54f59d32-b875-47db-ad18-207bbf985e2f/b3290b52-b8bd-452b-9ef3-ce7a22b61c8d"
+storage_version_token = "1794069816390398"
+content_type = "image/png"
