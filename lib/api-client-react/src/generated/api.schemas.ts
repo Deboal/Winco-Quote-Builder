@@ -689,7 +689,7 @@ export interface LocalRateYearInput {
   nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
-  effectiveDate?: string;
+  effectiveDate: string;
   source?: string;
   notes?: string;
   roleWages?: LocalRoleWage[];
@@ -999,9 +999,26 @@ export interface LinemanCrewLine {
   premiums?: LinemanPremiumHours[];
 }
 
+export interface LinemanSchedule {
+  wdHrs?: number;
+  wdDays?: number;
+  satHrs?: number;
+  sunHrs?: number;
+  holHrs?: number;
+  weeks?: number;
+}
+
 export interface LinemanComputeInput {
   localId: number;
   year?: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  workweekStart: string;
+  /**
+     * @maximum 5200
+     * @exclusiveMinimum 0
+     */
+  weeks?: number;
+  schedule?: LinemanSchedule;
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;
@@ -1021,6 +1038,18 @@ export interface LinemanClassResult {
   realizedMargin: number;
 }
 
+export interface LinemanRatePeriod {
+  startDate: string;
+  endDate: string;
+  effectiveDate: string;
+  scheduleId: number;
+  year: number;
+  weeks: number;
+  crewWeeklySell: number;
+  crewWeeklyCost: number;
+  lines: LinemanClassResult[];
+}
+
 export interface LinemanComputeResult {
   lines: LinemanClassResult[];
   crewWeeklyCost: number;
@@ -1028,6 +1057,8 @@ export interface LinemanComputeResult {
   /** @nullable */
   rateYear?: number | null;
   requestedYearMatched?: boolean;
+  periods?: LinemanRatePeriod[];
+  totalSell?: number;
 }
 
 /**
@@ -1487,6 +1518,8 @@ export interface LineItemSequence {
 }
 
 export type QuoteLinemanDetailScheduleSnapshot = {
+  workweekStart?: string;
+  periods?: LinemanRatePeriod[];
   wdHrs?: number;
   wdDays?: number;
   satHrs?: number;
@@ -1513,23 +1546,16 @@ export interface QuoteLinemanDetail {
   scheduleSnapshot?: QuoteLinemanDetailScheduleSnapshot;
 }
 
-export interface LinemanSchedule {
-  wdHrs?: number;
-  wdDays?: number;
-  satHrs?: number;
-  sunHrs?: number;
-  holHrs?: number;
-  weeks?: number;
-}
-
 export interface LinemanDetailInput {
   localId: number;
   year: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  workweekStart: string;
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;
   schedule?: LinemanSchedule;
-  crew?: LinemanCrewLine[];
+  crew: LinemanCrewLine[];
 }
 
 export type QuoteDocumentType = typeof QuoteDocumentType[keyof typeof QuoteDocumentType];

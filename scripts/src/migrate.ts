@@ -26,6 +26,7 @@ if (!DATABASE_URL) {
 }
 
 const MIGRATIONS: { label: string; sql: string }[] = [
+  { label: "union schedules: effective-date identity", sql: "CREATE UNIQUE INDEX IF NOT EXISTS local_rate_years_local_date_idx ON local_rate_years (local_id, (effective_date::date)); DROP INDEX IF EXISTS local_rate_years_local_year_idx; CREATE TABLE IF NOT EXISTS union_schedule_initializations (local_id integer PRIMARY KEY); INSERT INTO union_schedule_initializations(local_id) SELECT DISTINCT local_id FROM local_rate_years ON CONFLICT DO NOTHING;" },
   { label: "documents: source fingerprint", sql: "ALTER TABLE quote_documents ADD COLUMN IF NOT EXISTS source_fingerprint text" },
   { label: "quotes: saved PDF page breaks", sql: "ALTER TABLE quotes ADD COLUMN IF NOT EXISTS page_breaks jsonb" },
   {

@@ -5,8 +5,11 @@
  * Winco Quote Builder API
  * OpenAPI spec version: 0.1.0
  */
+import type { LinemanRatePeriod } from './linemanRatePeriod';
 
 export type QuoteLinemanDetailScheduleSnapshot = {
+  workweekStart?: string;
+  periods?: LinemanRatePeriod[];
   wdHrs?: number;
   wdDays?: number;
   satHrs?: number;

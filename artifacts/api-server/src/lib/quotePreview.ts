@@ -83,8 +83,9 @@ export async function buildQuotePreview(quoteId: number, connection: Pick<typeof
       const secItems = yearItems
         .filter((i) => i.section === section)
         .sort((a, b) => a.sortOrder - b.sortOrder);
+      const dated = secItems.some(i => i.label.includes("[rate period]"));
       const subtotal = round2(
-        secItems.reduce((sum, i) => sum + i.extension, 0),
+        secItems.reduce((sum, i) => sum + (dated ? effExt(i) : i.extension), 0),
       );
       return {
         section,
@@ -122,8 +123,15 @@ export async function buildQuotePreview(quoteId: number, connection: Pick<typeof
     const nonMobWeeks = yearItems
       .filter((i) => i.section !== "mobdemob")
       .map((i) => normWeeks(i.weeks));
+    // Dated crew rows are sequential periods, not concurrent weekly resources.
+    // Sum once per saved classification, then take the largest crew/resource span.
+    const crewSpans = new Map<string, number>();
+    for (const it of yearItems.filter(i => i.label.includes("[rate period]"))) {
+      const key = it.sourceNote ?? String(it.id);
+      crewSpans.set(key, (crewSpans.get(key) ?? 0) + it.weeks);
+    }
     const yearWeeks = nonMobWeeks.length
-      ? round2(Math.max(...nonMobWeeks))
+      ? round2(Math.max(...nonMobWeeks, ...crewSpans.values()))
       : projectWeeks;
 
     return {

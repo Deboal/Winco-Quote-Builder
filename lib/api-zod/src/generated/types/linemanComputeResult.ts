@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LinemanClassResult } from './linemanClassResult';
+import type { LinemanRatePeriod } from './linemanRatePeriod';
 
 export interface LinemanComputeResult {
   lines: LinemanClassResult[];
@@ -14,4 +15,6 @@ export interface LinemanComputeResult {
   /** @nullable */
   rateYear?: number | null;
   requestedYearMatched?: boolean;
+  periods?: LinemanRatePeriod[];
+  totalSell?: number;
 }

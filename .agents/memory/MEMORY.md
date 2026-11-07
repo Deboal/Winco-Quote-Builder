@@ -1,4 +1,4 @@
-- [Winco Quote Builder gotchas](winco-quote-builder.md) — session table under esbuild, OpenAPI verb drift → silent 404, quote-create envelope shape, wouter nest+Layout trap, large-project quotes need aircraft+margin, syncLocals overwrites locals each boot, per-year rate selection contract (before-first → latest) + (localId,year) uniqueness, drizzle push TTY fails → apply additive DDL via psql.
+- [Winco Quote Builder gotchas](winco-quote-builder.md) — routing, pricing snapshots, boot migrations, and document persistence pitfalls.
 - [Vitest v4 in api-server](vitest-api-server.md) — vitest 4 removed poolOptions; use `singleFork: true` at the test root; golden tests connect to the dev DATABASE_URL directly (no separate test DB needed for fixture-isolated tests).
 - [Daily quote decisions](daily-quote-decisions.md) — confirmed trailer-day column, no new 18-hour minimum, and compatibility with the legacy aircraft-only daily option.
 - [PDF pagination](pdf-pagination.md) — verify real printed pages; Chromium repeats table footers, and oversized content must remain able to flow.

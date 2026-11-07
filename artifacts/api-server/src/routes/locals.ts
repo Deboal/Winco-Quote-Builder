@@ -1,5 +1,6 @@
-import { Router, type IRouter } from "express";
-import { eq, inArray, asc, and, ne } from "drizzle-orm";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
+import { eq, inArray, asc, and, ne, sql } from "drizzle-orm";
+import { dateOnly } from "../lib/unionDates";
 import {
   db,
   localsTable,
@@ -81,10 +82,11 @@ async function loadLocalRateSummaries() {
   const years = await db.select().from(localRateYearsTable);
   if (years.length === 0) return summary;
 
-  const latestByLocal = new Map<number, { id: number; year: number }>();
+  const latestByLocal = new Map<number, { id: number; year: number; date: string }>();
   for (const y of years) {
     const cur = latestByLocal.get(y.localId);
-    if (!cur || y.year > cur.year) latestByLocal.set(y.localId, { id: y.id, year: y.year });
+    const date = dateOnly(y.effectiveDate) ?? "";
+    if (!cur || date > cur.date || (date === cur.date && y.year > cur.year)) latestByLocal.set(y.localId, { id: y.id, year: y.year, date });
   }
 
   const [journeyman] = await db
@@ -156,13 +158,15 @@ router.post("/locals", requireEditor, async (req, res) => {
   >;
   // Reject duplicate years in the request up front so we don't start a
   // transaction that's guaranteed to violate the (localId, year) constraint.
-  const seenYears = new Set<number>();
+  const seenYears = new Set<string>();
   for (const ry of rateYears) {
-    if (seenYears.has(ry.year)) {
-      res.status(409).json({ error: `Year ${ry.year} is listed more than once.` });
+    const date = dateOnly(ry.effectiveDate);
+    if (!date) { res.status(400).json({ error: "Each union schedule needs a valid Effective From date." }); return; }
+    if (seenYears.has(date)) {
+      res.status(409).json({ error: `Effective date ${date} is listed more than once.` });
       return;
     }
-    seenYears.add(ry.year);
+    seenYears.add(date);
   }
 
   let result: {
@@ -232,7 +236,7 @@ router.post("/locals", requireEditor, async (req, res) => {
             nebf: ry.nebf ?? 3,
             otConfig: coerceOt(ry.otConfig) ?? local.otConfig ?? DEFAULT_OT_CONFIG,
             verified: ry.verified ?? false,
-            effectiveDate: ry.effectiveDate ? new Date(ry.effectiveDate) : null,
+            effectiveDate: new Date(`${dateOnly(ry.effectiveDate)}T00:00:00Z`),
             source: ry.source ?? null,
             notes: ry.notes ?? null,
           })
@@ -406,7 +410,7 @@ router.get("/locals/:id/rate-years", requireAuth, async (req, res) => {
     .select()
     .from(localRateYearsTable)
     .where(eq(localRateYearsTable.localId, params.data.id))
-    .orderBy(asc(localRateYearsTable.year));
+    .orderBy(asc(localRateYearsTable.effectiveDate), asc(localRateYearsTable.year));
   const wagesByYear = await loadRoleWages(years.map((y) => y.id));
   res.json(years.map((y) => mapLocalRateYear(y, wagesByYear.get(y.id) ?? [])));
 });
@@ -419,6 +423,8 @@ router.post("/locals/:id/rate-years", requireEditor, async (req, res) => {
   }
   const body = parseBody(CreateLocalRateYearBody, req.body, res);
   if (!body) return;
+  const effective = dateOnly(body.effectiveDate);
+  if (!effective) { res.status(400).json({ error: "Set a valid Effective From date for this schedule." }); return; }
   const [local] = await db
     .select()
     .from(localsTable)
@@ -434,12 +440,12 @@ router.post("/locals/:id/rate-years", requireEditor, async (req, res) => {
     .where(
       and(
         eq(localRateYearsTable.localId, params.data.id),
-        eq(localRateYearsTable.year, body.year),
+        sql`${localRateYearsTable.effectiveDate}::date = ${effective}::date`,
       ),
     )
     .limit(1);
   if (dup) {
-    res.status(409).json({ error: `Year ${body.year} already exists for this local.` });
+    res.status(409).json({ error: `Effective date ${effective} already exists for this local.` });
     return;
   }
   const [row] = await db
@@ -464,7 +470,7 @@ router.post("/locals/:id/rate-years", requireEditor, async (req, res) => {
       nebf: body.nebf ?? 3,
       otConfig: coerceOt(body.otConfig) ?? local.otConfig ?? DEFAULT_OT_CONFIG,
       verified: body.verified ?? false,
-      effectiveDate: body.effectiveDate ? new Date(body.effectiveDate) : null,
+      effectiveDate: new Date(`${effective}T00:00:00Z`),
       source: body.source ?? null,
       notes: body.notes ?? null,
     })
@@ -499,20 +505,24 @@ router.patch("/rate-years/:id", requireEditor, async (req, res) => {
     res.status(404).json({ error: "Rate year not found" });
     return;
   }
-  if (body.year !== undefined && body.year !== prev.year) {
+  const effective = dateOnly(body.effectiveDate === undefined ? prev.effectiveDate : body.effectiveDate);
+  if (!effective) { res.status(400).json({ error: "Confirm a valid Effective From date before saving this schedule." }); return; }
+  const previousWages = await loadRoleWages([prev.id]);
+  const previousValue = mapLocalRateYear(prev, previousWages.get(prev.id) ?? []);
+  {
     const [dup] = await db
       .select({ id: localRateYearsTable.id })
       .from(localRateYearsTable)
       .where(
         and(
           eq(localRateYearsTable.localId, prev.localId),
-          eq(localRateYearsTable.year, body.year),
+          sql`${localRateYearsTable.effectiveDate}::date = ${effective}::date`,
           ne(localRateYearsTable.id, prev.id),
         ),
       )
       .limit(1);
     if (dup) {
-      res.status(409).json({ error: `Year ${body.year} already exists for this local.` });
+      res.status(409).json({ error: `Effective date ${effective} already exists for this local.` });
       return;
     }
   }
@@ -541,8 +551,7 @@ router.patch("/rate-years/:id", requireEditor, async (req, res) => {
     if (body[k] !== undefined) update[k] = body[k];
   }
   if (body.otConfig !== undefined) update.otConfig = coerceOt(body.otConfig);
-  if (body.effectiveDate !== undefined)
-    update.effectiveDate = body.effectiveDate ? new Date(body.effectiveDate) : null;
+  update.effectiveDate = new Date(`${effective}T00:00:00Z`);
 
   const [row] = await db
     .update(localRateYearsTable)
@@ -558,6 +567,7 @@ router.patch("/rate-years/:id", requireEditor, async (req, res) => {
     action: "UPDATE",
     tableName: "local_rate_years",
     recordId: row.id,
+    previousValue,
     newValue: out,
   });
   res.json(out);
@@ -578,6 +588,7 @@ router.delete("/rate-years/:id", requireEditor, async (req, res) => {
     res.status(404).json({ error: "Rate year not found" });
     return;
   }
+  await db.execute(sql`INSERT INTO union_schedule_initializations(local_id) VALUES (${prev.localId}) ON CONFLICT DO NOTHING`);
   await db
     .delete(localRoleWagesTable)
     .where(eq(localRoleWagesTable.rateYearId, params.data.id));
@@ -681,6 +692,16 @@ router.patch("/classifications/:id", requireEditor, async (req, res) => {
     newValue: mapClassification(row),
   });
   res.json(mapClassification(row));
+});
+
+// The unique date index also protects concurrent creates/edits.
+router.use((error: any, _req: Request, res: Response, next: NextFunction) => {
+  const cause = error?.cause ?? error;
+  if (cause?.code === "23505" && cause?.constraint === "local_rate_years_local_date_idx") {
+    res.status(409).json({ error: "This local already has a schedule with that Effective From date." });
+    return;
+  }
+  next(error);
 });
 
 export default router;

@@ -63,6 +63,8 @@ import {
 } from "../lib/pricing";
 import { coerceOt } from "./lineman";
 import { round2 } from "../lib/money";
+import { computeUnionPeriods } from "../lib/unionPricing";
+import { UnionRateError } from "../lib/unionDates";
 import { refreshDocuments, DocumentRefreshError } from "../lib/documentRefresh";
 import { ObjectStorageService } from "../lib/objectStorage";
 
@@ -1052,6 +1054,7 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
 
   const [linemanQuote] = await db
     .select({
+      status: quotesTable.status,
       dailyQuote: quotesTable.dailyQuote,
       startDate: quotesTable.startDate,
       endDate: quotesTable.endDate,
@@ -1067,65 +1070,33 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
     res.status(400).json({ error: "Daily quotes use daily lineman wages; adding a weekly union crew is not supported." });
     return;
   }
-  // Apply the crew to every project year, pulling each year's rates and weeks.
-  const startYear = linemanQuote?.startYear ?? body.year;
-  const numYears = Math.max(1, linemanQuote?.numYears ?? 1);
+  if (!linemanQuote) { res.status(404).json({ error: "Quote not found" }); return; }
+  if (linemanQuote.status === "confirmed") { res.status(409).json({ error: "Confirmed quotes cannot be repriced." }); return; }
+  if (!body.workweekStart) { res.status(400).json({ error: "Choose a workweek start date before applying union wages." }); return; }
   const totalWeeks =
     linemanQuote?.weeksOnProject && linemanQuote.weeksOnProject > 0
       ? linemanQuote.weeksOnProject
       : 1;
-  const yearWeeks = splitWeeksByYear(
-    linemanQuote?.startDate,
-    linemanQuote?.endDate,
-    startYear,
-    numYears,
-    totalWeeks,
-  );
-  const projectYears: number[] = [];
-  for (let i = 0; i < numYears; i++) projectYears.push(startYear + i);
-
-  // Compute crew pricing once per project year so each year pulls that year's
-  // union rates; flag any year without a populated rate year or with a
-  // classification missing a wage for that year (instead of silently $0/wrong).
-  const perYear = new Map<number, Awaited<ReturnType<typeof computeLineman>>>();
-  const warnings: string[] = [];
-  for (const yr of projectYears) {
-    const c = await computeLineman(body.localId, body.crew, margin, tooling, ot, yr);
-    perYear.set(yr, c);
-    // Don't warn about rate coverage for trailing/empty calendar years (zero
-    // weeks): they contribute no crew lines, so a warning would be noise.
-    const yrWeeks = Math.max(0, yearWeeks.get(yr) ?? 0);
-    if (yr !== startYear && yrWeeks <= 0) continue;
-    if (!c.requestedYearMatched) {
-      const used =
-        c.rateYear != null
-          ? `the ${c.rateYear} rate schedule`
-          : "the local's legacy rates";
-      warnings.push(
-        `${localName} has no rate year populated for ${yr}; ${yr} crew pricing used ${used}.`,
-      );
-    }
-    const zeroWage = c.lines.filter((l) => l.wage === 0).map((l) => l.label);
-    if (zeroWage.length > 0) {
-      warnings.push(
-        `${localName} has no ${yr} wage for ${zeroWage.join(", ")}; those crew lines price at $0 for ${yr}.`,
-      );
-    }
+  let calculation: Awaited<ReturnType<typeof computeUnionPeriods>>;
+  try {
+    calculation = await computeUnionPeriods(body.localId, body.crew, margin, tooling, ot, body.workweekStart, totalWeeks, body.schedule);
+  } catch (error) {
+    if (error instanceof UnionRateError) { res.status(400).json({ error: error.message }); return; }
+    throw error;
   }
-  // The first project year anchors the internal cost/margin detail rows; the
-  // customer-facing line items below carry each year's own pricing + weeks.
-  const anchor = perYear.get(startYear) ?? perYear.get(projectYears[0])!;
+  const warnings: string[] = [];
+  const anchor = calculation.periods[0];
 
-  const scheduleSnapshot = body.schedule
-    ? {
-        wdHrs: body.schedule.wdHrs ?? 10,
-        wdDays: body.schedule.wdDays ?? 5,
-        satHrs: body.schedule.satHrs ?? 0,
-        sunHrs: body.schedule.sunHrs ?? 0,
-        holHrs: body.schedule.holHrs ?? 0,
-        weeks: body.schedule.weeks ?? 1,
-      }
-    : null;
+  const scheduleSnapshot = {
+        workweekStart: body.workweekStart,
+        periods: calculation.periods,
+        wdHrs: body.schedule?.wdHrs ?? 10,
+        wdDays: body.schedule?.wdDays ?? 5,
+        satHrs: body.schedule?.satHrs ?? 0,
+        sunHrs: body.schedule?.sunHrs ?? 0,
+        holHrs: body.schedule?.holHrs ?? 0,
+        weeks: totalWeeks,
+      };
 
   await db.transaction(async (tx) => {
     // Replace existing crew for this (quoteId, localId) — delete old detail rows
@@ -1166,6 +1137,8 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
           localId: body.localId,
           classificationId: line.classificationId,
           qty: line.qty,
+          hoursByDaytype: body.crew?.find(c => c.classificationId === line.classificationId),
+          fringeSnapshot: { periods: calculation.periods, targetMargin: margin, toolingPerHour: tooling },
           otConfigSnapshot: ot ?? local?.otConfig ?? null,
           scheduleSnapshot,
           costPerHr: line.costPerHr,
@@ -1179,26 +1152,24 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
     }
 
     // Customer-facing line items per project year at that year's rates + weeks.
-    for (const yr of projectYears) {
-      const c = perYear.get(yr)!;
-      // Raw per-year weeks (NOT min-1): skip trailing/empty calendar years so
-      // they don't add phantom $0 crew lines; always keep the start year.
-      const w = Math.max(0, yearWeeks.get(yr) ?? 0);
-      if (yr !== startYear && w <= 0) continue;
+    for (const c of calculation.periods) {
+      const w = c.weeks;
       for (const line of c.lines) {
         const detailId = detailIdByClass.get(line.classificationId);
         if (detailId == null) continue;
         await tx.insert(quoteLineItemsTable).values({
           quoteId: params.data.id,
-          year: yr,
+          year: c.year,
           section: "lineman",
-          label: `${line.label} x${line.qty} (${localName})`,
+          label: `${line.label} (${localName}) — ${c.startDate} to ${c.endDate}; effective ${c.effectiveDate} [rate period]`,
           timeDistance: 1,
           units: line.qty,
           rate: line.qty > 0 ? round2(line.weeklySell / line.qty) : line.weeklySell,
           extension: line.weeklySell,
+          unit: "week_per_lineman",
+          noun: "Lineman",
           sourceNote: `lineman-detail:${detailId}`,
-          sortOrder: line.classificationId,
+          sortOrder: calculation.periods.indexOf(c) * 1000 + line.classificationId,
           weeks: w,
           isCustom: true,
         });
@@ -1231,6 +1202,8 @@ router.delete("/quote-lineman-detail/:id", requireEditor, async (req, res) => {
     .where(eq(quoteLinemanDetailTable.id, params.data.id))
     .limit(1);
   if (detail) {
+    const [quote] = await db.select({ status: quotesTable.status }).from(quotesTable).where(eq(quotesTable.id, detail.quoteId));
+    if (quote?.status === "confirmed") { res.status(409).json({ error: "Confirmed quotes cannot be repriced." }); return; }
     await db
       .delete(quoteLineItemsTable)
       .where(

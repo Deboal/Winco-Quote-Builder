@@ -19,7 +19,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, Plus, Trash2, ChevronDown, ChevronRight } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, AlertTriangle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 const DEFAULT_OT_CONFIG: OtConfig = {
@@ -54,7 +56,28 @@ export interface DraftYear {
   nebf: number;
   otConfig: OtConfig;
   roleWages: Record<number, number>;
+  /** YYYY-MM-DD, or "" for a legacy schedule saved without a date. */
+  effectiveDate: string;
+  source: string;
+  notes: string;
+  verified: boolean;
   expanded: boolean;
+}
+
+/** Chronological order: dated schedules by effective date, undated (legacy) by year after. */
+export function compareDrafts(a: DraftYear, b: DraftYear): number {
+  if (a.effectiveDate && b.effectiveDate) {
+    return a.effectiveDate < b.effectiveDate ? -1 : a.effectiveDate > b.effectiveDate ? 1 : a.year - b.year;
+  }
+  if (a.effectiveDate) return -1;
+  if (b.effectiveDate) return 1;
+  return a.year - b.year;
+}
+
+export function scheduleLabel(d: { year: number; effectiveDate: string }): string {
+  return d.effectiveDate
+    ? `Effective ${d.effectiveDate} (rate year ${d.year})`
+    : `Rate year ${d.year} (no effective date)`;
 }
 
 // Toggle fringes can be entered as either $/hr or % of gross wages.
@@ -118,6 +141,10 @@ function toDraft(ry: LocalRateYear): DraftYear {
     nebf: ry.nebf ?? 3,
     otConfig: { ...DEFAULT_OT_CONFIG, ...(ry.otConfig ?? {}) },
     roleWages,
+    effectiveDate: (ry.effectiveDate ?? "").slice(0, 10),
+    source: ry.source ?? "",
+    notes: ry.notes ?? "",
+    verified: ry.verified ?? false,
     expanded: false,
   };
 }
@@ -141,6 +168,10 @@ export function draftToRateYearInput(draft: DraftYear) {
     jatc: draft.jatc,
     nebf: draft.nebf,
     otConfig: draft.otConfig,
+    verified: draft.verified,
+    effectiveDate: draft.effectiveDate,
+    source: draft.source,
+    notes: draft.notes,
     roleWages: Object.entries(draft.roleWages).map(([cid, wage]) => ({
       classificationId: Number(cid),
       hourlyWage: wage,
@@ -246,6 +277,7 @@ export function RateYearsSection({
   }
 
   function addYear() {
+    // Multiple schedules in the same year are allowed (mid-year transitions).
     const maxYear = drafts.reduce((m, d) => Math.max(m, d.year), 0);
     const nextYear = maxYear > 0 ? maxYear + 1 : new Date().getFullYear();
     const roleWages: Record<number, number> = {};
@@ -272,6 +304,10 @@ export function RateYearsSection({
         nebf: 3,
         otConfig: { ...DEFAULT_OT_CONFIG },
         roleWages,
+        effectiveDate: "",
+        source: "",
+        notes: "",
+        verified: false,
         expanded: true,
       },
     ]);
@@ -279,6 +315,14 @@ export function RateYearsSection({
 
   async function saveYear(draft: DraftYear) {
     if (localId == null) return;
+    if (!draft.effectiveDate) {
+      toast({
+        title: "Effective From date required",
+        description: "Pick the date this wage schedule takes effect before saving.",
+        variant: "destructive",
+      });
+      return;
+    }
     const payload = {
       ...draftToRateYearInput(draft),
       roleWages: roles.map((r) => ({
@@ -295,7 +339,7 @@ export function RateYearsSection({
       }
       await queryClient.invalidateQueries({ queryKey: ratesQueryKey });
       await queryClient.invalidateQueries({ queryKey: ["/api/locals"] });
-      toast({ title: "Rate year saved", description: `${draft.year} rates updated.` });
+      toast({ title: "Rate year saved", description: `${scheduleLabel(draft)} saved.` });
     } catch (err) {
       toast({
         title: "Failed to save rate year",
@@ -317,7 +361,7 @@ export function RateYearsSection({
       await deleteMutation.mutateAsync({ id: draft.id });
       await queryClient.invalidateQueries({ queryKey: ratesQueryKey });
       await queryClient.invalidateQueries({ queryKey: ["/api/locals"] });
-      toast({ title: "Rate year removed", description: `${draft.year} rates deleted.` });
+      toast({ title: "Rate year removed", description: `${scheduleLabel(draft)} deleted.` });
     } catch (err) {
       toast({
         title: "Failed to remove rate year",
@@ -333,15 +377,15 @@ export function RateYearsSection({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-gray-900">Rates by Year</h3>
+          <h3 className="text-sm font-semibold text-gray-900">Rate Schedules</h3>
           <p className="text-xs text-muted-foreground">
-            Set a wage per role plus fringes for each year. These override the base
-            wage and fringes above for that year.
+            Each wage schedule applies from its Effective From date until the next
+            one. A year may hold several schedules (e.g. a mid-year raise).
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={addYear}>
           <Plus className="mr-1 h-4 w-4" />
-          Add Year
+          Add Schedule
         </Button>
       </div>
 
@@ -357,7 +401,7 @@ export function RateYearsSection({
         <div className="space-y-3">
           {drafts
             .slice()
-            .sort((a, b) => a.year - b.year)
+            .sort(compareDrafts)
             .map((draft) => (
               <div key={draft.key} className="rounded-lg border bg-white">
                 <div className="flex items-center justify-between gap-2 p-3">
@@ -371,9 +415,22 @@ export function RateYearsSection({
                     ) : (
                       <ChevronRight className="h-4 w-4 text-gray-400" />
                     )}
-                    <span className="font-semibold text-gray-900">
-                      Year {draft.year}
+                    <span className="font-semibold text-gray-900" data-testid={`text-schedule-label-${draft.key}`}>
+                      {draft.effectiveDate ? `Effective ${draft.effectiveDate}` : `Year ${draft.year}`}
                     </span>
+                    {draft.effectiveDate && (
+                      <span className="text-xs text-muted-foreground">rate year {draft.year}</span>
+                    )}
+                    {!draft.effectiveDate && (
+                      <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
+                        {draft.id ? "Legacy: no effective date" : "Effective date required"}
+                      </span>
+                    )}
+                    {draft.verified && (
+                      <span className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">
+                        Verified
+                      </span>
+                    )}
                     {!draftMode && !draft.id && (
                       <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5">
                         Unsaved
@@ -408,15 +465,69 @@ export function RateYearsSection({
 
                 {draft.expanded && (
                   <div className="space-y-4 border-t p-4">
+                    {!draft.effectiveDate && (
+                      <p className="flex items-start gap-1.5 rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {draft.id
+                            ? "This legacy schedule has no Effective From date, so crew pricing cannot select it. Set the date the rates took effect and save."
+                            : "Set the Effective From date before saving."}
+                        </span>
+                      </p>
+                    )}
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                       <div>
-                        <Label className="text-xs">Year</Label>
+                        <Label className="text-xs">Effective From</Label>
+                        <Input
+                          type="date"
+                          data-testid={`input-effective-date-${draft.key}`}
+                          value={draft.effectiveDate}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            const y = Number(v.slice(0, 4));
+                            patchDraft(draft.key, {
+                              effectiveDate: v,
+                              ...(v && Number.isFinite(y) && y > 1900 ? { year: y } : {}),
+                            });
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Rate Year</Label>
                         <Input
                           type="number"
                           value={draft.year}
                           onChange={(e) =>
                             patchDraft(draft.key, { year: num(e.target.value) })
                           }
+                        />
+                      </div>
+                      <div className="flex items-end gap-2 pb-2">
+                        <Switch
+                          id={`verified-${draft.key}`}
+                          checked={draft.verified}
+                          onCheckedChange={(v) => patchDraft(draft.key, { verified: v })}
+                        />
+                        <Label htmlFor={`verified-${draft.key}`} className="text-xs">
+                          Verified against CBA
+                        </Label>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <Label className="text-xs">Source</Label>
+                        <Input
+                          value={draft.source}
+                          placeholder="e.g. Inside Wireman CBA, Article IV"
+                          onChange={(e) => patchDraft(draft.key, { source: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Verification / Benefit Notes</Label>
+                        <Textarea
+                          rows={2}
+                          value={draft.notes}
+                          onChange={(e) => patchDraft(draft.key, { notes: e.target.value })}
                         />
                       </div>
                     </div>

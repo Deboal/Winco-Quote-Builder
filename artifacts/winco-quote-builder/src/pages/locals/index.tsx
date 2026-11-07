@@ -216,8 +216,8 @@ export default function Locals() {
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1">
-                  <span className="text-gray-500">Effective Date</span>
-                  <span className="text-gray-900">{local.effectiveDate || 'Unknown'}</span>
+                  <span className="text-gray-500">Wage effective dates</span>
+                  <span className="text-gray-900">See rate schedules</span>
                 </div>
               </div>
             </CardContent>

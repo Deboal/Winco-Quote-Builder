@@ -26,7 +26,7 @@ try {
   const template = (await client.query("SELECT * FROM local_rate_years WHERE local_id=$1 AND year=2026", [localId])).rows;
   if (template.length !== 1) throw new Error("Missing unique 2026 baseline; do not invent fringe configuration");
   for (const wage of wages) {
-    let existing = (await client.query("SELECT * FROM local_rate_years WHERE local_id=$1 AND year=$2 FOR UPDATE", [localId, wage.year])).rows[0];
+    let existing = (await client.query("SELECT * FROM local_rate_years WHERE local_id=$1 AND effective_date::date=$2::date FOR UPDATE", [localId, `${wage.year}-02-01`])).rows[0];
     const prior = existing ? structuredClone(existing) : null;
     if (!existing) {
       const { id, updated_at, updated_by, ...values } = template[0];

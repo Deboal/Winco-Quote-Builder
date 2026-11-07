@@ -12,9 +12,11 @@ import type { OtConfig } from './otConfig';
 export interface LinemanDetailInput {
   localId: number;
   year: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  workweekStart: string;
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;
   schedule?: LinemanSchedule;
-  crew?: LinemanCrewLine[];
+  crew: LinemanCrewLine[];
 }

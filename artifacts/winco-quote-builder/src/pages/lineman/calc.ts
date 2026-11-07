@@ -1,3 +1,4 @@
+import { computeUnionHourBuckets } from "@workspace/api-zod";
 import type {
   OtConfig,
   Local,
@@ -220,30 +221,7 @@ export function computeBuckets(
   schedule: Schedule,
   ot: Required<OtConfig>,
 ): Record<number, number> {
-  const b: Record<number, number> = {};
-  const add = (m: number, h: number) => {
-    if (h > 0) b[m] = (b[m] || 0) + h;
-  };
-
-  if (ot.mode === "weekly40") {
-    const pool = schedule.wdHrs * schedule.wdDays + schedule.satHrs;
-    add(1.0, Math.min(pool, 40));
-    add(ot.otMult, Math.max(0, pool - 40));
-    add(ot.sunMult, schedule.sunHrs);
-    add(ot.holMult, schedule.holHrs);
-  } else {
-    const dailyDT = ot.dailyDT > 0 ? ot.dailyDT : 99;
-    const reg = Math.min(schedule.wdHrs, ot.dailyReg);
-    const otH = Math.max(0, Math.min(schedule.wdHrs, dailyDT) - ot.dailyReg);
-    const dt = Math.max(0, schedule.wdHrs - dailyDT);
-    add(1.0, reg * schedule.wdDays);
-    add(ot.otMult, otH * schedule.wdDays);
-    add(ot.dtMult, dt * schedule.wdDays);
-    add(ot.satMult, schedule.satHrs);
-    add(ot.sunMult, schedule.sunHrs);
-    add(ot.holMult, schedule.holHrs);
-  }
-  return b;
+  return computeUnionHourBuckets(schedule, ot);
 }
 
 export function bucketTotalHours(buckets: Record<number, number>): number {

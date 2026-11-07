@@ -31,7 +31,7 @@ export interface LocalRateYearInput {
   nebf?: number;
   otConfig?: OtConfig;
   verified?: boolean;
-  effectiveDate?: string;
+  effectiveDate: string;
   source?: string;
   notes?: string;
   roleWages?: LocalRoleWage[];

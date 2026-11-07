@@ -36,6 +36,35 @@ function fmtCount(n: number): string {
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+const RATE_PERIOD_TOKEN = "[rate period]";
+
+/** Dated union-wage period line written by the backend (timeDistance=1, weeks=periodWeeks). */
+function isRatePeriodItem(it: { label: string }): boolean {
+  return it.label.includes(RATE_PERIOD_TOKEN);
+}
+
+function stripRatePeriodToken(label: string): string {
+  return label.replace(RATE_PERIOD_TOKEN, "").replace(/\s{2,}/g, " ").trim();
+}
+
+function periodWeeks(it: { weeks?: number | null }): number {
+  return it.weeks != null && it.weeks > 0 ? it.weeks : 1;
+}
+
+function sectionHasRatePeriods(sec: { items: { label: string }[] }): boolean {
+  return sec.items.some(isRatePeriodItem);
+}
+
+/**
+ * Subtotal for a section containing dated lineman periods, matching the
+ * backend: every line (dated or legacy) is extension x its own weeks.
+ */
+function datedSectionSubtotal(
+  sec: { items: { extension: number; weeks?: number | null }[] },
+): number {
+  return sec.items.reduce((s, it) => s + it.extension * periodWeeks(it), 0);
+}
+
 function fmtTimeDistance(it: { timeDistance?: number | null; units: number; unit?: string | null; noun?: string | null }): string {
   const td = it.timeDistance ?? 0;
   const unit = it.unit;
@@ -305,26 +334,50 @@ export function QuotePreviewDocument({
                     </tr>
                   </thead>
                   <tbody>
-                    {sec.items.map((it) => (
+                    {sec.items.map((it) => {
+                      const isPeriod = isRatePeriodItem(it);
+                      // In a project-total document, every row of a section that
+                      // contains dated periods is extended by its own weeks.
+                      // Rate-only documents keep weekly semantics.
+                      const extendRow = displayProjectTotal && sectionHasRatePeriods(sec);
+                      const dated = isPeriod && extendRow;
+                      const pw = periodWeeks(it);
+                      const wkStr = `${round2(pw)} ${pw === 1 ? "wk" : "wks"}`;
+                      return (
                       <tr key={it.id}>
-                        <td className="px-3 py-1.5 border border-gray-300">{it.label}</td>
+                        <td className="px-3 py-1.5 border border-gray-300">{isPeriod ? stripRatePeriodToken(it.label) : it.label}</td>
                         <td className="px-3 py-1.5 border border-gray-300 text-right">
-                          {fmtTimeDistance(it)}
+                          {dated
+                            ? `${round2(pw)} ${pw === 1 ? "wk" : "wks"} \u00d7 ${round2(it.units)} ${it.units === 1 ? "person" : "persons"}`
+                            : extendRow
+                              ? `${wkStr} \u00d7 ${fmtTimeDistance(it)}`
+                              : fmtTimeDistance(it)}
                         </td>
-                        <td className="px-3 py-1.5 border border-gray-300 text-right">{daily ? fmtRateWithSuffix(it) : formatCurrency(it.rate)}</td>
-                        <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(it.extension)}</td>
+                        <td className="px-3 py-1.5 border border-gray-300 text-right">{dated ? `${formatCurrency(it.rate)}/wk/ea` : daily ? fmtRateWithSuffix(it) : formatCurrency(it.rate)}</td>
+                        <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(extendRow ? it.extension * pw : it.extension)}</td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                   <tfoot>
+                    {(!sectionHasRatePeriods(sec) || displayProjectTotal) && (
                     <tr className="bg-gray-100 font-bold">
                       <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
                         {sectionFooterLabel(sec, daily)}
-                        {sec.section !== "mobdemob" && !daily ? " (per week)" : ""}
+                        {sectionHasRatePeriods(sec) && displayProjectTotal
+                          ? " (extended across rate periods)"
+                          : sec.section !== "mobdemob" && !daily ? " (per week)" : ""}
                       </td>
-                      <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(sec.subtotal)}</td>
+                      <td className="px-3 py-1.5 border border-gray-300 text-right">
+                        {formatCurrency(
+                          sectionHasRatePeriods(sec) && displayProjectTotal
+                            ? datedSectionSubtotal(sec)
+                            : sec.subtotal,
+                        )}
+                      </td>
                     </tr>
-                    {sec.section !== "mobdemob" && displayProjectTotal && !daily && (
+                    )}
+                    {sec.section !== "mobdemob" && displayProjectTotal && !daily && !sectionHasRatePeriods(sec) && (
                       <tr className="bg-gray-50 font-bold">
                         <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
                           × {round2(yr.weeks ?? 1)} weeks on project

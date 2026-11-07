@@ -1,4 +1,5 @@
 import app from "./app";
+import { ensureUnionDateIdentity } from "./lib/unionMigration";
 import { pool } from "@workspace/db";
 import { logger } from "./lib/logger";
 import { ensureStorage } from "./lib/storage";
@@ -371,6 +372,7 @@ async function main(): Promise<void> {
   }
   try {
     await ensureLocalsFringeColumns();
+    await ensureUnionDateIdentity();
   } catch (err) {
     logger.error({ err }, "Failed to ensure locals fringe columns");
   }

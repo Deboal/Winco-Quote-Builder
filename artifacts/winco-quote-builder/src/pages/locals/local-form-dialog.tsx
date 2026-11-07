@@ -148,7 +148,7 @@ function toFormValues(local: Local): LocalFormValues {
     nebf: local.nebf ?? 3,
     otConfig: { ...DEFAULT_OT_CONFIG, ...(local.otConfig ?? {}) },
     verified: local.verified ?? false,
-    effectiveDate: local.effectiveDate ?? "",
+    effectiveDate: (local.effectiveDate ?? "").slice(0, 10),
     source: local.source ?? "",
     notes: local.notes ?? "",
   };
@@ -238,6 +238,15 @@ export function LocalFormDialog({ open, onOpenChange, local }: LocalFormDialogPr
         await updateMutation.mutateAsync({ id: local.id, data: payload });
         toast({ title: "Local updated", description: `Local ${values.localNumber} saved.` });
       } else {
+        const undated = rateYearDrafts.filter((d) => !d.effectiveDate);
+        if (undated.length > 0) {
+          toast({
+            title: "Effective From date required",
+            description: `Set an Effective From date on ${undated.length} wage schedule${undated.length === 1 ? "" : "s"} before creating this local.`,
+            variant: "destructive",
+          });
+          return;
+        }
         await createMutation.mutateAsync({
           data: {
             ...payload,

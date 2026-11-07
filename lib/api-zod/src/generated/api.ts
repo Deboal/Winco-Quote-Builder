@@ -811,7 +811,7 @@ export const CreateLocalBody = zod.object({
   "holMult": zod.number().optional()
 }).optional(),
   "verified": zod.boolean().optional(),
-  "effectiveDate": zod.string().optional(),
+  "effectiveDate": zod.string(),
   "source": zod.string().optional(),
   "notes": zod.string().optional(),
   "roleWages": zod.array(zod.object({
@@ -1034,7 +1034,7 @@ export const CreateLocalRateYearBody = zod.object({
   "holMult": zod.number().optional()
 }).optional(),
   "verified": zod.boolean().optional(),
-  "effectiveDate": zod.string().optional(),
+  "effectiveDate": zod.string(),
   "source": zod.string().optional(),
   "notes": zod.string().optional(),
   "roleWages": zod.array(zod.object({
@@ -1257,9 +1257,25 @@ export const DeleteSignatoryResponse = zod.object({
 })
 
 
+export const computeLinemanRateBodyWorkweekStartRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const computeLinemanRateBodyWeeksExclusiveMin = 0;
+export const computeLinemanRateBodyWeeksMax = 5200;
+
+
+
 export const ComputeLinemanRateBody = zod.object({
   "localId": zod.number(),
   "year": zod.number().optional(),
+  "workweekStart": zod.string().regex(computeLinemanRateBodyWorkweekStartRegExp),
+  "weeks": zod.number().gt(computeLinemanRateBodyWeeksExclusiveMin).max(computeLinemanRateBodyWeeksMax).optional(),
+  "schedule": zod.object({
+  "wdHrs": zod.number().optional(),
+  "wdDays": zod.number().optional(),
+  "satHrs": zod.number().optional(),
+  "sunHrs": zod.number().optional(),
+  "holHrs": zod.number().optional(),
+  "weeks": zod.number().optional()
+}).optional(),
   "targetMargin": zod.number().optional(),
   "toolingPerHour": zod.number().optional(),
   "otConfigOverride": zod.object({
@@ -1301,7 +1317,30 @@ export const ComputeLinemanRateResponse = zod.object({
   "crewWeeklyCost": zod.number(),
   "crewWeeklySell": zod.number(),
   "rateYear": zod.number().nullish(),
-  "requestedYearMatched": zod.boolean().optional()
+  "requestedYearMatched": zod.boolean().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
+  "totalSell": zod.number().optional()
 })
 
 
@@ -1665,6 +1704,29 @@ export const GetQuoteResponse = zod.object({
   "weeklySell": zod.number().optional(),
   "realizedMargin": zod.number().optional(),
   "scheduleSnapshot": zod.object({
+  "workweekStart": zod.string().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
   "satHrs": zod.number().optional(),
@@ -1942,6 +2004,29 @@ export const UpdateQuoteResponse = zod.object({
   "weeklySell": zod.number().optional(),
   "realizedMargin": zod.number().optional(),
   "scheduleSnapshot": zod.object({
+  "workweekStart": zod.string().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
   "satHrs": zod.number().optional(),
@@ -2130,6 +2215,29 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "weeklySell": zod.number().optional(),
   "realizedMargin": zod.number().optional(),
   "scheduleSnapshot": zod.object({
+  "workweekStart": zod.string().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
   "satHrs": zod.number().optional(),
@@ -2331,6 +2439,29 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "weeklySell": zod.number().optional(),
   "realizedMargin": zod.number().optional(),
   "scheduleSnapshot": zod.object({
+  "workweekStart": zod.string().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
   "satHrs": zod.number().optional(),
@@ -2399,9 +2530,13 @@ export const AddQuoteLinemanParams = zod.object({
   "id": zod.coerce.number()
 })
 
+export const addQuoteLinemanBodyWorkweekStartRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
 export const AddQuoteLinemanBody = zod.object({
   "localId": zod.number(),
   "year": zod.number(),
+  "workweekStart": zod.string().regex(addQuoteLinemanBodyWorkweekStartRegExp),
   "targetMargin": zod.number().optional(),
   "toolingPerHour": zod.number().optional(),
   "otConfigOverride": zod.object({
@@ -2432,7 +2567,7 @@ export const AddQuoteLinemanBody = zod.object({
   "multiplier": zod.number(),
   "hours": zod.number()
 })).optional()
-})).optional()
+}))
 })
 
 
@@ -2645,6 +2780,29 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "weeklySell": zod.number().optional(),
   "realizedMargin": zod.number().optional(),
   "scheduleSnapshot": zod.object({
+  "workweekStart": zod.string().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
   "satHrs": zod.number().optional(),
@@ -2824,6 +2982,29 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "weeklySell": zod.number().optional(),
   "realizedMargin": zod.number().optional(),
   "scheduleSnapshot": zod.object({
+  "workweekStart": zod.string().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
   "satHrs": zod.number().optional(),
@@ -3064,6 +3245,29 @@ export const PrepareQuoteEmailResponse = zod.object({
   "weeklySell": zod.number().optional(),
   "realizedMargin": zod.number().optional(),
   "scheduleSnapshot": zod.object({
+  "workweekStart": zod.string().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
   "satHrs": zod.number().optional(),
@@ -3253,6 +3457,29 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "weeklySell": zod.number().optional(),
   "realizedMargin": zod.number().optional(),
   "scheduleSnapshot": zod.object({
+  "workweekStart": zod.string().optional(),
+  "periods": zod.array(zod.object({
+  "startDate": zod.string(),
+  "endDate": zod.string(),
+  "effectiveDate": zod.string(),
+  "scheduleId": zod.number(),
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "crewWeeklySell": zod.number(),
+  "crewWeeklyCost": zod.number(),
+  "lines": zod.array(zod.object({
+  "classificationId": zod.number(),
+  "label": zod.string(),
+  "qty": zod.number(),
+  "wage": zod.number().optional(),
+  "costPerHr": zod.number(),
+  "sellPerHr": zod.number(),
+  "weeklyHours": zod.number().optional(),
+  "weeklyCost": zod.number(),
+  "weeklySell": zod.number(),
+  "realizedMargin": zod.number()
+}))
+})).optional(),
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
   "satHrs": zod.number().optional(),

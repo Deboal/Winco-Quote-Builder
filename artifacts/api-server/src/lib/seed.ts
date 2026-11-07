@@ -1,5 +1,6 @@
 import {
   db,
+  pool,
   usersTable,
   aircraftTable,
   rateSchedulesTable,
@@ -688,6 +689,9 @@ export async function backfillLocalRateYears(): Promise<void> {
   if (locals.length === 0) return;
   const existingYears = await db.select().from(localRateYearsTable);
   const localsWithYears = new Set(existingYears.map((y) => y.localId));
+  await pool.query(`CREATE TABLE IF NOT EXISTS union_schedule_initializations (local_id integer PRIMARY KEY)`);
+  const initialized = await pool.query<{ local_id: number }>(`SELECT local_id FROM union_schedule_initializations`);
+  for (const row of initialized.rows) localsWithYears.add(row.local_id);
   const classifications = await db
     .select()
     .from(classificationsTable)
@@ -739,6 +743,7 @@ export async function backfillLocalRateYears(): Promise<void> {
       );
     }
     created++;
+    await pool.query(`INSERT INTO union_schedule_initializations(local_id) VALUES ($1) ON CONFLICT DO NOTHING`, [local.id]);
   }
   logger.info({ created }, "Local rate years backfilled.");
 }

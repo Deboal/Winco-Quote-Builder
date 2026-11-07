@@ -74,10 +74,10 @@ Locals (and `local_rate_years`) carry 11 named fringe categories in THREE shapes
 **Why:** removing a local in active use would orphan quote pricing inputs; rate-years/role-wages are owned children and safe to remove with the local.
 **How to apply:** keep the reference check before any delete; if more tables ever reference `localId`, add them to the 409 guard.
 
-# Per-year local rates: selection contract + uniqueness
-Locals hold open-ended rate years (`local_rate_years`) each with their own fringe/OT and a wage per global classification (`local_role_wages`); legacy `locals.*` columns remain a fallback. `computeLineman(year?)` selects: exact year → latest year ≤ year → **latest overall** → legacy. A year *before* the earliest rate year must resolve to the latest, NOT the earliest.
-**Why:** an old-year quote should price at the most current schedule, matching the agreed contract; picking the earliest under/over-prices.
-**How to apply:** enforce one rate year per (localId, year) — there is a unique index `local_rate_years_local_year_idx`; POST/PATCH rate-year routes also pre-check and return 409. Duplicates make both year-selection and the list summary ambiguous.
+# Union dates supersede the old year fallback
+The old before-first-year → latest-rate rule is no longer approved for new union crew pricing. Follow [Union wage transition policy](union-transition-policy.md); a year is not a unique union schedule identity.
+**Why:** union contracts can change midyear, and each local has its own dates.
+**How to apply:** never revive a year-only fallback in a new estimator flow or wage import.
 
 # Customer-facing quote text (estimate details + terms) lives in THREE places
 The default Terms & Conditions list is duplicated in THREE spots: server `documents.ts` `TERMS(threshold)` (PDF + Excel), frontend `quote-preview-document.tsx` `buildTerms(threshold)` (on-screen preview), and the editor `buildDefaultTerms(threshold)` in `quote-workspace.tsx` (placeholder + "Load defaults"). Estimate details default lives in `documents.ts` `DEFAULT_DETAILS` and twice on the client.

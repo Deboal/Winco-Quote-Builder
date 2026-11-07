@@ -142,7 +142,7 @@ beforeAll(async () => {
   classificationId = cls.id;
   const [rateYear] = await db
     .insert(localRateYearsTable)
-    .values({ localId, year: YEAR, otConfig: OT as any })
+    .values({ localId, year: YEAR, effectiveDate: new Date(`${YEAR}-01-01T00:00:00Z`), otConfig: OT as any })
     .returning();
   await db
     .insert(localRoleWagesTable)
@@ -192,6 +192,7 @@ describe("crew weekly cost persistence (quote schedule respected)", () => {
 
     const res = await agent.post(`/api/quotes/${quoteId}/lineman`).send({
       localId,
+      workweekStart: `${YEAR}-01-01`,
       year: YEAR,
       targetMargin: 0.25,
       schedule: SCHEDULE_6_10,
@@ -234,6 +235,7 @@ describe("crew weekly cost persistence (quote schedule respected)", () => {
 
     const res = await agent.post(`/api/quotes/${quoteId}/lineman`).send({
       localId,
+      workweekStart: `${YEAR}-01-01`,
       year: YEAR,
       targetMargin: 0.25,
       schedule: { wdHrs: 1, wdDays: 1, satHrs: 0, sunHrs: 0, holHrs: 0, weeks: 1 },

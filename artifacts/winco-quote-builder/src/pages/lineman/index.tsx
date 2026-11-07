@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { unionQuoteDraft } from "@workspace/api-zod";
 import { useLocation } from "wouter";
 import {
   useListQuotes,
   useCreateQuote,
   useAddQuoteLineman,
-  QuoteInputPricingPath,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,20 @@ import { Loader2, ClipboardList } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
 import { LinemanRateBuilder, type FuseCrewConfig } from "./lineman-rate-builder";
+
+/** Parse YYYY-MM-DD as a UTC day number (no local timezone involvement). */
+function utcDay(iso: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return null;
+  const t = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return Number.isFinite(t) ? t / 86400000 : null;
+}
+
+function addDaysUtc(iso: string, days: number): string | null {
+  const d = utcDay(iso);
+  if (d == null) return null;
+  return new Date((d + days) * 86400000).toISOString().slice(0, 10);
+}
 
 export default function LinemanRates() {
   const { user } = useAuth();
@@ -61,17 +75,23 @@ export default function LinemanRates() {
     setTargetQuoteId(hasQuotes ? (quotes?.[0]?.id ?? null) : null);
     setNewCustomer((config?.customer ?? "").trim());
     setNewProject("");
-    const start = config?.date || new Date().toISOString().slice(0, 10);
+    const start = config?.workweekStart || config?.date || new Date().toISOString().slice(0, 10);
     const weeks = config && config.weeks > 0 ? config.weeks : 1;
-    const end = new Date(`${start}T00:00:00`);
-    end.setDate(end.getDate() + weeks * 7 - 1);
     setNewStartDate(start);
-    setNewEndDate(end.toISOString().slice(0, 10));
+    setNewEndDate(addDaysUtc(start, Math.ceil(weeks * 7) - 1) ?? "");
     setSaveOpen(true);
   };
 
   const handleSaveToQuote = async () => {
-    if (!config || config.localId == null || config.crew.length === 0) {
+    if (!config || !config.computeReady || !config.workweekStart) {
+      toast({
+        title: "Rates not computed",
+        description: config?.computeError ?? "Set the workweek anchor and wait for rate periods to compute.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (config.localId == null || config.crew.length === 0) {
       toast({ title: "Configure a crew before saving", variant: "destructive" });
       return;
     }
@@ -88,20 +108,33 @@ export default function LinemanRates() {
           setSaving(false);
           return;
         }
+        const builderWeeks = config.weeks > 0 ? config.weeks : 1;
         const created = await createQuote.mutateAsync({
-          data: {
-            customer: newCustomer.trim(),
-            project: newProject.trim(),
-            pricingPath: QuoteInputPricingPath.standard,
-            ...(newStartDate ? { startDate: newStartDate } : {}),
-            ...(newEndDate ? { endDate: newEndDate } : {}),
-          },
+          data: unionQuoteDraft(newCustomer.trim(), newProject.trim(), config.workweekStart, builderWeeks),
         });
         quoteId = created.quote.id;
         year = created.quote.startYear;
       } else {
         if (targetQuoteId == null) {
           toast({ title: "Select a quote", variant: "destructive" });
+          setSaving(false);
+          return;
+        }
+        const target = quotes?.find((q) => q.id === targetQuoteId);
+        const targetWeeks =
+          target?.weeksOnProject != null && target.weeksOnProject > 0
+            ? target.weeksOnProject
+            : null;
+        const builderWeeks = config.weeks > 0 ? config.weeks : 1;
+        if (targetWeeks == null || targetWeeks !== builderWeeks) {
+          toast({
+            title: "Project weeks do not match",
+            description:
+              targetWeeks == null
+                ? "The selected quote has no weeks on project set, so the saved pricing could differ from this preview. Set weeks on the quote first, or open the quote's Crew tab to add the crew there."
+                : `The selected quote prices crews over ${targetWeeks} week${targetWeeks === 1 ? "" : "s"}, but this preview uses ${builderWeeks}. Set Project weeks to ${targetWeeks} and let the rates recompute before saving.`,
+            variant: "destructive",
+          });
           setSaving(false);
           return;
         }
@@ -115,12 +148,14 @@ export default function LinemanRates() {
         data: {
           localId: config.localId,
           year,
+          workweekStart: config.workweekStart,
           targetMargin: config.targetMargin,
           toolingPerHour: 0,
           ...(config.otConfigOverride
             ? { otConfigOverride: config.otConfigOverride }
             : {}),
           crew: config.crew,
+          schedule: config.schedule,
         },
       });
       toast({
@@ -233,18 +268,19 @@ export default function LinemanRates() {
                     <Input
                       type="date"
                       value={newStartDate}
-                      onChange={(e) => setNewStartDate(e.target.value)}
+                      readOnly
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>End Date</Label>
+                    <Label>Estimated end (display only)</Label>
                     <Input
                       type="date"
                       value={newEndDate}
-                      onChange={(e) => setNewEndDate(e.target.value)}
+                      readOnly
                     />
                   </div>
                 </div>
+                <p className="text-xs text-muted-foreground">Saved using the preview's exact {config?.weeks} project weeks, including any fractional week. Dates are shown for reference; change the anchor or weeks in the builder to adjust them.</p>
               </div>
             )}
 

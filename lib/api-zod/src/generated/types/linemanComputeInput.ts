@@ -6,11 +6,20 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LinemanCrewLine } from './linemanCrewLine';
+import type { LinemanSchedule } from './linemanSchedule';
 import type { OtConfig } from './otConfig';
 
 export interface LinemanComputeInput {
   localId: number;
   year?: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  workweekStart: string;
+  /**
+     * @maximum 5200
+     * @exclusiveMinimum 0
+     */
+  weeks?: number;
+  schedule?: LinemanSchedule;
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   pgTable,
   serial,
@@ -213,9 +214,9 @@ export const localRateYearsTable = pgTable("local_rate_years", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   updatedBy: integer("updated_by"),
 }, (t) => ({
-  localYearUnique: uniqueIndex("local_rate_years_local_year_idx").on(
+  localDateUnique: uniqueIndex("local_rate_years_local_date_idx").on(
     t.localId,
-    t.year,
+    sql`(${t.effectiveDate}::date)`,
   ),
 }));
 

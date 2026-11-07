@@ -145,6 +145,8 @@ export const quoteLinemanDetailTable = pgTable("quote_lineman_detail", {
   otConfigSnapshot: jsonb("ot_config_snapshot"),
   fringeSnapshot: jsonb("fringe_snapshot"),
   scheduleSnapshot: jsonb("schedule_snapshot").$type<{
+    workweekStart?: string;
+    periods?: unknown[];
     wdHrs: number;
     wdDays: number;
     satHrs: number;

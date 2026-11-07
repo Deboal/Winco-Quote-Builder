@@ -2067,7 +2067,7 @@ components:
             $ref: "#/components/schemas/LocalRoleWage"
     LocalRateYearInput:
       type: object
-      required: [year]
+      required: [year, effectiveDate]
       properties:
         year: { type: integer }
         amfType: { type: string, enum: [flat, pct] }
@@ -2216,10 +2216,13 @@ components:
             $ref: "#/components/schemas/LinemanPremiumHours"
     LinemanComputeInput:
       type: object
-      required: [localId, crew]
+      required: [localId, crew, workweekStart]
       properties:
         localId: { type: integer }
         year: { type: integer }
+        workweekStart: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        weeks: { type: number, exclusiveMinimum: 0, maximum: 5200 }
+        schedule: { $ref: "#/components/schemas/LinemanSchedule" }
         targetMargin: { type: number }
         toolingPerHour: { type: number }
         otConfigOverride: { $ref: "#/components/schemas/OtConfig" }
@@ -2253,6 +2256,27 @@ components:
         crewWeeklySell: { type: number }
         rateYear: { type: ["integer", "null"] }
         requestedYearMatched: { type: boolean }
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinemanRatePeriod"
+        totalSell: { type: number }
+    LinemanRatePeriod:
+      type: object
+      required: [startDate, endDate, effectiveDate, scheduleId, year, weeks, lines, crewWeeklySell, crewWeeklyCost]
+      properties:
+        startDate: { type: string }
+        endDate: { type: string }
+        effectiveDate: { type: string }
+        scheduleId: { type: integer }
+        year: { type: integer }
+        weeks: { type: number }
+        crewWeeklySell: { type: number }
+        crewWeeklyCost: { type: number }
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinemanClassResult"
 
     QuotePageBreaks:
       type: array
@@ -2561,6 +2585,11 @@ components:
           type: object
           nullable: true
           properties:
+            workweekStart: { type: string }
+            periods:
+              type: array
+              items:
+                $ref: "#/components/schemas/LinemanRatePeriod"
             wdHrs: { type: number }
             wdDays: { type: number }
             satHrs: { type: number }
@@ -2578,10 +2607,11 @@ components:
         weeks: { type: number }
     LinemanDetailInput:
       type: object
-      required: [localId, year]
+      required: [localId, year, crew, workweekStart]
       properties:
         localId: { type: integer }
         year: { type: integer }
+        workweekStart: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
         targetMargin: { type: number }
         toolingPerHour: { type: number }
         otConfigOverride: { $ref: "#/components/schemas/OtConfig" }

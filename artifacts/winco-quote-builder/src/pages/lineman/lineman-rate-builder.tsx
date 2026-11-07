@@ -10,6 +10,7 @@ import {
   type Classification,
   type LinemanComputeResult,
   type LinemanCrewLine,
+  type LinemanRatePeriod,
   type QuoteLinemanDetail,
 } from "@workspace/api-client-react";
 import {
@@ -97,6 +98,75 @@ export interface FuseCrewConfig {
   priceMode: PriceMode;
   defaultPriceVal: number;
   schedule: Schedule;
+  /** Workweek anchor (YYYY-MM-DD) the dated wage periods start from. */
+  workweekStart: string;
+  /** True only when the live compute for the current inputs succeeded. */
+  computeReady: boolean;
+  computeError: string | null;
+  periods: LinemanRatePeriod[];
+  totalSell: number | null;
+}
+
+function addDaysIso(iso: string, days: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
+}
+
+function PeriodTable({
+  periods,
+  testId,
+}: {
+  periods: LinemanRatePeriod[];
+  testId: string;
+}) {
+  const total = periods.reduce((s, p) => s + p.crewWeeklySell * p.weeks, 0);
+  return (
+    <div className="rounded-md border overflow-x-auto" data-testid={testId}>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Period</TableHead>
+            <TableHead>Wage schedule</TableHead>
+            <TableHead>Classification</TableHead>
+            <TableHead className="text-right">Qty</TableHead>
+            <TableHead className="text-right">Weeks</TableHead>
+            <TableHead className="text-right">Weekly / person</TableHead>
+            <TableHead className="text-right">Extended</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {periods.map((p, pi) =>
+            p.lines.map((l, li) => {
+              const perPerson = l.qty > 0 ? l.weeklySell / l.qty : 0;
+              return (
+                <TableRow key={`${pi}-${l.classificationId}`}>
+                  <TableCell className="whitespace-nowrap text-xs tabular-nums">
+                    {li === 0 ? `${p.startDate.slice(0, 10)} to ${p.endDate.slice(0, 10)}` : ""}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-xs">
+                    {li === 0 ? `Eff. ${p.effectiveDate.slice(0, 10)} (${p.year})` : ""}
+                  </TableCell>
+                  <TableCell className="font-medium">{l.label}</TableCell>
+                  <TableCell className="text-right tabular-nums">{l.qty}</TableCell>
+                  <TableCell className="text-right tabular-nums">{p.weeks}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatCurrency(perPerson)}</TableCell>
+                  <TableCell className="text-right tabular-nums font-medium">
+                    {formatCurrency(l.weeklySell * p.weeks)}
+                  </TableCell>
+                </TableRow>
+              );
+            }),
+          )}
+          <TableRow className="bg-muted/50 font-semibold">
+            <TableCell colSpan={6}>Total crew sell across periods</TableCell>
+            <TableCell className="text-right tabular-nums">{formatCurrency(total)}</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+    </div>
+  );
 }
 
 function num(v: string): number {
@@ -152,7 +222,8 @@ export function LinemanRateBuilder({
   initialLineman,
   metaOverride,
   quoteScheduleDefaults,
-  pricingYear,
+  workweekDefault,
+  projectWeeks,
 }: {
   showPageHeader?: boolean;
   extraActions?: React.ReactNode;
@@ -173,12 +244,15 @@ export function LinemanRateBuilder({
    */
   metaOverride?: { customer: string; date: string };
   /**
-   * When embedded in a quote, price the live preview at this rate year (the
-   * quote's start year) so preview figures match the rows saved by
-   * "Add Crew to Quote". Standalone use leaves it unset and prices at the
-   * local's latest populated rate year.
+   * Default workweek anchor (YYYY-MM-DD) for a new crew when embedded in a
+   * quote (the quote start date). Standalone use leaves it blank (required).
    */
-  pricingYear?: number;
+  workweekDefault?: string | null;
+  /**
+   * When embedded, the quote's weeksOnProject. The server prices saved crews
+   * over this many weeks, so the live compute uses it too.
+   */
+  projectWeeks?: number | null;
 }) {
   const { data: locals, isLoading: loadingLocals } = useListLocals(undefined, {
     query: { queryKey: ["/api/locals"] },
@@ -257,6 +331,11 @@ export function LinemanRateBuilder({
     if (metaOverride.date) setDate(metaOverride.date);
   }, [metaOverride?.customer, metaOverride?.date]);
 
+  const [workweekStart, setWorkweekStart] = useState<string>(
+    () => (workweekDefault ?? "").slice(0, 10),
+  );
+  const [savedPeriods, setSavedPeriods] = useState<LinemanRatePeriod[] | null>(null);
+  const [savedAnchor, setSavedAnchor] = useState<string | null>(null);
   const [rawResult, setRawResult] = useState<LinemanComputeResult | null>(null);
   const [computing, setComputing] = useState(false);
   const [computeError, setComputeError] = useState<string | null>(null);
@@ -274,20 +353,21 @@ export function LinemanRateBuilder({
     }
   }, [locals, localId]);
 
-  // Wage map for the selected local, matching the engine's rate-year selection
-  // contract: exact match for pricingYear, else the latest year on or before
-  // it, else the most recent year. Without a pricingYear, use the latest.
+  // Wage display: the latest dated schedule whose effective date is on or
+  // before the workweek anchor. No year fallback, never a future schedule.
+  const undatedSchedules = useMemo(
+    () => (rateYears ?? []).filter((r) => !r.effectiveDate),
+    [rateYears],
+  );
   const displayRateYear = useMemo(() => {
-    if (!rateYears || rateYears.length === 0) return undefined;
-    const sorted = [...rateYears].sort((a, b) => a.year - b.year);
-    if (pricingYear != null) {
-      const onOrBefore = sorted.filter((r) => r.year <= pricingYear);
-      return onOrBefore.length > 0
-        ? onOrBefore[onOrBefore.length - 1]
-        : sorted[sorted.length - 1];
-    }
-    return sorted[sorted.length - 1];
-  }, [rateYears, pricingYear]);
+    if (!rateYears || !workweekStart) return undefined;
+    const eligible = rateYears
+      .filter((r) => r.effectiveDate && r.effectiveDate.slice(0, 10) <= workweekStart)
+      .sort((a, b) =>
+        (a.effectiveDate ?? "").slice(0, 10).localeCompare((b.effectiveDate ?? "").slice(0, 10)),
+      );
+    return eligible[eligible.length - 1];
+  }, [rateYears, workweekStart]);
   const localWageMap = useMemo(() => {
     const m = new Map<number, number>();
     for (const w of displayRateYear?.roleWages ?? []) {
@@ -338,11 +418,17 @@ export function LinemanRateBuilder({
     } else {
       setSchedule(baseSchedule);
     }
+    if (snap?.workweekStart) {
+      const a = snap.workweekStart.slice(0, 10);
+      setWorkweekStart(a);
+      setSavedAnchor(a);
+    }
+    if (snap?.periods && snap.periods.length > 0) setSavedPeriods(snap.periods);
   }, [initialLineman, baseSchedule]);
 
   const activeOt: OtResolved = otOverrideEnabled
     ? otOverride
-    : resolveOt(selectedLocal?.otConfig);
+    : resolveOt(displayRateYear?.otConfig ?? selectedLocal?.otConfig);
 
   const buckets = useMemo(
     () => computeBuckets(schedule, activeOt),
@@ -369,16 +455,32 @@ export function LinemanRateBuilder({
       }));
   }, [activeClasses, crewQty, buckets]);
 
+  const weeksForCompute =
+    projectWeeks != null && projectWeeks > 0
+      ? projectWeeks
+      : schedule.weeks > 0
+        ? schedule.weeks
+        : 1;
+  const anchorValid = /^\d{4}-\d{2}-\d{2}$/.test(workweekStart);
+
   // Recompute against the backend whenever an engine-consuming input changes.
   const computeKey = JSON.stringify({
     localId,
     crew: crewForCompute,
     ot: activeOt,
-    year: pricingYear ?? null,
+    otOverrideEnabled,
+    schedule,
+    defaultPriceVal,
+    priceMode,
+    anchor: workweekStart,
+    weeks: weeksForCompute,
   });
   useEffect(() => {
-    if (localId == null || crewForCompute.length === 0 || totalHoursPerPerson <= 0) {
-      setRawResult(null);
+    // Any input change invalidates the previous result immediately.
+    setRawResult(null);
+    if (localId == null || crewForCompute.length === 0 || totalHoursPerPerson <= 0 || !anchorValid) {
+      reqIdRef.current++;
+      setComputing(false);
       setComputeError(null);
       return;
     }
@@ -388,10 +490,12 @@ export function LinemanRateBuilder({
     compute({
       data: {
         localId,
-        ...(pricingYear != null ? { year: pricingYear } : {}),
+        workweekStart,
+        weeks: weeksForCompute,
+        schedule,
         targetMargin: Math.max(0.0001, marginFraction(defaultPriceVal, priceMode)),
         toolingPerHour: 0,
-        otConfigOverride: activeOt,
+        ...(otOverrideEnabled ? { otConfigOverride: activeOt } : {}),
         crew: crewForCompute,
       },
     })
@@ -421,7 +525,7 @@ export function LinemanRateBuilder({
     if (!rawResult || !selectedLocal || !burden) return [];
     return rawResult.lines.map((line) => {
       const baseWage = line.wage ?? 0;
-      const bd = costBreakdown(selectedLocal, burden, baseWage, buckets);
+      const bd = costBreakdown({ ...selectedLocal, ...displayRateYear }, burden, baseWage, buckets);
 
       const priceVal = classPrice[line.classificationId] ?? defaultPriceVal;
       const m = marginFraction(priceVal, priceMode);
@@ -460,6 +564,7 @@ export function LinemanRateBuilder({
   }, [
     rawResult,
     selectedLocal,
+    displayRateYear,
     burden,
     buckets,
     classPrice,
@@ -479,7 +584,7 @@ export function LinemanRateBuilder({
       (s, r) => s + perDiemAmount * perDiemDays * r.workers,
       0,
     );
-    const weeks = schedule.weeks > 0 ? schedule.weeks : 1;
+    const weeks = weeksForCompute;
     return {
       perDiemWeekly,
       weeklyCost,
@@ -490,7 +595,7 @@ export function LinemanRateBuilder({
       projectRevenue: weeklyRevenue * weeks,
       projectMargin: weeklyMargin * weeks,
     };
-  }, [rows, perDiemAmount, perDiemDays, schedule.weeks]);
+  }, [rows, perDiemAmount, perDiemDays, weeksForCompute]);
 
   const totalWorkers = useMemo(
     () => activeClasses.reduce((s, c) => s + (crewQty[c.id] ?? 0), 0),
@@ -501,7 +606,7 @@ export function LinemanRateBuilder({
     schedule.satHrs ? ` + Sat ${schedule.satHrs}h` : ""
   }${schedule.sunHrs ? ` + Sun ${schedule.sunHrs}h` : ""}${
     schedule.holHrs ? ` + Hol ${schedule.holHrs}h` : ""
-  } · ${totalHoursPerPerson.toFixed(1)} hrs/wk · ${schedule.weeks} wk`;
+  } · ${totalHoursPerPerson.toFixed(1)} hrs/wk · ${weeksForCompute} wk`;
 
   const localLabel = selectedLocal
     ? `IBEW Local ${selectedLocal.localNumber} — ${selectedLocal.name}`
@@ -514,24 +619,26 @@ export function LinemanRateBuilder({
     date,
     otSummary: otSummary(activeOt),
     scheduleSummary,
-    weeks: schedule.weeks > 0 ? schedule.weeks : 1,
+    weeks: weeksForCompute,
   };
 
-  // Rate year actually used by the engine (falls back to the locally-derived
-  // selection while a compute is in flight or before the first result).
-  const effectiveRateYear = rawResult
-    ? rawResult.rateYear ?? null
-    : displayRateYear?.year ?? null;
-  // Mirror the quote add flow's fallback warning: when the requested pricing
-  // year has no populated rates, say which year (or legacy rates) was used.
-  const rateYearWarning =
-    pricingYear != null && rawResult && !rawResult.requestedYearMatched
-      ? `${localLabel} has no rate year populated for ${pricingYear}; pricing used ${
-          rawResult.rateYear != null
-            ? `the ${rawResult.rateYear} rate schedule`
-            : "the local's legacy rates"
-        }.`
-      : null;
+  const periods = useMemo(() => rawResult?.periods ?? [], [rawResult]);
+  const rateWarnings: string[] = [];
+  if (selectedLocal && rateYears) {
+    if (undatedSchedules.length > 0) {
+      rateWarnings.push(
+        `${undatedSchedules.length} wage schedule${undatedSchedules.length === 1 ? "" : "s"} (${undatedSchedules
+          .map((r) => r.year)
+          .join(", ")}) for this local ${undatedSchedules.length === 1 ? "has" : "have"} no Effective From date and cannot be used. Set the date under Union Locals.`,
+      );
+    }
+    if (anchorValid && !displayRateYear) {
+      rateWarnings.push(
+        `No dated wage schedule is effective on or before ${workweekStart}. Add one under Union Locals or move the workweek anchor; future rates are never applied.`,
+      );
+    }
+  }
+  const projectEnd = anchorValid ? addDaysIso(workweekStart, weeksForCompute * 7 - 1) : null;
 
   const canExport = rows.length > 0;
   const isLoading = loadingLocals || loadingClasses || loadingBurden;
@@ -541,8 +648,14 @@ export function LinemanRateBuilder({
     0.0001,
     marginFraction(defaultPriceVal, priceMode),
   );
+  const computeReady =
+    rawResult != null && !computing && computeError == null && periods.length > 0;
   const canFuse =
-    localId != null && crewForCompute.length > 0 && totalHoursPerPerson > 0;
+    localId != null &&
+    crewForCompute.length > 0 &&
+    totalHoursPerPerson > 0 &&
+    anchorValid &&
+    computeReady;
   const otConfigOverride = otOverrideEnabled ? activeOt : undefined;
   const onConfigChangeRef = useRef(onConfigChange);
   onConfigChangeRef.current = onConfigChange;
@@ -560,6 +673,11 @@ export function LinemanRateBuilder({
     priceMode,
     defaultPriceVal,
     schedule,
+    workweekStart,
+    computeReady,
+    computeError,
+    periods,
+    totalSell: rawResult?.totalSell ?? null,
   });
   useEffect(() => {
     onConfigChangeRef.current?.({
@@ -576,6 +694,11 @@ export function LinemanRateBuilder({
       priceMode,
       defaultPriceVal,
       schedule,
+      workweekStart,
+      computeReady,
+      computeError,
+      periods,
+      totalSell: rawResult?.totalSell ?? null,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fuseKey]);
@@ -659,21 +782,40 @@ export function LinemanRateBuilder({
                     {selectedLocal.region ? ` · ${selectedLocal.region}` : ""}
                   </p>
                 )}
-                {selectedLocal && (
-                  <p className="text-xs text-muted-foreground">
-                    {effectiveRateYear != null
-                      ? pricingYear != null
-                        ? `Pricing at the ${effectiveRateYear} rate schedule (quote start year ${pricingYear}).`
-                        : `Pricing at the ${effectiveRateYear} rate schedule (latest populated year).`
-                      : "Pricing from the local's legacy rates (no rate years populated)."}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="workweek-start">Workweek anchor (first work week)</Label>
+                <Input
+                  id="workweek-start"
+                  type="date"
+                  required
+                  data-testid="input-workweek-start"
+                  value={workweekStart}
+                  onChange={(e) => setWorkweekStart(e.target.value)}
+                />
+                {!anchorValid ? (
+                  <p className="text-xs text-amber-600">
+                    Required. Wage periods are dated from this workweek.
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground" data-testid="text-anchor-range">
+                    {weeksForCompute} wk{weeksForCompute === 1 ? "" : "s"}: {workweekStart} to {projectEnd}
+                    {projectWeeks != null && projectWeeks > 0 ? " (quote weeks on project)" : ""}
                   </p>
                 )}
-                {rateYearWarning && (
-                  <p className="flex items-start gap-1.5 text-xs text-amber-600">
+                {selectedLocal && anchorValid && displayRateYear && (
+                  <p className="text-xs text-muted-foreground" data-testid="text-display-schedule">
+                    Wages shown: schedule effective {displayRateYear.effectiveDate?.slice(0, 10)} (rate year {displayRateYear.year}){displayRateYear.verified ? ", verified" : ", unverified"}.
+                    {displayRateYear.source ? ` Source: ${displayRateYear.source}.` : ""}
+                  </p>
+                )}
+                {rateWarnings.map((w) => (
+                  <p key={w} className="flex items-start gap-1.5 text-xs text-amber-600">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                    <span>{rateYearWarning}</span>
+                    <span>{w}</span>
                   </p>
-                )}
+                ))}
               </div>
 
               <div className="rounded-md border">
@@ -780,8 +922,9 @@ export function LinemanRateBuilder({
                 <div className="space-y-1.5">
                   <Label>Project weeks</Label>
                   <NumberInput
-                    value={schedule.weeks}
+                    value={projectWeeks != null && projectWeeks > 0 ? projectWeeks : schedule.weeks}
                     min="1"
+                    disabled={projectWeeks != null && projectWeeks > 0}
                     onChange={(v) =>
                       setSchedule((s) => ({ ...s, weeks: Math.max(1, v) }))
                     }
@@ -1245,8 +1388,8 @@ export function LinemanRateBuilder({
               <Card className="border-primary/40 bg-primary/5">
                 <CardHeader>
                   <CardTitle>
-                    Project Total ({schedule.weeks} wk
-                    {schedule.weeks === 1 ? "" : "s"})
+                    Project Total ({weeksForCompute} wk
+                    {weeksForCompute === 1 ? "" : "s"})
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-2">
@@ -1268,6 +1411,69 @@ export function LinemanRateBuilder({
               </Card>
             </div>
           )}
+
+          {savedPeriods && (
+            <Card className="border-amber-300">
+              <CardHeader>
+                <CardTitle>Saved Crew Pricing</CardTitle>
+                <CardDescription>
+                  As saved on this quote{savedAnchor ? `, anchored at workweek ${savedAnchor}` : ""}.
+                  The live calculation below is not saved until you explicitly re-add the crew.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <PeriodTable periods={savedPeriods} testId="table-saved-periods" />
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Rate Periods</CardTitle>
+              <CardDescription>
+                Authoritative server pricing by dated wage schedule. Saving uses
+                these periods. Per-classification pricing and per diem above are
+                estimating aids and are not persisted to the quote.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {!anchorValid ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">
+                  Enter a workweek anchor to compute dated rate periods.
+                </p>
+              ) : computeError ? (
+                <div className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" data-testid="text-compute-error">
+                  <AlertTriangle className="h-4 w-4 shrink-0" /> {computeError} Saving is blocked until this is resolved.
+                </div>
+              ) : computing || !rawResult ? (
+                <div className="space-y-2">
+                  <div className="h-8 rounded bg-muted animate-pulse" />
+                  <div className="h-8 rounded bg-muted animate-pulse" />
+                </div>
+              ) : periods.length === 0 ? (
+                <p className="text-sm text-amber-600">No dated rate periods returned for this anchor.</p>
+              ) : (
+                <>
+                  <PeriodTable periods={periods} testId="table-live-periods" />
+                  {periods.length > 1 && (
+                    <p className="text-xs text-muted-foreground">
+                      Wage schedule changes mid-project; the Results breakdown above
+                      shows the first period only.
+                    </p>
+                  )}
+                  {rawResult.totalSell != null && (
+                    <ReadonlyStat label="Server total sell" value={formatCurrency(rawResult.totalSell)} />
+                  )}
+                </>
+              )}
+              {savedPeriods && (
+                <p className="flex items-start gap-1.5 text-xs text-amber-600">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>Current calculation is not saved until reapplied to the quote.</span>
+                </p>
+              )}
+            </CardContent>
+          </Card>
 
           <p className="text-xs text-muted-foreground">
             Cost figures (wages, fringes, burden) come from the server pricing

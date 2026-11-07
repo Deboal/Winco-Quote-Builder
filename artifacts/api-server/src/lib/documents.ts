@@ -19,6 +19,7 @@ const CHARCOAL_HEX = "#212934";
 const GOLD_HEX = "#FCB033";
 
 interface PreviewSectionItem {
+  weeks?: number;
   label: string;
   timeDistance: number;
   units: number;
@@ -26,6 +27,11 @@ interface PreviewSectionItem {
   extension: number;
   unit?: string | null;
   noun?: string | null;
+}
+
+function isRatePeriod(it: PreviewSectionItem): boolean { return it.label.includes("[rate period]"); }
+function displayItem(it: PreviewSectionItem, extended = true, datedSection = false): PreviewSectionItem {
+  return isRatePeriod(it) || datedSection ? { ...it, label: it.label.replace(" [rate period]", ""), timeDistance: extended ? it.timeDistance * (it.weeks ?? 1) : it.timeDistance, extension: extended ? round2(it.extension * (it.weeks ?? 1)) : it.extension } : it;
 }
 
 // Unit display map: unit code → { word, plural, suffix, noun, nounPlural }
@@ -375,6 +381,7 @@ export function buildHtml(
     .map((yr) => {
       const sectionTables = yr.sections
         .map((sec, sectionIndex) => {
+          const dated = sec.items.some(isRatePeriod);
           const projectTotal = quote.showProjectTotal && sectionIndex === yr.sections.length - 1
             ? `<tr class="project-total"><td colspan="${sec.section === "eu_rate" ? 1 : 3}">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num">$${money(yr.projectTotal)}</td></tr>`
             : "";
@@ -384,11 +391,11 @@ export function buildHtml(
           if (sec.section === "eu_rate") {
             const rateRows = sec.items
               .map(
-                (it) => `
+               (raw) => { const it = displayItem(raw, quote.showProjectTotal); return `
             <tr>
               <td>${escapeHtml(it.label)}</td>
               <td class="num">${escapeHtml(fmtRate(it))}</td>
-            </tr>`,
+             </tr>`; },
               );
             return `
           <table class="rate-table${sec.items.length <= 3 ? " short-section" : ""}">
@@ -414,13 +421,13 @@ export function buildHtml(
                   : "Lineman Crew Total";
           const rows = sec.items
             .map(
-              (it) => `
+              (raw) => { const it = displayItem(raw, quote.showProjectTotal, dated); return `
             <tr>
               <td>${escapeHtml(itemLabel(it))}</td>
               <td class="num">${escapeHtml(fmtTimeDistance(it))}</td>
               <td class="num">${escapeHtml(fmtRate(it))}</td>
               <td class="num">$${money(it.extension)}</td>
-            </tr>`,
+            </tr>`; },
             );
           // For per-week sections (weekly + lineman) show the extension math
           // explicitly: per-week subtotal × this year's weeks = extended total.
@@ -432,7 +439,7 @@ export function buildHtml(
                 ? yr.linemanTotal
                 : null;
           const extRow =
-            extended != null && quote.showProjectTotal && !quote.dailyQuote
+            extended != null && quote.showProjectTotal && !quote.dailyQuote && !dated
               ? `<tr class="subtotal-ext"><td colspan="3">&times; ${round2(yr.weeks)} weeks on project</td><td class="num">$${money(extended)}</td></tr>`
               : "";
           return `
@@ -449,7 +456,7 @@ export function buildHtml(
                  Keep the final item with its totals, not the entire long table. -->
             <tbody class="section-ending">
               ${rows.slice(-1).join("")}
-              <tr class="subtotal"><td colspan="3">${footerLabel}${quote.dailyQuote ? "" : " (per week)"}</td><td class="num">$${money(sec.subtotal)}</td></tr>
+              ${dated ? (quote.showProjectTotal ? `<tr class="subtotal"><td colspan="3">Lineman periods total</td><td class="num">$${money(sec.subtotal)}</td></tr>` : "") : `<tr class="subtotal"><td colspan="3">${footerLabel}${quote.dailyQuote ? "" : " (per week)"}</td><td class="num">$${money(sec.subtotal)}</td></tr>`}
               ${extRow}
               ${projectTotal}
             </tbody>
@@ -733,6 +740,7 @@ export async function generateExcel(
     r += 1;
 
     for (const sec of yr.sections) {
+      const dated = sec.items.some(isRatePeriod);
       const sh = ws.getCell(`A${r}`);
       sh.value = sec.label;
       sh.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -770,7 +778,8 @@ export async function generateExcel(
       });
       r += 1;
 
-      for (const it of sec.items) {
+      for (const raw of sec.items) {
+        const it = displayItem(raw, quote.showProjectTotal, dated);
         ws.getCell(r, 1).value = itemLabel(it);
         ws.getCell(r, 2).value = fmtTimeDistance(it);
         ws.getCell(r, 3).value = it.unit
@@ -792,8 +801,9 @@ export async function generateExcel(
             : scheduleMatchXl
               ? `Estimated Weekly Total Assumes ${scheduleMatchXl[1]}`
               : "Lineman Crew Total";
-      const isPerWeek = !quote.dailyQuote && (sec.section === "weekly" || sec.section === "lineman");
-      ws.getCell(r, 1).value = isPerWeek ? `${footLabel} (per week)` : footLabel;
+      if (dated && !quote.showProjectTotal) { r += 1; continue; }
+      const isPerWeek = !dated && !quote.dailyQuote && (sec.section === "weekly" || sec.section === "lineman");
+      ws.getCell(r, 1).value = dated ? "Lineman periods total" : isPerWeek ? `${footLabel} (per week)` : footLabel;
       ws.getCell(r, 1).font = { bold: true };
       ws.mergeCells(r, 1, r, 3);
       ws.getCell(r, 4).value = sec.subtotal;

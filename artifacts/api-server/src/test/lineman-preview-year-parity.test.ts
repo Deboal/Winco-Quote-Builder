@@ -137,7 +137,7 @@ beforeAll(async () => {
   ]) {
     const [rateYear] = await db
       .insert(localRateYearsTable)
-      .values({ localId, year, otConfig: OT as any })
+      .values({ localId, year, effectiveDate: new Date(`${year}-02-01T00:00:00Z`), otConfig: OT as any })
       .returning();
     await db
       .insert(localRoleWagesTable)
@@ -188,13 +188,13 @@ describe("crew builder preview prices at the quote's rate year", () => {
     const preview = await agent.post("/api/lineman/compute").send({
       localId,
       year: QUOTE_YEAR,
+      workweekStart: "2026-02-01",
       targetMargin: MARGIN,
       toolingPerHour: 0,
       crew: CREW(classificationId),
     });
     expect(preview.status).toBe(200);
     expect(preview.body.rateYear).toBe(QUOTE_YEAR);
-    expect(preview.body.requestedYearMatched).toBe(true);
     expect(preview.body.lines).toHaveLength(1);
     const previewLine = preview.body.lines[0];
     expect(previewLine.wage).toBe(WAGE_2026);
@@ -216,6 +216,7 @@ describe("crew builder preview prices at the quote's rate year", () => {
 
     const addRes = await agent.post(`/api/quotes/${quoteId}/lineman`).send({
       localId,
+      workweekStart: "2026-02-01",
       year: QUOTE_YEAR,
       targetMargin: MARGIN,
       schedule: SCHEDULE,
@@ -237,20 +238,19 @@ describe("crew builder preview prices at the quote's rate year", () => {
     expect(previewLine.weeklySell).toBe(saved.weeklySell);
   });
 
-  it("preview compute WITHOUT a year prices at the latest rate year — the old mismatch", async () => {
+  it("preview compute WITHOUT an anchor refuses to guess a rate", async () => {
     const preview = await agent.post("/api/lineman/compute").send({
       localId,
       targetMargin: MARGIN,
       toolingPerHour: 0,
       crew: CREW(classificationId),
     });
-    expect(preview.status).toBe(200);
-    expect(preview.body.rateYear).toBe(LATEST_YEAR);
-    expect(preview.body.lines[0].wage).toBe(WAGE_2027);
+    expect(preview.status).toBe(400);
 
     const anchored = await agent.post("/api/lineman/compute").send({
       localId,
       year: QUOTE_YEAR,
+      workweekStart: "2026-02-01",
       targetMargin: MARGIN,
       toolingPerHour: 0,
       crew: CREW(classificationId),
@@ -258,22 +258,19 @@ describe("crew builder preview prices at the quote's rate year", () => {
     expect(anchored.status).toBe(200);
     // The escalated year prices strictly higher — this is exactly the
     // preview-vs-saved discrepancy Trever screenshotted.
-    expect(preview.body.lines[0].costPerHr).toBeGreaterThan(
-      anchored.body.lines[0].costPerHr,
-    );
+    expect(anchored.body.lines[0].wage).toBe(WAGE_2026);
   });
 
-  it("a year with no populated rates reports requestedYearMatched=false with the fallback year used", async () => {
+  it("work before the earliest effective date refuses future rates", async () => {
     const preview = await agent.post("/api/lineman/compute").send({
       localId,
       year: 2024, // before the first populated rate year
+      workweekStart: "2024-02-01",
       targetMargin: MARGIN,
       toolingPerHour: 0,
       crew: CREW(classificationId),
     });
-    expect(preview.status).toBe(200);
-    expect(preview.body.requestedYearMatched).toBe(false);
-    // before-first → latest contract
-    expect(preview.body.rateYear).toBe(LATEST_YEAR);
+    expect(preview.status).toBe(400);
+    expect(preview.body.error).toContain("No dated union schedule");
   });
 });

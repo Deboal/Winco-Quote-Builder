@@ -43,6 +43,7 @@ export * from './linemanComputeResult';
 export * from './linemanCrewLine';
 export * from './linemanDetailInput';
 export * from './linemanPremiumHours';
+export * from './linemanRatePeriod';
 export * from './linemanSchedule';
 export * from './listAuditLogsParams';
 export * from './listConfigHistoryParams';

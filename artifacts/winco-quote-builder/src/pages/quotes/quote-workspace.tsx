@@ -1224,12 +1224,21 @@ function CrewTab({
 
   const doFuse = async () => {
     if (!cfg || !cfg.canFuse || cfg.localId == null) return;
+    if (!cfg.computeReady || !cfg.workweekStart) {
+      toast({
+        title: "Rates not computed",
+        description: cfg.computeError ?? "Set the workweek anchor and wait for the rate periods to compute.",
+        variant: "destructive",
+      });
+      return;
+    }
     try {
       const result = await addLineman.mutateAsync({
         id: quoteId,
         data: {
           localId: cfg.localId,
           year: quote.startYear,
+          workweekStart: cfg.workweekStart,
           targetMargin: cfg.targetMargin,
           crew: cfg.crew,
           schedule: cfg.schedule,
@@ -1287,7 +1296,8 @@ function CrewTab({
               hoursPerDay: quote.hoursPerDay,
               daysPerWeek: quote.daysPerWeek,
             }}
-            pricingYear={quote.startYear}
+            workweekDefault={quote.startDate ?? ""}
+            projectWeeks={quote.weeksOnProject ?? null}
             metaOverride={{
               customer: quote.customer,
               date: quote.dateIssued ?? "",
@@ -1801,7 +1811,11 @@ function LineItemRow({
   const updateLineItem = useUpdateQuoteLineItem();
   const deleteLineItem = useDeleteQuoteLineItem();
   const dragControls = useDragControls();
-  const [label, setLabel] = useState(item.label);
+  const isDatedPeriod = item.label.includes(RATE_PERIOD_TOKEN);
+  const baseLabel = isDatedPeriod
+    ? item.label.replace(RATE_PERIOD_TOKEN, "").replace(/\s{2,}/g, " ").trim()
+    : item.label;
+  const [label, setLabel] = useState(baseLabel);
   const [timeDistance, setTimeDistance] = useState(String(item.timeDistance ?? 1));
   const [units, setUnits] = useState(String(item.units));
   const [rate, setRate] = useState(String(item.rate));
@@ -1818,7 +1832,7 @@ function LineItemRow({
   const effExtension = isMob ? baseExtension : baseExtension * normWeeks(w);
 
   const dirty =
-    label !== item.label ||
+    label !== baseLabel ||
     td !== (item.timeDistance ?? 1) ||
     u !== item.units ||
     r !== item.rate ||
@@ -1834,7 +1848,9 @@ function LineItemRow({
       await updateLineItem.mutateAsync({
         id: item.id,
         data: {
-          label: label.trim(),
+          // Keep the backend's dated-period token so the document keeps
+          // rendering this row as a rate period.
+          label: isDatedPeriod ? `${label.trim()} ${RATE_PERIOD_TOKEN}` : label.trim(),
           timeDistance: td,
           units: u,
           rate: r,
@@ -1882,6 +1898,11 @@ function LineItemRow({
       </td>
       <td className="px-2 py-1">
         <Input value={label} onChange={(e) => setLabel(e.target.value)} className="h-8" />
+        {isDatedPeriod && (
+          <p className="mt-0.5 text-[11px] text-muted-foreground" data-testid={`text-rate-period-${item.id}`}>
+            Rate period: {round2(normWeeks(w))} wk{normWeeks(w) === 1 ? "" : "s"} x {round2(u)} person{u === 1 ? "" : "s"} at {formatCurrency(r)}/wk/ea
+          </p>
+        )}
       </td>
       <td className="px-2 py-1">
         <Input
@@ -2116,6 +2137,8 @@ function AddLineItemRow({
     </tr>
   );
 }
+
+const RATE_PERIOD_TOKEN = "[rate period]";
 
 const normWeeks = (w: number | null | undefined) => (w && w > 0 ? w : 1);
 

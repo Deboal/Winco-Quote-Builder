@@ -18,6 +18,7 @@ import {
 } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import { round2 } from "./money";
+import { selectUnionSchedule, UnionRateError } from "./unionDates";
 
 export const DEFAULT_OT_CONFIG: OtConfig = {
   mode: "daily",
@@ -992,6 +993,7 @@ export async function computeLineman(
   toolingPerHour: number,
   otOverride?: OtConfig,
   year?: number,
+  workweekStart?: string,
 ): Promise<LinemanComputeOutput> {
   const [local] = await db
     .select()
@@ -1024,6 +1026,7 @@ export async function computeLineman(
       rateYear = rateYears[rateYears.length - 1];
     }
   }
+  if (workweekStart !== undefined) rateYear = selectUnionSchedule(rateYears, workweekStart);
 
   // Per-role wages for the selected rate year.
   const roleWageMap = new Map<number, number>();
@@ -1050,6 +1053,9 @@ export async function computeLineman(
     // When no wage is assigned for this classification/year, use 0 — do not
     // derive from the local journeyman scale.
     const wage = roleWageMap.get(line.classificationId) ?? 0;
+    if (workweekStart !== undefined && (!cls || wage <= 0)) {
+      throw new UnionRateError(`Enter a positive wage for ${cls?.label ?? `classification ${line.classificationId}`} in the union schedule covering ${workweekStart}.`);
+    }
     // Premium-hour buckets carry their own multiplier (e.g. Saturday at 1.75×),
     // priced natively on the gross-wage basis rather than folded into OT/DT.
     const premiums = line.premiums ?? [];
