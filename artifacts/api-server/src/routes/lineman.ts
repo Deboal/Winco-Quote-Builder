@@ -19,6 +19,14 @@ router.post("/lineman/compute", requireAuth, async (req, res) => {
   if (!body) return;
   try {
   if (!body.workweekStart) { res.status(400).json({ error: "Choose a workweek start date before calculating union wages." }); return; }
+  const quote = body.quoteStartYear != null
+    ? {
+        startYear: body.quoteStartYear,
+        numYears: body.quoteNumYears ?? 1,
+        startDate: body.quoteStartDate,
+        endDate: body.quoteEndDate,
+      }
+    : undefined;
   const result = await computeUnionPeriods(
     body.localId,
     body.crew,
@@ -28,6 +36,7 @@ router.post("/lineman/compute", requireAuth, async (req, res) => {
     body.workweekStart,
     body.weeks ?? 1,
     body.schedule,
+    { escalationPct: body.escalationPct, quote },
   );
   res.json(result);
   } catch (error) {

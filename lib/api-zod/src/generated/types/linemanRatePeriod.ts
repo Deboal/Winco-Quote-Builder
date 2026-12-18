@@ -16,5 +16,12 @@ export interface LinemanRatePeriod {
   weeks: number;
   crewWeeklySell: number;
   crewWeeklyCost: number;
+  /** @nullable */
+  scheduleYear?: number | null;
+  carriedForward?: boolean;
+  escalationPct?: number;
+  escalationYears?: number;
+  escalationFactor?: number;
+  unescalatedWeeklySell?: number;
   lines: LinemanClassResult[];
 }

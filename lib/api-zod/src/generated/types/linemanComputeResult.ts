@@ -6,7 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LinemanClassResult } from './linemanClassResult';
+import type { LinemanComputeResultSplitMode } from './linemanComputeResultSplitMode';
 import type { LinemanRatePeriod } from './linemanRatePeriod';
+import type { LinemanYearAnchor } from './linemanYearAnchor';
 
 export interface LinemanComputeResult {
   lines: LinemanClassResult[];
@@ -17,4 +19,8 @@ export interface LinemanComputeResult {
   requestedYearMatched?: boolean;
   periods?: LinemanRatePeriod[];
   totalSell?: number;
+  splitMode?: LinemanComputeResultSplitMode;
+  escalationPct?: number;
+  yearAnchors?: LinemanYearAnchor[];
+  warnings?: string[];
 }

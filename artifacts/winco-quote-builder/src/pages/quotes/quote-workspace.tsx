@@ -1239,6 +1239,7 @@ function CrewTab({
           localId: cfg.localId,
           year: quote.startYear,
           workweekStart: cfg.workweekStart,
+          escalationPct: cfg.escalationPct,
           targetMargin: cfg.targetMargin,
           crew: cfg.crew,
           schedule: cfg.schedule,
@@ -1298,6 +1299,12 @@ function CrewTab({
             }}
             workweekDefault={quote.startDate ?? ""}
             projectWeeks={quote.weeksOnProject ?? null}
+            quoteSpan={{
+              startYear: quote.startYear,
+              numYears: quote.numYears,
+              startDate: quote.startDate,
+              endDate: quote.endDate,
+            }}
             metaOverride={{
               customer: quote.customer,
               date: quote.dateIssued ?? "",
@@ -1369,6 +1376,18 @@ function SavedCrewList({
         <CardDescription>
           Saved lineman crew. Cost and margin are shown here for estimators only
           and never appear on customer documents.
+          {lineman[0]?.scheduleSnapshot?.yearAnchors && lineman[0].scheduleSnapshot.yearAnchors.length > 1 && (
+            <span className="mt-1 block" data-testid="text-saved-year-anchors">
+              Split across{" "}
+              {lineman[0].scheduleSnapshot.yearAnchors
+                .map((a) => `${a.year}: ${a.weeks} wk from ${a.workweekStart}`)
+                .join("; ")}
+              .
+              {typeof lineman[0].scheduleSnapshot.linemanEscalationPct === "number"
+                ? ` YoY sell escalation ${lineman[0].scheduleSnapshot.linemanEscalationPct}%.`
+                : ""}
+            </span>
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -2214,6 +2214,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LinemanPremiumHours"
+    LinemanYearAnchor:
+      type: object
+      required: [year, weeks, workweekStart]
+      properties:
+        year: { type: integer }
+        weeks: { type: number }
+        workweekStart: { type: string }
     LinemanComputeInput:
       type: object
       required: [localId, crew, workweekStart]
@@ -2222,6 +2229,15 @@ components:
         year: { type: integer }
         workweekStart: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
         weeks: { type: number, exclusiveMinimum: 0, maximum: 5200 }
+        escalationPct:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: YoY lineman sell escalation in percent (8 = 8%). Omitted defaults to 8. 0 keeps later-year sell flat. Cost is never escalated.
+        quoteStartYear: { type: integer }
+        quoteNumYears: { type: integer, minimum: 1 }
+        quoteStartDate: { type: ["string", "null"] }
+        quoteEndDate: { type: ["string", "null"] }
         schedule: { $ref: "#/components/schemas/LinemanSchedule" }
         targetMargin: { type: number }
         toolingPerHour: { type: number }
@@ -2261,6 +2277,15 @@ components:
           items:
             $ref: "#/components/schemas/LinemanRatePeriod"
         totalSell: { type: number }
+        splitMode: { type: string, enum: [consecutive, quote-years] }
+        escalationPct: { type: number }
+        yearAnchors:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinemanYearAnchor"
+        warnings:
+          type: array
+          items: { type: string }
     LinemanRatePeriod:
       type: object
       required: [startDate, endDate, effectiveDate, scheduleId, year, weeks, lines, crewWeeklySell, crewWeeklyCost]
@@ -2273,6 +2298,12 @@ components:
         weeks: { type: number }
         crewWeeklySell: { type: number }
         crewWeeklyCost: { type: number }
+        scheduleYear: { type: ["integer", "null"] }
+        carriedForward: { type: boolean }
+        escalationPct: { type: number }
+        escalationYears: { type: integer }
+        escalationFactor: { type: number }
+        unescalatedWeeklySell: { type: number }
         lines:
           type: array
           items:
@@ -2596,6 +2627,12 @@ components:
             sunHrs: { type: number }
             holHrs: { type: number }
             weeks: { type: number }
+            linemanEscalationPct: { type: number }
+            splitMode: { type: string, enum: [consecutive, quote-years] }
+            yearAnchors:
+              type: array
+              items:
+                $ref: "#/components/schemas/LinemanYearAnchor"
     LinemanSchedule:
       type: object
       properties:
@@ -2612,6 +2649,11 @@ components:
         localId: { type: integer }
         year: { type: integer }
         workweekStart: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        escalationPct:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: YoY lineman sell escalation in percent. Omitted defaults to 8. 0 keeps later-year sell flat.
         targetMargin: { type: number }
         toolingPerHour: { type: number }
         otConfigOverride: { $ref: "#/components/schemas/OtConfig" }

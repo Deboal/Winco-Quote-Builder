@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { LinemanRatePeriod } from './linemanRatePeriod';
+import type { LinemanYearAnchor } from './linemanYearAnchor';
+import type { QuoteLinemanDetailScheduleSnapshotSplitMode } from './quoteLinemanDetailScheduleSnapshotSplitMode';
 
 export type QuoteLinemanDetailScheduleSnapshot = {
   workweekStart?: string;
@@ -16,4 +18,7 @@ export type QuoteLinemanDetailScheduleSnapshot = {
   sunHrs?: number;
   holHrs?: number;
   weeks?: number;
+  linemanEscalationPct?: number;
+  splitMode?: QuoteLinemanDetailScheduleSnapshotSplitMode;
+  yearAnchors?: LinemanYearAnchor[];
 } | null;

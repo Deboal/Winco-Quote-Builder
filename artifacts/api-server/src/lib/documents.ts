@@ -639,14 +639,14 @@ export async function generatePdf(
   }
 }
 
-export async function generateExcel(
+export async function buildExcelWorkbook(
   quote: QuoteRow,
   preview: PreviewData,
   details: string[],
   aircraft: DocAircraft[] = [],
   threshold = 284,
   termsOverride: string[] = [],
-): Promise<string> {
+): Promise<ExcelJS.Workbook> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Winco Quote Builder";
   const ws = wb.addWorksheet("Estimate", {
@@ -880,6 +880,18 @@ export async function generateExcel(
   }
   r += sigRows + 1;
 
+  return wb;
+}
+
+export async function generateExcel(
+  quote: QuoteRow,
+  preview: PreviewData,
+  details: string[],
+  aircraft: DocAircraft[] = [],
+  threshold = 284,
+  termsOverride: string[] = [],
+): Promise<string> {
+  const wb = await buildExcelWorkbook(quote, preview, details, aircraft, threshold, termsOverride);
   const fileName = `quote-${quote.id}-${Date.now()}.xlsx`;
   const buf = await wb.xlsx.writeBuffer();
   return objectStorageService.uploadObjectBytes(

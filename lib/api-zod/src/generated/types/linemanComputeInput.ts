@@ -19,6 +19,19 @@ export interface LinemanComputeInput {
      * @exclusiveMinimum 0
      */
   weeks?: number;
+  /**
+     * YoY lineman sell escalation in percent (8 = 8%). Omitted defaults to 8. 0 keeps later-year sell flat. Cost is never escalated.
+     * @minimum 0
+     * @maximum 100
+     */
+  escalationPct?: number;
+  quoteStartYear?: number;
+  /** @minimum 1 */
+  quoteNumYears?: number;
+  /** @nullable */
+  quoteStartDate?: string | null;
+  /** @nullable */
+  quoteEndDate?: string | null;
   schedule?: LinemanSchedule;
   targetMargin?: number;
   toolingPerHour?: number;
