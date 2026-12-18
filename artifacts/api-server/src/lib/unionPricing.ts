@@ -11,6 +11,7 @@ import {
   linemanSellEscalation,
   linemanYearSlices,
   normalizeEscalationPct,
+  scheduleCoverageYear,
   type LinemanSplitMode,
   type LinemanYearSlice,
   type QuoteYearContext,
@@ -95,7 +96,13 @@ export async function computeUnionPeriods(
 
       const quoteYear = mode === "quote-years" ? slice.year : period.year;
       const scheduleRow = schedules.find(s => s.id === period.scheduleId);
-      const scheduleYear = scheduleRow?.year ?? result.rateYear ?? null;
+      // Coverage is the later of the labeled rate year and the Effective From
+      // year. A 2027-02-01 schedule whose Rate Year was left at 2026 still
+      // covers 2027, so those wages are not escalated a second time.
+      const scheduleYear = scheduleCoverageYear(
+        scheduleRow?.year ?? result.rateYear ?? null,
+        period.effectiveDate,
+      );
       const escalation = linemanSellEscalation({
         quoteYear,
         firstQuoteYear: quote.startYear,

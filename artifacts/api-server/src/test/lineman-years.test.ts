@@ -6,6 +6,7 @@ import {
   linemanYearSlices,
   normalizeEscalationPct,
   roundFactor,
+  scheduleCoverageYear,
 } from "../lib/linemanYears";
 
 describe("lineman year placement", () => {
@@ -70,6 +71,33 @@ describe("lineman year placement", () => {
     expect(placed.slices).toEqual([
       { year: 2027, weeks: 3, workweekStart: "2027-12-18" },
     ]);
+  });
+});
+
+describe("schedule coverage year", () => {
+  it("treats an Effective From year later than the labeled rate year as covering that later year", () => {
+    expect(scheduleCoverageYear(2026, "2027-02-01")).toBe(2027);
+    expect(scheduleCoverageYear(2026, "2026-03-01")).toBe(2026);
+    expect(scheduleCoverageYear(2028, "2028-02-01")).toBe(2028);
+    expect(scheduleCoverageYear(null, "2027-02-01")).toBe(2027);
+    expect(scheduleCoverageYear(2026, null)).toBe(2026);
+  });
+
+  it("does not escalate a quote year that the effective date already covers", () => {
+    expect(linemanSellEscalation({
+      quoteYear: 2027,
+      firstQuoteYear: 2026,
+      scheduleYear: scheduleCoverageYear(2026, "2027-02-01"),
+      escalationPct: 8,
+      numYears: 2,
+    })).toEqual({ carriedForward: false, escalationYears: 0, escalationFactor: 1 });
+    expect(linemanSellEscalation({
+      quoteYear: 2028,
+      firstQuoteYear: 2026,
+      scheduleYear: scheduleCoverageYear(2026, "2027-02-01"),
+      escalationPct: 8,
+      numYears: 3,
+    })).toEqual({ carriedForward: true, escalationYears: 1, escalationFactor: 1.08 });
   });
 });
 

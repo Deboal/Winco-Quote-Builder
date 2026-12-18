@@ -245,6 +245,71 @@ describe("weeks-only multi-year lineman crews", () => {
     }
   });
 
+  it("does not double-escalate a 2027 schedule whose rate year was left at 2026", async () => {
+    const created = await api.post("/api/locals").send({
+      localNumber: `typo-${Date.now()}`,
+      name: "Local 449/291 rate-year typo",
+      otConfig: DEFAULT_OT_CONFIG,
+      rateYears: [
+        {
+          year: 2026,
+          effectiveDate: "2026-03-01",
+          otConfig: DEFAULT_OT_CONFIG,
+          roleWages: [{ classificationId, hourlyWage: 40 }],
+        },
+        {
+          year: 2026,
+          effectiveDate: "2027-02-01",
+          otConfig: DEFAULT_OT_CONFIG,
+          roleWages: [{ classificationId, hourlyWage: 55 }],
+        },
+      ],
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    const typoLocal = created.body.id as number;
+    try {
+      const quote = await makeQuote({
+        startYear: 2026,
+        numYears: 3,
+        weeksOnProject: 3,
+        project: "Mislabeled 2027 rate year",
+      });
+      const saved = await api.post(`/api/quotes/${quote.id}/lineman`).send(crewBody({
+        localId: typoLocal,
+        year: 2026,
+        workweekStart: "2026-08-02",
+        escalationPct: 8,
+      }));
+      expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+      const periods = saved.body.lineman[0].scheduleSnapshot.periods;
+      const y2026 = periods.find((p: any) => p.year === 2026);
+      const y2027 = periods.find((p: any) => p.year === 2027);
+      const y2028 = periods.find((p: any) => p.year === 2028);
+      expect(periods.map((p: any) => p.startDate)).toEqual(["2026-08-02", "2027-08-02", "2028-08-02"]);
+      expect(y2026.effectiveDate).toBe("2026-03-01");
+      expect(y2026.lines[0].wage).toBe(40);
+      expect(y2027.effectiveDate).toBe("2027-02-01");
+      expect(y2027.lines[0].wage).toBe(55);
+      expect(y2027.scheduleYear).toBe(2027);
+      expect(y2027.carriedForward).toBe(false);
+      expect(y2027.escalationFactor).toBe(1);
+      expect(y2027.crewWeeklySell).toBe(y2027.unescalatedWeeklySell);
+      expect(y2028.effectiveDate).toBe("2027-02-01");
+      expect(y2028.lines[0].wage).toBe(55);
+      expect(y2028.carriedForward).toBe(true);
+      expect(y2028.escalationFactor).toBe(1.08);
+      expect(y2028.escalationYears).toBe(1);
+      expect(y2028.crewWeeklyCost).toBe(y2027.crewWeeklyCost);
+      expect(y2028.crewWeeklySell).toBe(round2(y2027.unescalatedWeeklySell * 1.08));
+    } finally {
+      const ids = (await db.select().from(localRateYearsTable).where(eq(localRateYearsTable.localId, typoLocal))).map(r => r.id);
+      if (ids.length) await db.delete(localRoleWagesTable).where(inArray(localRoleWagesTable.rateYearId, ids));
+      await db.delete(localRateYearsTable).where(eq(localRateYearsTable.localId, typoLocal));
+      await db.delete(localsTable).where(eq(localsTable.id, typoLocal));
+      await pool.query("DELETE FROM union_schedule_initializations WHERE local_id=$1", [typoLocal]);
+    }
+  });
+
   it("anchors a leap day on Feb 28 the following year", async () => {
     const quote = await makeQuote({ startYear: 2028, numYears: 2, weeksOnProject: 2, project: "Leap day" });
     const saved = await api.post(`/api/quotes/${quote.id}/lineman`).send(crewBody({

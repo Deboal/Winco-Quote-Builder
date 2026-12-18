@@ -115,6 +115,31 @@ export function roundFactor(n: number): number {
   return Math.round(n * 1e8) / 1e8;
 }
 
+/** Calendar year of an Effective From date, or null when the date is missing or incomplete. */
+export function effectiveDateYear(value: string | null | undefined): number | null {
+  if (!value) return null;
+  const text = String(value).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
+  const year = Number(text.slice(0, 4));
+  return year > 1900 ? year : null;
+}
+
+/**
+ * Year a wage schedule covers for carry-forward and sell escalation.
+ * The later of the labeled rate year and the Effective From year, so a
+ * schedule dated 2027-02-01 still covers 2027 when Rate Year was left at 2026.
+ */
+export function scheduleCoverageYear(
+  labeledYear: number | null | undefined,
+  effectiveDate: string | null | undefined,
+): number | null {
+  const labeled = typeof labeledYear === "number" && Number.isFinite(labeledYear) ? labeledYear : null;
+  const effectiveYear = effectiveDateYear(effectiveDate);
+  if (labeled == null) return effectiveYear;
+  if (effectiveYear == null) return labeled;
+  return Math.max(labeled, effectiveYear);
+}
+
 export interface SellEscalation {
   /** Later quote year priced from a schedule whose rate year is older than that year. */
   carriedForward: boolean;
