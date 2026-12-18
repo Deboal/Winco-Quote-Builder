@@ -1079,12 +1079,20 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
       : 1;
   let calculation: Awaited<ReturnType<typeof computeUnionPeriods>>;
   try {
-    calculation = await computeUnionPeriods(body.localId, body.crew, margin, tooling, ot, body.workweekStart, totalWeeks, body.schedule);
+    calculation = await computeUnionPeriods(body.localId, body.crew, margin, tooling, ot, body.workweekStart, totalWeeks, body.schedule, {
+      escalationPct: body.escalationPct,
+      quote: {
+        startYear: linemanQuote.startYear,
+        numYears: linemanQuote.numYears,
+        startDate: linemanQuote.startDate,
+        endDate: linemanQuote.endDate,
+      },
+    });
   } catch (error) {
     if (error instanceof UnionRateError) { res.status(400).json({ error: error.message }); return; }
     throw error;
   }
-  const warnings: string[] = [];
+  const warnings = calculation.warnings;
   const anchor = calculation.periods[0];
 
   const scheduleSnapshot = {
@@ -1096,6 +1104,9 @@ router.post("/quotes/:id/lineman", requireEditor, async (req, res) => {
         sunHrs: body.schedule?.sunHrs ?? 0,
         holHrs: body.schedule?.holHrs ?? 0,
         weeks: totalWeeks,
+        linemanEscalationPct: calculation.escalationPct,
+        splitMode: calculation.splitMode,
+        yearAnchors: calculation.yearAnchors,
       };
 
   await db.transaction(async (tx) => {

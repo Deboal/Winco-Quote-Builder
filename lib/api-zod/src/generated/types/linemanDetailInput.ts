@@ -14,6 +14,12 @@ export interface LinemanDetailInput {
   year: number;
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   workweekStart: string;
+  /**
+     * YoY lineman sell escalation in percent. Omitted defaults to 8. 0 keeps later-year sell flat.
+     * @minimum 0
+     * @maximum 100
+     */
+  escalationPct?: number;
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;

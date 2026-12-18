@@ -999,6 +999,12 @@ export interface LinemanCrewLine {
   premiums?: LinemanPremiumHours[];
 }
 
+export interface LinemanYearAnchor {
+  year: number;
+  weeks: number;
+  workweekStart: string;
+}
+
 export interface LinemanSchedule {
   wdHrs?: number;
   wdDays?: number;
@@ -1018,6 +1024,19 @@ export interface LinemanComputeInput {
      * @exclusiveMinimum 0
      */
   weeks?: number;
+  /**
+     * YoY lineman sell escalation in percent (8 = 8%). Omitted defaults to 8. 0 keeps later-year sell flat. Cost is never escalated.
+     * @minimum 0
+     * @maximum 100
+     */
+  escalationPct?: number;
+  quoteStartYear?: number;
+  /** @minimum 1 */
+  quoteNumYears?: number;
+  /** @nullable */
+  quoteStartDate?: string | null;
+  /** @nullable */
+  quoteEndDate?: string | null;
   schedule?: LinemanSchedule;
   targetMargin?: number;
   toolingPerHour?: number;
@@ -1038,6 +1057,14 @@ export interface LinemanClassResult {
   realizedMargin: number;
 }
 
+export type LinemanComputeResultSplitMode = typeof LinemanComputeResultSplitMode[keyof typeof LinemanComputeResultSplitMode];
+
+
+export const LinemanComputeResultSplitMode = {
+  consecutive: 'consecutive',
+  'quote-years': 'quote-years',
+} as const;
+
 export interface LinemanRatePeriod {
   startDate: string;
   endDate: string;
@@ -1047,6 +1074,13 @@ export interface LinemanRatePeriod {
   weeks: number;
   crewWeeklySell: number;
   crewWeeklyCost: number;
+  /** @nullable */
+  scheduleYear?: number | null;
+  carriedForward?: boolean;
+  escalationPct?: number;
+  escalationYears?: number;
+  escalationFactor?: number;
+  unescalatedWeeklySell?: number;
   lines: LinemanClassResult[];
 }
 
@@ -1059,6 +1093,10 @@ export interface LinemanComputeResult {
   requestedYearMatched?: boolean;
   periods?: LinemanRatePeriod[];
   totalSell?: number;
+  splitMode?: LinemanComputeResultSplitMode;
+  escalationPct?: number;
+  yearAnchors?: LinemanYearAnchor[];
+  warnings?: string[];
 }
 
 /**
@@ -1517,6 +1555,14 @@ export interface LineItemSequence {
   orderedIds: number[];
 }
 
+export type QuoteLinemanDetailScheduleSnapshotSplitMode = typeof QuoteLinemanDetailScheduleSnapshotSplitMode[keyof typeof QuoteLinemanDetailScheduleSnapshotSplitMode];
+
+
+export const QuoteLinemanDetailScheduleSnapshotSplitMode = {
+  consecutive: 'consecutive',
+  'quote-years': 'quote-years',
+} as const;
+
 export type QuoteLinemanDetailScheduleSnapshot = {
   workweekStart?: string;
   periods?: LinemanRatePeriod[];
@@ -1526,6 +1572,9 @@ export type QuoteLinemanDetailScheduleSnapshot = {
   sunHrs?: number;
   holHrs?: number;
   weeks?: number;
+  linemanEscalationPct?: number;
+  splitMode?: QuoteLinemanDetailScheduleSnapshotSplitMode;
+  yearAnchors?: LinemanYearAnchor[];
 } | null;
 
 export interface QuoteLinemanDetail {
@@ -1551,6 +1600,12 @@ export interface LinemanDetailInput {
   year: number;
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   workweekStart: string;
+  /**
+     * YoY lineman sell escalation in percent. Omitted defaults to 8. 0 keeps later-year sell flat.
+     * @minimum 0
+     * @maximum 100
+     */
+  escalationPct?: number;
   targetMargin?: number;
   toolingPerHour?: number;
   otConfigOverride?: OtConfig;

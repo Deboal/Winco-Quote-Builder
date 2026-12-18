@@ -23,6 +23,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, AlertTriangle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { rateYearAfterEffectiveChange } from "./schedule-year";
 
 const DEFAULT_OT_CONFIG: OtConfig = {
   mode: "daily",
@@ -484,10 +485,9 @@ export function RateYearsSection({
                           value={draft.effectiveDate}
                           onChange={(e) => {
                             const v = e.target.value;
-                            const y = Number(v.slice(0, 4));
                             patchDraft(draft.key, {
                               effectiveDate: v,
-                              ...(v && Number.isFinite(y) && y > 1900 ? { year: y } : {}),
+                              year: rateYearAfterEffectiveChange(draft.year, draft.effectiveDate, v),
                             });
                           }}
                         />
@@ -496,11 +496,15 @@ export function RateYearsSection({
                         <Label className="text-xs">Rate Year</Label>
                         <Input
                           type="number"
+                          data-testid={`input-rate-year-${draft.key}`}
                           value={draft.year}
                           onChange={(e) =>
                             patchDraft(draft.key, { year: num(e.target.value) })
                           }
                         />
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          Follows Effective From until you type a different year.
+                        </p>
                       </div>
                       <div className="flex items-end gap-2 pb-2">
                         <Switch

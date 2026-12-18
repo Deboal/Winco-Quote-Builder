@@ -153,6 +153,10 @@ export const quoteLinemanDetailTable = pgTable("quote_lineman_detail", {
     sunHrs: number;
     holHrs: number;
     weeks: number;
+    /** Per-quote YoY lineman sell escalation in percent (8 = 8%). Absent on older saves. */
+    linemanEscalationPct?: number;
+    splitMode?: "consecutive" | "quote-years";
+    yearAnchors?: { year: number; weeks: number; workweekStart: string }[];
   }>(),
   costPerHr: doublePrecision("cost_per_hr").notNull().default(0),
   sellPerHr: doublePrecision("sell_per_hr").notNull().default(0),

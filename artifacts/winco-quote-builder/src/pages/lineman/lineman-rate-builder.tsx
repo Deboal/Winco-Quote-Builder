@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   useListLocals,
   useListClassifications,
@@ -100,6 +100,8 @@ export interface FuseCrewConfig {
   schedule: Schedule;
   /** Workweek anchor (YYYY-MM-DD) the dated wage periods start from. */
   workweekStart: string;
+  /** YoY lineman sell escalation in percent. 8 is 8%. 0 keeps later-year sell flat. */
+  escalationPct: number;
   /** True only when the live compute for the current inputs succeeded. */
   computeReady: boolean;
   computeError: string | null;
@@ -114,6 +116,19 @@ function addDaysIso(iso: string, days: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+function periodPricingNote(p: LinemanRatePeriod): string | null {
+  if (!p.carriedForward) return null;
+  const pct = p.escalationPct ?? 0;
+  const years = p.escalationYears ?? 0;
+  const factor = p.escalationFactor ?? 1;
+  const cost = `No published CBA for ${p.year}. Cost carries forward rate year ${p.scheduleYear ?? "—"} (effective ${p.effectiveDate.slice(0, 10)}).`;
+  const sell =
+    factor === 1
+      ? `Sell escalation ${pct}% — flat versus that schedule.`
+      : `Sell escalated ${pct}% YoY for ${years} year${years === 1 ? "" : "s"} (×${factor}). Unescalated weekly sell ${formatCurrency(p.unescalatedWeeklySell ?? p.crewWeeklySell)}.`;
+  return `${cost} ${sell}`;
+}
+
 function PeriodTable({
   periods,
   testId,
@@ -122,6 +137,7 @@ function PeriodTable({
   testId: string;
 }) {
   const total = periods.reduce((s, p) => s + p.crewWeeklySell * p.weeks, 0);
+  const totalCost = periods.reduce((s, p) => s + p.crewWeeklyCost * p.weeks, 0);
   return (
     <div className="rounded-md border overflow-x-auto" data-testid={testId}>
       <Table>
@@ -137,30 +153,47 @@ function PeriodTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {periods.map((p, pi) =>
-            p.lines.map((l, li) => {
-              const perPerson = l.qty > 0 ? l.weeklySell / l.qty : 0;
-              return (
-                <TableRow key={`${pi}-${l.classificationId}`}>
-                  <TableCell className="whitespace-nowrap text-xs tabular-nums">
-                    {li === 0 ? `${p.startDate.slice(0, 10)} to ${p.endDate.slice(0, 10)}` : ""}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs">
-                    {li === 0 ? `Eff. ${p.effectiveDate.slice(0, 10)} (${p.year})` : ""}
-                  </TableCell>
-                  <TableCell className="font-medium">{l.label}</TableCell>
-                  <TableCell className="text-right tabular-nums">{l.qty}</TableCell>
-                  <TableCell className="text-right tabular-nums">{p.weeks}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatCurrency(perPerson)}</TableCell>
-                  <TableCell className="text-right tabular-nums font-medium">
-                    {formatCurrency(l.weeklySell * p.weeks)}
-                  </TableCell>
-                </TableRow>
-              );
-            }),
-          )}
+          {periods.map((p, pi) => {
+            const note = periodPricingNote(p);
+            return (
+              <Fragment key={pi}>
+                {p.lines.map((l, li) => {
+                  const perPerson = l.qty > 0 ? l.weeklySell / l.qty : 0;
+                  return (
+                    <TableRow key={`${pi}-${l.classificationId}`}>
+                      <TableCell className="whitespace-nowrap text-xs tabular-nums">
+                        {li === 0 ? `${p.startDate.slice(0, 10)} to ${p.endDate.slice(0, 10)}` : ""}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">
+                        {li === 0 ? `Eff. ${p.effectiveDate.slice(0, 10)} (${p.year})` : ""}
+                      </TableCell>
+                      <TableCell className="font-medium">{l.label}</TableCell>
+                      <TableCell className="text-right tabular-nums">{l.qty}</TableCell>
+                      <TableCell className="text-right tabular-nums">{p.weeks}</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatCurrency(perPerson)}</TableCell>
+                      <TableCell className="text-right tabular-nums font-medium">
+                        {formatCurrency(l.weeklySell * p.weeks)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {note && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="bg-amber-50 text-xs text-amber-800">
+                      {note}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
+            );
+          })}
           <TableRow className="bg-muted/50 font-semibold">
-            <TableCell colSpan={6}>Total crew sell across periods</TableCell>
+            <TableCell colSpan={6}>
+              Total crew sell across periods
+              <span className="block text-xs font-normal text-muted-foreground">
+                Cost {formatCurrency(totalCost)} · sell is escalated only where noted
+              </span>
+            </TableCell>
             <TableCell className="text-right tabular-nums">{formatCurrency(total)}</TableCell>
           </TableRow>
         </TableBody>
@@ -224,6 +257,7 @@ export function LinemanRateBuilder({
   quoteScheduleDefaults,
   workweekDefault,
   projectWeeks,
+  quoteSpan,
 }: {
   showPageHeader?: boolean;
   extraActions?: React.ReactNode;
@@ -253,6 +287,16 @@ export function LinemanRateBuilder({
    * over this many weeks, so the live compute uses it too.
    */
   projectWeeks?: number | null;
+  /**
+   * Quote year span. Multi-year quotes without a start and end date split
+   * lineman weeks the same way aircraft does, one anchor per quote year.
+   */
+  quoteSpan?: {
+    startYear: number;
+    numYears: number;
+    startDate?: string | null;
+    endDate?: string | null;
+  } | null;
 }) {
   const { data: locals, isLoading: loadingLocals } = useListLocals(undefined, {
     query: { queryKey: ["/api/locals"] },
@@ -334,6 +378,7 @@ export function LinemanRateBuilder({
   const [workweekStart, setWorkweekStart] = useState<string>(
     () => (workweekDefault ?? "").slice(0, 10),
   );
+  const [escalationPct, setEscalationPct] = useState(8);
   const [savedPeriods, setSavedPeriods] = useState<LinemanRatePeriod[] | null>(null);
   const [savedAnchor, setSavedAnchor] = useState<string | null>(null);
   const [rawResult, setRawResult] = useState<LinemanComputeResult | null>(null);
@@ -423,6 +468,9 @@ export function LinemanRateBuilder({
       setWorkweekStart(a);
       setSavedAnchor(a);
     }
+    if (typeof snap?.linemanEscalationPct === "number") {
+      setEscalationPct(snap.linemanEscalationPct);
+    }
     if (snap?.periods && snap.periods.length > 0) setSavedPeriods(snap.periods);
   }, [initialLineman, baseSchedule]);
 
@@ -474,6 +522,8 @@ export function LinemanRateBuilder({
     priceMode,
     anchor: workweekStart,
     weeks: weeksForCompute,
+    escalationPct: quoteSpan ? escalationPct : null,
+    quoteSpan: quoteSpan ?? null,
   });
   useEffect(() => {
     // Any input change invalidates the previous result immediately.
@@ -495,6 +545,15 @@ export function LinemanRateBuilder({
         schedule,
         targetMargin: Math.max(0.0001, marginFraction(defaultPriceVal, priceMode)),
         toolingPerHour: 0,
+        ...(quoteSpan
+          ? {
+              escalationPct,
+              quoteStartYear: quoteSpan.startYear,
+              quoteNumYears: quoteSpan.numYears,
+              quoteStartDate: quoteSpan.startDate ?? null,
+              quoteEndDate: quoteSpan.endDate ?? null,
+            }
+          : {}),
         ...(otOverrideEnabled ? { otConfigOverride: activeOt } : {}),
         crew: crewForCompute,
       },
@@ -623,6 +682,25 @@ export function LinemanRateBuilder({
   };
 
   const periods = useMemo(() => rawResult?.periods ?? [], [rawResult]);
+  const laborByYear = useMemo(() => {
+    const map = new Map<number, { weeks: number; cost: number; sell: number; note: string | null }>();
+    for (const p of periods) {
+      const cur = map.get(p.year) ?? { weeks: 0, cost: 0, sell: 0, note: null };
+      cur.weeks += p.weeks;
+      cur.cost += p.crewWeeklyCost * p.weeks;
+      cur.sell += p.crewWeeklySell * p.weeks;
+      const note = periodPricingNote(p);
+      if (note) cur.note = note;
+      map.set(p.year, cur);
+    }
+    return [...map.entries()].sort((a, b) => a[0] - b[0]);
+  }, [periods]);
+  const multiYearLabor = laborByYear.length > 1;
+  const projectLaborCost = laborByYear.reduce((sum, [, row]) => sum + row.cost, 0);
+  const projectLaborSell = rawResult?.totalSell ?? laborByYear.reduce((sum, [, row]) => sum + row.sell, 0);
+  const shownProjectCost = multiYearLabor ? projectLaborCost : summary.projectCost;
+  const shownProjectRevenue = multiYearLabor ? projectLaborSell : summary.projectRevenue;
+  const shownProjectMargin = shownProjectRevenue - shownProjectCost;
   const rateWarnings: string[] = [];
   if (selectedLocal && rateYears) {
     if (undatedSchedules.length > 0) {
@@ -674,6 +752,7 @@ export function LinemanRateBuilder({
     defaultPriceVal,
     schedule,
     workweekStart,
+    escalationPct,
     computeReady,
     computeError,
     periods,
@@ -695,6 +774,7 @@ export function LinemanRateBuilder({
       defaultPriceVal,
       schedule,
       workweekStart,
+      escalationPct,
       computeReady,
       computeError,
       periods,
@@ -798,11 +878,37 @@ export function LinemanRateBuilder({
                   <p className="text-xs text-amber-600">
                     Required. Wage periods are dated from this workweek.
                   </p>
+                ) : rawResult?.splitMode === "quote-years" && (rawResult.yearAnchors?.length ?? 0) > 0 ? (
+                  <ul className="space-y-0.5 text-xs text-muted-foreground" data-testid="text-year-anchors">
+                    {rawResult.yearAnchors!.map((a, index) => (
+                      <li key={a.year}>
+                        {a.year}: {a.weeks.toFixed(2)} wk from {a.workweekStart}
+                        {index === 0
+                          ? " (first workweek)"
+                          : " (same calendar date in this quote year)"}
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
                   <p className="text-xs text-muted-foreground" data-testid="text-anchor-range">
                     {weeksForCompute} wk{weeksForCompute === 1 ? "" : "s"}: {workweekStart} to {projectEnd}
                     {projectWeeks != null && projectWeeks > 0 ? " (quote weeks on project)" : ""}
                   </p>
+                )}
+                {quoteSpan && quoteSpan.numYears > 1 && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="lineman-escalation">YoY lineman sell escalation (%)</Label>
+                    <NumberInput
+                      id="lineman-escalation"
+                      value={escalationPct}
+                      step="0.1"
+                      min="0"
+                      onChange={(v) => setEscalationPct(Math.min(100, Math.max(0, v)))}
+                    />
+                    <p className="text-xs text-muted-foreground" data-testid="text-escalation-help">
+                      Default 8%. Cost always uses the published CBA schedule effective on or before each year's workweek. When a later year has no published schedule, sell compounds by this rate for each year past the first quote year or that schedule, whichever is later. 0% keeps sell flat.
+                    </p>
+                  </div>
                 )}
                 {selectedLocal && anchorValid && displayRateYear && (
                   <p className="text-xs text-muted-foreground" data-testid="text-display-schedule">
@@ -812,6 +918,12 @@ export function LinemanRateBuilder({
                 )}
                 {rateWarnings.map((w) => (
                   <p key={w} className="flex items-start gap-1.5 text-xs text-amber-600">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{w}</span>
+                  </p>
+                ))}
+                {(rawResult?.warnings ?? []).map((w) => (
+                  <p key={w} className="flex items-start gap-1.5 text-xs text-amber-700" data-testid="text-carry-forward">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                     <span>{w}</span>
                   </p>
@@ -1385,26 +1497,44 @@ export function LinemanRateBuilder({
                 </CardContent>
               </Card>
 
-              <Card className="border-primary/40 bg-primary/5">
+              <Card className="border-primary/40 bg-primary/5" data-testid="card-lineman-project-total">
                 <CardHeader>
                   <CardTitle>
                     Project Total ({weeksForCompute} wk
                     {weeksForCompute === 1 ? "" : "s"})
                   </CardTitle>
+                  {multiYearLabor && (
+                    <CardDescription>
+                      Labor across every quote year. Cost stays on the published schedule; sell includes the YoY escalation where a later year has no CBA. Per diem in the weekly summary is not included.
+                    </CardDescription>
+                  )}
                 </CardHeader>
                 <CardContent className="space-y-2">
+                  {multiYearLabor && (
+                    <div className="space-y-2" data-testid="lineman-year-breakdown">
+                      {laborByYear.map(([year, row]) => (
+                        <div key={year} className="rounded-md border bg-background px-3 py-2 text-xs">
+                          <p className="font-medium">{year} · {row.weeks.toFixed(2)} wk</p>
+                          <p className="tabular-nums text-muted-foreground">
+                            Cost {formatCurrency(row.cost)} · Sell {formatCurrency(row.sell)}
+                          </p>
+                          {row.note && <p className="mt-1 text-amber-800">{row.note}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <ReadonlyStat
                     label="Cost"
-                    value={formatCurrency(summary.projectCost)}
+                    value={formatCurrency(shownProjectCost)}
                   />
                   <ReadonlyStat
                     label="Revenue"
-                    value={formatCurrency(summary.projectRevenue)}
+                    value={formatCurrency(shownProjectRevenue)}
                   />
                   <div className="flex items-center justify-between gap-2 rounded-md bg-background px-3 py-2 text-sm border">
                     <span className="font-semibold">Margin</span>
                     <span className="font-bold tabular-nums text-lg">
-                      {formatCurrency(summary.projectMargin)}
+                      {formatCurrency(shownProjectMargin)}
                     </span>
                   </div>
                 </CardContent>
@@ -1418,7 +1548,12 @@ export function LinemanRateBuilder({
                 <CardTitle>Saved Crew Pricing</CardTitle>
                 <CardDescription>
                   As saved on this quote{savedAnchor ? `, anchored at workweek ${savedAnchor}` : ""}.
-                  The live calculation below is not saved until you explicitly re-add the crew.
+                  {typeof initialLineman?.[0]?.scheduleSnapshot?.linemanEscalationPct === "number"
+                    ? ` YoY sell escalation ${initialLineman[0].scheduleSnapshot.linemanEscalationPct}%.`
+                    : quoteSpan && quoteSpan.numYears > 1
+                      ? " No YoY escalation was stored on this crew; re-adding applies the rate above (default 8%)."
+                      : ""}
+                  {" "}The live calculation is not saved until you explicitly re-add the crew.
                 </CardDescription>
               </CardHeader>
               <CardContent>

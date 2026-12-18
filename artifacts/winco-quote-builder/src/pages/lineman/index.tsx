@@ -149,6 +149,7 @@ export default function LinemanRates() {
           localId: config.localId,
           year,
           workweekStart: config.workweekStart,
+          escalationPct: config.escalationPct,
           targetMargin: config.targetMargin,
           toolingPerHour: 0,
           ...(config.otConfigOverride

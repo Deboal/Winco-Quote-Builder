@@ -1261,6 +1261,10 @@ export const computeLinemanRateBodyWorkweekStartRegExp = new RegExp('^\\d{4}-\\d
 export const computeLinemanRateBodyWeeksExclusiveMin = 0;
 export const computeLinemanRateBodyWeeksMax = 5200;
 
+export const computeLinemanRateBodyEscalationPctMin = 0;
+export const computeLinemanRateBodyEscalationPctMax = 100;
+
+
 
 
 export const ComputeLinemanRateBody = zod.object({
@@ -1268,6 +1272,11 @@ export const ComputeLinemanRateBody = zod.object({
   "year": zod.number().optional(),
   "workweekStart": zod.string().regex(computeLinemanRateBodyWorkweekStartRegExp),
   "weeks": zod.number().gt(computeLinemanRateBodyWeeksExclusiveMin).max(computeLinemanRateBodyWeeksMax).optional(),
+  "escalationPct": zod.number().min(computeLinemanRateBodyEscalationPctMin).max(computeLinemanRateBodyEscalationPctMax).optional().describe('YoY lineman sell escalation in percent (8 = 8%). Omitted defaults to 8. 0 keeps later-year sell flat. Cost is never escalated.'),
+  "quoteStartYear": zod.number().optional(),
+  "quoteNumYears": zod.number().min(1).optional(),
+  "quoteStartDate": zod.string().nullish(),
+  "quoteEndDate": zod.string().nullish(),
   "schedule": zod.object({
   "wdHrs": zod.number().optional(),
   "wdDays": zod.number().optional(),
@@ -1327,6 +1336,12 @@ export const ComputeLinemanRateResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -1340,7 +1355,15 @@ export const ComputeLinemanRateResponse = zod.object({
   "realizedMargin": zod.number()
 }))
 })).optional(),
-  "totalSell": zod.number().optional()
+  "totalSell": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "escalationPct": zod.number().optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional(),
+  "warnings": zod.array(zod.string()).optional()
 })
 
 
@@ -1714,6 +1737,12 @@ export const GetQuoteResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -1732,7 +1761,14 @@ export const GetQuoteResponse = zod.object({
   "satHrs": zod.number().optional(),
   "sunHrs": zod.number().optional(),
   "holHrs": zod.number().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "linemanEscalationPct": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional()
 }).nullish()
 })),
   "documents": zod.array(zod.object({
@@ -2014,6 +2050,12 @@ export const UpdateQuoteResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -2032,7 +2074,14 @@ export const UpdateQuoteResponse = zod.object({
   "satHrs": zod.number().optional(),
   "sunHrs": zod.number().optional(),
   "holHrs": zod.number().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "linemanEscalationPct": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional()
 }).nullish()
 })),
   "documents": zod.array(zod.object({
@@ -2225,6 +2274,12 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -2243,7 +2298,14 @@ export const GenerateQuoteLineItemsResponse = zod.object({
   "satHrs": zod.number().optional(),
   "sunHrs": zod.number().optional(),
   "holHrs": zod.number().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "linemanEscalationPct": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional()
 }).nullish()
 })),
   "documents": zod.array(zod.object({
@@ -2449,6 +2511,12 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -2467,7 +2535,14 @@ export const ArrangeQuoteLineItemsResponse = zod.object({
   "satHrs": zod.number().optional(),
   "sunHrs": zod.number().optional(),
   "holHrs": zod.number().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "linemanEscalationPct": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional()
 }).nullish()
 })),
   "documents": zod.array(zod.object({
@@ -2531,12 +2606,16 @@ export const AddQuoteLinemanParams = zod.object({
 })
 
 export const addQuoteLinemanBodyWorkweekStartRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const addQuoteLinemanBodyEscalationPctMin = 0;
+export const addQuoteLinemanBodyEscalationPctMax = 100;
+
 
 
 export const AddQuoteLinemanBody = zod.object({
   "localId": zod.number(),
   "year": zod.number(),
   "workweekStart": zod.string().regex(addQuoteLinemanBodyWorkweekStartRegExp),
+  "escalationPct": zod.number().min(addQuoteLinemanBodyEscalationPctMin).max(addQuoteLinemanBodyEscalationPctMax).optional().describe('YoY lineman sell escalation in percent. Omitted defaults to 8. 0 keeps later-year sell flat.'),
   "targetMargin": zod.number().optional(),
   "toolingPerHour": zod.number().optional(),
   "otConfigOverride": zod.object({
@@ -2790,6 +2869,12 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -2808,7 +2893,14 @@ export const UpdateQuoteAircraftResponse = zod.object({
   "satHrs": zod.number().optional(),
   "sunHrs": zod.number().optional(),
   "holHrs": zod.number().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "linemanEscalationPct": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional()
 }).nullish()
 })),
   "documents": zod.array(zod.object({
@@ -2992,6 +3084,12 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -3010,7 +3108,14 @@ export const DeleteQuoteAircraftResponse = zod.object({
   "satHrs": zod.number().optional(),
   "sunHrs": zod.number().optional(),
   "holHrs": zod.number().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "linemanEscalationPct": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional()
 }).nullish()
 })),
   "documents": zod.array(zod.object({
@@ -3255,6 +3360,12 @@ export const PrepareQuoteEmailResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -3273,7 +3384,14 @@ export const PrepareQuoteEmailResponse = zod.object({
   "satHrs": zod.number().optional(),
   "sunHrs": zod.number().optional(),
   "holHrs": zod.number().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "linemanEscalationPct": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional()
 }).nullish()
 })),
   "documents": zod.array(zod.object({
@@ -3467,6 +3585,12 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "weeks": zod.number(),
   "crewWeeklySell": zod.number(),
   "crewWeeklyCost": zod.number(),
+  "scheduleYear": zod.number().nullish(),
+  "carriedForward": zod.boolean().optional(),
+  "escalationPct": zod.number().optional(),
+  "escalationYears": zod.number().optional(),
+  "escalationFactor": zod.number().optional(),
+  "unescalatedWeeklySell": zod.number().optional(),
   "lines": zod.array(zod.object({
   "classificationId": zod.number(),
   "label": zod.string(),
@@ -3485,7 +3609,14 @@ export const ProduceQuoteDocumentsResponse = zod.object({
   "satHrs": zod.number().optional(),
   "sunHrs": zod.number().optional(),
   "holHrs": zod.number().optional(),
-  "weeks": zod.number().optional()
+  "weeks": zod.number().optional(),
+  "linemanEscalationPct": zod.number().optional(),
+  "splitMode": zod.enum(['consecutive', 'quote-years']).optional(),
+  "yearAnchors": zod.array(zod.object({
+  "year": zod.number(),
+  "weeks": zod.number(),
+  "workweekStart": zod.string()
+})).optional()
 }).nullish()
 })),
   "documents": zod.array(zod.object({
