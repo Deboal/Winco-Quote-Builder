@@ -55,6 +55,40 @@ function sectionHasRatePeriods(sec: { items: { label: string }[] }): boolean {
   return sec.items.some(isRatePeriodItem);
 }
 
+function isLinemanItem(it: { section?: string; label: string }): boolean {
+  return it.section === "lineman" || isRatePeriodItem(it);
+}
+
+function isMergedWeeklySection(sec: { section: string; items: { section?: string; label: string }[] }): boolean {
+  return sec.section === "weekly" && sec.items.some(isLinemanItem);
+}
+
+/** Unmerged dated lineman tables keep the sequential-period layout. */
+function sectionUsesDatedPeriodLayout(sec: { section: string; items: { section?: string; label: string }[] }): boolean {
+  return !isMergedWeeklySection(sec) && sectionHasRatePeriods(sec);
+}
+
+function ratePeriodKey(label: string): string {
+  const stripped = stripRatePeriodToken(label);
+  const dated = /—\s*(.+)$/.exec(stripped);
+  return dated?.[1]?.trim() || stripped;
+}
+
+function datedPeriodCount(items: { label: string }[]): number {
+  return new Set(items.filter(isRatePeriodItem).map((it) => ratePeriodKey(it.label))).size;
+}
+
+function mergedTableUsesExtendedRows(
+  sec: { section: string; items: { section?: string; label: string }[] },
+  showProjectTotal: boolean,
+): boolean {
+  return isMergedWeeklySection(sec) && showProjectTotal && datedPeriodCount(sec.items) > 1;
+}
+
+function mergedExtendedTotal(weeklyTotal: number, linemanTotal: number): number {
+  return round2(weeklyTotal + linemanTotal);
+}
+
 /**
  * Subtotal for a section containing dated lineman periods, matching the
  * backend: every line (dated or legacy) is extension x its own weeks.
@@ -100,8 +134,15 @@ function scheduleStrFromPreview(preview: QuotePreview): string {
   return "5-10s";
 }
 
-function sectionFooterLabel(sec: { section: string; label: string }, daily = false): string {
+function sectionFooterLabel(
+  sec: { section: string; label: string; items?: { section?: string; label: string }[] },
+  daily = false,
+  showProjectTotal = true,
+): string {
   if (daily) return "Estimated Total";
+  if (sec.items && mergedTableUsesExtendedRows({ section: sec.section, items: sec.items }, showProjectTotal)) {
+    return "Estimated Total";
+  }
   if (sec.section === "weekly") {
     const m = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label ?? "");
     return `Estimated Weekly Total Assumes ${m?.[1] ?? "5-10s"}`;
@@ -336,10 +377,13 @@ export function QuotePreviewDocument({
                   <tbody>
                     {sec.items.map((it) => {
                       const isPeriod = isRatePeriodItem(it);
-                      // In a project-total document, every row of a section that
-                      // contains dated periods is extended by its own weeks.
-                      // Rate-only documents keep weekly semantics.
-                      const extendRow = displayProjectTotal && sectionHasRatePeriods(sec);
+                      const datedLayout = sectionUsesDatedPeriodLayout(sec);
+                      const extendMerged = mergedTableUsesExtendedRows(sec, displayProjectTotal);
+                      // Unmerged dated crew tables extend every row on project-
+                      // total documents. Merged weekly tables keep aircraft and
+                      // crew on the same weekly basis unless sequential periods
+                      // require extending the whole table.
+                      const extendRow = (displayProjectTotal && datedLayout) || extendMerged;
                       const dated = isPeriod && extendRow;
                       const pw = periodWeeks(it);
                       const wkStr = `${round2(pw)} ${pw === 1 ? "wk" : "wks"}`;
@@ -360,31 +404,37 @@ export function QuotePreviewDocument({
                     })}
                   </tbody>
                   <tfoot>
-                    {(!sectionHasRatePeriods(sec) || displayProjectTotal) && (
+                    {(!sectionUsesDatedPeriodLayout(sec) || displayProjectTotal) && (
                     <tr className="bg-gray-100 font-bold">
                       <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
-                        {sectionFooterLabel(sec, daily)}
-                        {sectionHasRatePeriods(sec) && displayProjectTotal
+                        {sectionFooterLabel(sec, daily, displayProjectTotal)}
+                        {sectionUsesDatedPeriodLayout(sec) && displayProjectTotal
                           ? " (extended across rate periods)"
-                          : sec.section !== "mobdemob" && !daily ? " (per week)" : ""}
+                          : sec.section !== "mobdemob" && !daily && !mergedTableUsesExtendedRows(sec, displayProjectTotal) ? " (per week)" : ""}
                       </td>
                       <td className="px-3 py-1.5 border border-gray-300 text-right">
                         {formatCurrency(
-                          sectionHasRatePeriods(sec) && displayProjectTotal
+                          mergedTableUsesExtendedRows(sec, displayProjectTotal)
+                            ? mergedExtendedTotal(yr.weeklyTotal, yr.linemanTotal ?? 0)
+                            : sectionUsesDatedPeriodLayout(sec) && displayProjectTotal
                             ? datedSectionSubtotal(sec)
                             : sec.subtotal,
                         )}
                       </td>
                     </tr>
                     )}
-                    {sec.section !== "mobdemob" && displayProjectTotal && !daily && !sectionHasRatePeriods(sec) && (
+                    {sec.section !== "mobdemob" && displayProjectTotal && !daily && !sectionUsesDatedPeriodLayout(sec) && !mergedTableUsesExtendedRows(sec, displayProjectTotal) && (
                       <tr className="bg-gray-50 font-bold">
                         <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
                           × {round2(yr.weeks ?? 1)} weeks on project
                         </td>
                         <td className="px-3 py-1.5 border border-gray-300 text-right">
                           {formatCurrency(
-                            sec.section === "weekly" ? yr.weeklyTotal : (yr.linemanTotal ?? 0),
+                            sec.section === "weekly"
+                              ? isMergedWeeklySection(sec)
+                                ? mergedExtendedTotal(yr.weeklyTotal, yr.linemanTotal ?? 0)
+                                : yr.weeklyTotal
+                              : (yr.linemanTotal ?? 0),
                           )}
                         </td>
                       </tr>
