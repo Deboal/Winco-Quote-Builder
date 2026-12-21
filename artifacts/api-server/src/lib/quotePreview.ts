@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { round2 } from "./money";
 import { mapLineItem } from "./serializers";
 import { splitDailyQuantity } from "./dailyPricing";
+import { mergeLinemanIntoWeeklySections } from "./estimateTableMerge";
 
 function weeklyScheduleLabel(
   snap: { wdHrs: number; wdDays: number } | null | undefined,
@@ -134,6 +135,16 @@ export async function buildQuotePreview(quoteId: number, connection: Pick<typeof
       ? round2(Math.max(...nonMobWeeks, ...crewSpans.values()))
       : projectWeeks;
 
+    // Customer documents show lineman crew inside the aircraft/weekly table
+    // when both exist. Component totals stay split so project/grand totals
+    // are never recomputed from the merged footer.
+    const displaySections = mergeLinemanIntoWeeklySections(sections, {
+      excludeAircraft: quote.excludeAircraft,
+      dailyQuote: quote.dailyQuote,
+      linemanTotal,
+      yearWeeks,
+    });
+
     return {
       year,
       weeks: yearWeeks,
@@ -142,7 +153,7 @@ export async function buildQuotePreview(quoteId: number, connection: Pick<typeof
       weeklyTotal,
       linemanTotal,
       projectTotal,
-      sections,
+      sections: displaySections,
     };
   });
 

@@ -8,6 +8,13 @@ import { round2 } from "./money";
 import { preparePdfLayout } from "./pdfLayout";
 import { reverseLogo, pdfBrandStyles, pdfFooter } from "./pdfBrand";
 import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import {
+  isMergedWeeklySection,
+  isRatePeriodLabel,
+  mergedExtendedTotal,
+  mergedTableUsesExtendedRows,
+  sectionUsesDatedPeriodLayout,
+} from "./estimateTableMerge";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -27,11 +34,24 @@ interface PreviewSectionItem {
   extension: number;
   unit?: string | null;
   noun?: string | null;
+  section?: string;
 }
 
-function isRatePeriod(it: PreviewSectionItem): boolean { return it.label.includes("[rate period]"); }
-function displayItem(it: PreviewSectionItem, extended = true, datedSection = false): PreviewSectionItem {
-  return isRatePeriod(it) || datedSection ? { ...it, label: it.label.replace(" [rate period]", ""), timeDistance: extended ? it.timeDistance * (it.weeks ?? 1) : it.timeDistance, extension: extended ? round2(it.extension * (it.weeks ?? 1)) : it.extension } : it;
+function isRatePeriod(it: PreviewSectionItem): boolean { return isRatePeriodLabel(it.label); }
+function displayItem(
+  it: PreviewSectionItem,
+  extended = true,
+  datedSection = false,
+  extendRatePeriods = extended,
+): PreviewSectionItem {
+  if (!(isRatePeriod(it) || datedSection)) return it;
+  const extend = datedSection ? extended : extendRatePeriods;
+  return {
+    ...it,
+    label: it.label.replace(" [rate period]", ""),
+    timeDistance: extend ? it.timeDistance * (it.weeks ?? 1) : it.timeDistance,
+    extension: extend ? round2(it.extension * (it.weeks ?? 1)) : it.extension,
+  };
 }
 
 // Unit display map: unit code → { word, plural, suffix, noun, nounPlural }
@@ -381,7 +401,9 @@ export function buildHtml(
     .map((yr) => {
       const sectionTables = yr.sections
         .map((sec, sectionIndex) => {
-          const dated = sec.items.some(isRatePeriod);
+          const dated = sectionUsesDatedPeriodLayout(sec);
+          const merged = isMergedWeeklySection(sec);
+          const extendMerged = mergedTableUsesExtendedRows(sec, quote.showProjectTotal);
           const projectTotal = quote.showProjectTotal && sectionIndex === yr.sections.length - 1
             ? `<tr class="project-total"><td colspan="${sec.section === "eu_rate" ? 1 : 3}">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num">$${money(yr.projectTotal)}</td></tr>`
             : "";
@@ -412,6 +434,8 @@ export function buildHtml(
           const footerLabel =
             quote.dailyQuote
               ? "Estimated Total"
+              : extendMerged
+                ? "Estimated Total"
               : sec.section === "weekly"
               ? `Estimated Weekly Total Assumes ${scheduleMatch?.[1] ?? "5-10s"}`
               : sec.section === "mobdemob"
@@ -421,7 +445,16 @@ export function buildHtml(
                   : "Lineman Crew Total";
           const rows = sec.items
             .map(
-              (raw) => { const it = displayItem(raw, quote.showProjectTotal, dated); return `
+              (raw) => {
+                const it = displayItem(
+                  raw,
+                  quote.showProjectTotal,
+                  dated || extendMerged,
+                  // Merged single-period crew stays weekly so it never mixes a
+                  // multi-week crew total into per-week aircraft rows.
+                  merged ? extendMerged : quote.showProjectTotal,
+                );
+                return `
             <tr>
               <td>${escapeHtml(itemLabel(it))}</td>
               <td class="num">${escapeHtml(fmtTimeDistance(it))}</td>
@@ -434,14 +467,20 @@ export function buildHtml(
           // Mobilization is one-time, so it shows only its single total.
           const extended =
             sec.section === "weekly"
-              ? yr.weeklyTotal
+              ? merged
+                ? mergedExtendedTotal(yr.weeklyTotal, yr.linemanTotal)
+                : yr.weeklyTotal
               : sec.section === "lineman"
                 ? yr.linemanTotal
                 : null;
+          const footerAmount = extendMerged
+            ? mergedExtendedTotal(yr.weeklyTotal, yr.linemanTotal)
+            : sec.subtotal;
           const extRow =
-            extended != null && quote.showProjectTotal && !quote.dailyQuote && !dated
+            extended != null && quote.showProjectTotal && !quote.dailyQuote && !dated && !extendMerged
               ? `<tr class="subtotal-ext"><td colspan="3">&times; ${round2(yr.weeks)} weeks on project</td><td class="num">$${money(extended)}</td></tr>`
               : "";
+          const perWeekSuffix = quote.dailyQuote || extendMerged ? "" : " (per week)";
           return `
           <table class="rate-table${sec.items.length <= 3 ? " short-section" : ""}">
             <thead>
@@ -456,7 +495,7 @@ export function buildHtml(
                  Keep the final item with its totals, not the entire long table. -->
             <tbody class="section-ending">
               ${rows.slice(-1).join("")}
-              ${dated ? (quote.showProjectTotal ? `<tr class="subtotal"><td colspan="3">Lineman periods total</td><td class="num">$${money(sec.subtotal)}</td></tr>` : "") : `<tr class="subtotal"><td colspan="3">${footerLabel}${quote.dailyQuote ? "" : " (per week)"}</td><td class="num">$${money(sec.subtotal)}</td></tr>`}
+              ${dated ? (quote.showProjectTotal ? `<tr class="subtotal"><td colspan="3">Lineman periods total</td><td class="num">$${money(sec.subtotal)}</td></tr>` : "") : `<tr class="subtotal"><td colspan="3">${footerLabel}${perWeekSuffix}</td><td class="num">$${money(footerAmount)}</td></tr>`}
               ${extRow}
               ${projectTotal}
             </tbody>
@@ -740,7 +779,9 @@ export async function buildExcelWorkbook(
     r += 1;
 
     for (const sec of yr.sections) {
-      const dated = sec.items.some(isRatePeriod);
+      const dated = sectionUsesDatedPeriodLayout(sec);
+      const merged = isMergedWeeklySection(sec);
+      const extendMerged = mergedTableUsesExtendedRows(sec, quote.showProjectTotal);
       const sh = ws.getCell(`A${r}`);
       sh.value = sec.label;
       sh.font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -779,7 +820,12 @@ export async function buildExcelWorkbook(
       r += 1;
 
       for (const raw of sec.items) {
-        const it = displayItem(raw, quote.showProjectTotal, dated);
+        const it = displayItem(
+          raw,
+          quote.showProjectTotal,
+          dated || extendMerged,
+          merged ? extendMerged : quote.showProjectTotal,
+        );
         ws.getCell(r, 1).value = itemLabel(it);
         ws.getCell(r, 2).value = fmtTimeDistance(it);
         ws.getCell(r, 3).value = it.unit
@@ -794,6 +840,8 @@ export async function buildExcelWorkbook(
       const footLabel =
         quote.dailyQuote
           ? "Estimated Total"
+          : extendMerged
+            ? "Estimated Total"
           : sec.section === "weekly"
           ? `Estimated Weekly Total Assumes ${scheduleMatchXl?.[1] ?? "5-10s"}`
           : sec.section === "mobdemob"
@@ -802,11 +850,14 @@ export async function buildExcelWorkbook(
               ? `Estimated Weekly Total Assumes ${scheduleMatchXl[1]}`
               : "Lineman Crew Total";
       if (dated && !quote.showProjectTotal) { r += 1; continue; }
-      const isPerWeek = !dated && !quote.dailyQuote && (sec.section === "weekly" || sec.section === "lineman");
+      const isPerWeek = !dated && !extendMerged && !quote.dailyQuote && (sec.section === "weekly" || sec.section === "lineman");
+      const footerAmount = extendMerged
+        ? mergedExtendedTotal(yr.weeklyTotal, yr.linemanTotal)
+        : sec.subtotal;
       ws.getCell(r, 1).value = dated ? "Lineman periods total" : isPerWeek ? `${footLabel} (per week)` : footLabel;
       ws.getCell(r, 1).font = { bold: true };
       ws.mergeCells(r, 1, r, 3);
-      ws.getCell(r, 4).value = sec.subtotal;
+      ws.getCell(r, 4).value = footerAmount;
       ws.getCell(r, 4).numFmt = currency;
       ws.getCell(r, 4).font = { bold: true };
       r += 1;
@@ -814,7 +865,11 @@ export async function buildExcelWorkbook(
       // Suppressed for weekly-indicative quotes (showProjectTotal === false).
       if (isPerWeek && quote.showProjectTotal) {
         const extended =
-          sec.section === "weekly" ? yr.weeklyTotal : yr.linemanTotal;
+          sec.section === "weekly"
+            ? merged
+              ? mergedExtendedTotal(yr.weeklyTotal, yr.linemanTotal)
+              : yr.weeklyTotal
+            : yr.linemanTotal;
         ws.getCell(r, 1).value = `× ${round2(yr.weeks)} weeks on project`;
         ws.getCell(r, 1).font = { bold: true };
         ws.mergeCells(r, 1, r, 3);
