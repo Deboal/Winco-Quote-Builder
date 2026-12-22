@@ -196,6 +196,11 @@ function buildTerms(threshold: number, daily = false): string[] {
 
 const DEFAULT_THRESHOLD = 350;
 
+const ITEM_CELL = "px-3 py-1.5 border border-gray-300 align-top break-words";
+const QTY_CELL = "px-3 py-1.5 border border-gray-300 text-right align-top";
+const MONEY_CELL = "px-3 py-1.5 border border-gray-300 text-right align-top whitespace-nowrap tabular-nums";
+const MONEY_HEAD = "px-3 py-1.5 border border-gray-300 text-right whitespace-nowrap";
+
 function dateRangeText(quote: Quote): string {
   if (quote.startDate && quote.endDate) {
     return `${quote.startDate} – ${quote.endDate}`;
@@ -338,7 +343,11 @@ export function QuotePreviewDocument({
                 sec.section === "eu_rate" ? (
                   // Exclusive-use rate section: rates only — Item | Rate, no
                   // time/distance, no total column, no footer.
-                  <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs">
+                  <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs table-fixed">
+                    <colgroup>
+                      <col className="w-[78%]" />
+                      <col className="w-[22%]" />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th colSpan={2} className="bg-[#212934] text-white text-left px-3 py-1.5 border border-gray-300 text-[11px]">
@@ -347,20 +356,26 @@ export function QuotePreviewDocument({
                       </tr>
                       <tr className="bg-gray-500 text-white text-[10px]">
                         <th className="px-3 py-1.5 border border-gray-300 text-left">Item</th>
-                        <th className="px-3 py-1.5 border border-gray-300 text-right">Rate</th>
+                        <th className={MONEY_HEAD}>Rate</th>
                       </tr>
                     </thead>
                     <tbody>
                       {sec.items.map((it) => (
                         <tr key={it.id}>
-                          <td className="px-3 py-1.5 border border-gray-300">{it.label}</td>
-                          <td className="px-3 py-1.5 border border-gray-300 text-right">{fmtRateWithSuffix(it)}</td>
+                          <td className={ITEM_CELL}>{it.label}</td>
+                          <td className={MONEY_CELL}>{fmtRateWithSuffix(it)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 ) : (
-                <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs">
+                <table key={sec.section} className="w-full border-collapse mb-1.5 text-xs table-fixed">
+                  <colgroup>
+                    <col className="w-[42%]" />
+                    <col className="w-[22%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[16%]" />
+                  </colgroup>
                   <thead>
                     <tr>
                       <th colSpan={4} className="bg-[#212934] text-white text-left px-3 py-1.5 border border-gray-300 text-[11px]">
@@ -370,8 +385,8 @@ export function QuotePreviewDocument({
                     <tr className="bg-gray-500 text-white text-[10px]">
                       <th className="px-3 py-1.5 border border-gray-300 text-left">Item</th>
                       <th className="px-3 py-1.5 border border-gray-300 text-right">Estimated Time / Distance</th>
-                      <th className="px-3 py-1.5 border border-gray-300 text-right">Rate</th>
-                      <th className="px-3 py-1.5 border border-gray-300 text-right">Total</th>
+                      <th className={MONEY_HEAD}>Rate</th>
+                      <th className={MONEY_HEAD}>Total</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -389,16 +404,16 @@ export function QuotePreviewDocument({
                       const wkStr = `${round2(pw)} ${pw === 1 ? "wk" : "wks"}`;
                       return (
                       <tr key={it.id}>
-                        <td className="px-3 py-1.5 border border-gray-300">{isPeriod ? stripRatePeriodToken(it.label) : it.label}</td>
-                        <td className="px-3 py-1.5 border border-gray-300 text-right">
+                        <td className={ITEM_CELL}>{isPeriod ? stripRatePeriodToken(it.label) : it.label}</td>
+                        <td className={QTY_CELL}>
                           {dated
                             ? `${round2(pw)} ${pw === 1 ? "wk" : "wks"} \u00d7 ${round2(it.units)} ${it.units === 1 ? "person" : "persons"}`
                             : extendRow
                               ? `${wkStr} \u00d7 ${fmtTimeDistance(it)}`
                               : fmtTimeDistance(it)}
                         </td>
-                        <td className="px-3 py-1.5 border border-gray-300 text-right">{dated ? `${formatCurrency(it.rate)}/wk/ea` : daily ? fmtRateWithSuffix(it) : formatCurrency(it.rate)}</td>
-                        <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(extendRow ? it.extension * pw : it.extension)}</td>
+                        <td className={MONEY_CELL}>{dated ? `${formatCurrency(it.rate)}/wk/ea` : daily ? fmtRateWithSuffix(it) : formatCurrency(it.rate)}</td>
+                        <td className={MONEY_CELL}>{formatCurrency(extendRow ? it.extension * pw : it.extension)}</td>
                       </tr>
                       );
                     })}
@@ -412,7 +427,7 @@ export function QuotePreviewDocument({
                           ? " (extended across rate periods)"
                           : sec.section !== "mobdemob" && !daily && !mergedTableUsesExtendedRows(sec, displayProjectTotal) ? " (per week)" : ""}
                       </td>
-                      <td className="px-3 py-1.5 border border-gray-300 text-right">
+                      <td className={MONEY_CELL}>
                         {formatCurrency(
                           mergedTableUsesExtendedRows(sec, displayProjectTotal)
                             ? mergedExtendedTotal(yr.weeklyTotal, yr.linemanTotal ?? 0)
@@ -428,7 +443,7 @@ export function QuotePreviewDocument({
                         <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
                           × {round2(yr.weeks ?? 1)} weeks on project
                         </td>
-                        <td className="px-3 py-1.5 border border-gray-300 text-right">
+                        <td className={MONEY_CELL}>
                           {formatCurrency(
                             sec.section === "weekly"
                               ? isMergedWeeklySection(sec)
@@ -443,13 +458,19 @@ export function QuotePreviewDocument({
                 </table>
               ))}
               {displayProjectTotal && (
-                <table className="w-full border-collapse text-xs">
+                <table className="w-full border-collapse text-xs table-fixed">
+                  <colgroup>
+                    <col className="w-[42%]" />
+                    <col className="w-[22%]" />
+                    <col className="w-[20%]" />
+                    <col className="w-[16%]" />
+                  </colgroup>
                   <tfoot>
                     <tr className="bg-[#212934] text-white font-extrabold">
                       <td colSpan={3} className="px-3 py-1.5 border border-gray-300">
                         Estimated Project Total ({yr.year}, {daily ? yearDuration(yr) : `${round2(yr.weeks ?? 1)} wks`})
                       </td>
-                      <td className="px-3 py-1.5 border border-gray-300 text-right">{formatCurrency(yr.projectTotal)}</td>
+                      <td className={MONEY_CELL}>{formatCurrency(yr.projectTotal)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -462,7 +483,7 @@ export function QuotePreviewDocument({
         {displayProjectTotal && (
           <div className="bg-[#212934] text-white p-4 rounded-lg flex justify-between items-center">
             <span className="text-lg font-bold">Grand Total</span>
-            <span className="text-2xl font-bold text-[#FCB033]">{formatCurrency(preview.grandTotal)}</span>
+            <span className="text-2xl font-bold text-[#FCB033] whitespace-nowrap tabular-nums">{formatCurrency(preview.grandTotal)}</span>
           </div>
         )}
 
