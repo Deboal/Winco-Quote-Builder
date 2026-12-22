@@ -125,6 +125,12 @@ function fmtRate(it: PreviewSectionItem): string {
   if (!it.unit) return `$${money(it.rate)}`;
   return `$${money(it.rate)}${rateSuffix(it.unit)}`;
 }
+
+// Letter print width is tight. Keep Rate/Total wide enough for 7-figure
+// currency and /wk/ea suffixes, and take the leftover from Item.
+const RATE_TABLE_COLS_4 = `<colgroup><col class="col-item"/><col class="col-qty"/><col class="col-rate"/><col class="col-total"/></colgroup>`;
+const RATE_TABLE_COLS_2 = `<colgroup><col class="col-item"/><col class="col-rate"/></colgroup>`;
+const EXCEL_COL_WIDTHS = [40, 26, 20, 18] as const;
 interface PreviewSection {
   section: string;
   label: string;
@@ -405,7 +411,7 @@ export function buildHtml(
           const merged = isMergedWeeklySection(sec);
           const extendMerged = mergedTableUsesExtendedRows(sec, quote.showProjectTotal);
           const projectTotal = quote.showProjectTotal && sectionIndex === yr.sections.length - 1
-            ? `<tr class="project-total"><td colspan="${sec.section === "eu_rate" ? 1 : 3}">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num">$${money(yr.projectTotal)}</td></tr>`
+            ? `<tr class="project-total"><td colspan="${sec.section === "eu_rate" ? 1 : 3}">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num total">$${money(yr.projectTotal)}</td></tr>`
             : "";
           const scheduleMatch = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label);
           // Exclusive-use rate section: rates only — a two-column table with
@@ -415,16 +421,17 @@ export function buildHtml(
               .map(
                (raw) => { const it = displayItem(raw, quote.showProjectTotal); return `
             <tr>
-              <td>${escapeHtml(it.label)}</td>
-              <td class="num">${escapeHtml(fmtRate(it))}</td>
+              <td class="item">${escapeHtml(it.label)}</td>
+              <td class="num rate">${escapeHtml(fmtRate(it))}</td>
              </tr>`; },
               );
             return `
-          <table class="rate-table${sec.items.length <= 3 ? " short-section" : ""}">
+          <table class="rate-table rate-table-2${sec.items.length <= 3 ? " short-section" : ""}">
+            ${RATE_TABLE_COLS_2}
             <thead>
               <tr class="section-head"><th colspan="2">${escapeHtml(sec.label)}</th></tr>
               <tr class="col-head">
-                <th>Item</th><th class="num">Rate</th>
+                <th class="item">Item</th><th class="num rate">Rate</th>
               </tr>
             </thead>
             <tbody>${rateRows.slice(0, -1).join("")}</tbody>
@@ -456,10 +463,10 @@ export function buildHtml(
                 );
                 return `
             <tr>
-              <td>${escapeHtml(itemLabel(it))}</td>
-              <td class="num">${escapeHtml(fmtTimeDistance(it))}</td>
-              <td class="num">${escapeHtml(fmtRate(it))}</td>
-              <td class="num">$${money(it.extension)}</td>
+              <td class="item">${escapeHtml(itemLabel(it))}</td>
+              <td class="num qty">${escapeHtml(fmtTimeDistance(it))}</td>
+              <td class="num rate">${escapeHtml(fmtRate(it))}</td>
+              <td class="num total">$${money(it.extension)}</td>
             </tr>`; },
             );
           // For per-week sections (weekly + lineman) show the extension math
@@ -478,16 +485,17 @@ export function buildHtml(
             : sec.subtotal;
           const extRow =
             extended != null && quote.showProjectTotal && !quote.dailyQuote && !dated && !extendMerged
-              ? `<tr class="subtotal-ext"><td colspan="3">&times; ${round2(yr.weeks)} weeks on project</td><td class="num">$${money(extended)}</td></tr>`
+              ? `<tr class="subtotal-ext"><td colspan="3">&times; ${round2(yr.weeks)} weeks on project</td><td class="num total">$${money(extended)}</td></tr>`
               : "";
           const perWeekSuffix = quote.dailyQuote || extendMerged ? "" : " (per week)";
           return `
-          <table class="rate-table${sec.items.length <= 3 ? " short-section" : ""}">
+          <table class="rate-table rate-table-4${sec.items.length <= 3 ? " short-section" : ""}">
+            ${RATE_TABLE_COLS_4}
             <thead>
               <tr class="section-head"><th colspan="4">${escapeHtml(sec.label)}</th></tr>
               <tr class="col-head">
-                <th>Item</th><th class="num">Estimated Time / Distance</th>
-                <th class="num">Rate</th><th class="num">Total</th>
+                <th class="item">Item</th><th class="num qty">Estimated Time / Distance</th>
+                <th class="num rate">Rate</th><th class="num total">Total</th>
               </tr>
             </thead>
             <tbody>${rows.slice(0, -1).join("")}</tbody>
@@ -495,7 +503,7 @@ export function buildHtml(
                  Keep the final item with its totals, not the entire long table. -->
             <tbody class="section-ending">
               ${rows.slice(-1).join("")}
-              ${dated ? (quote.showProjectTotal ? `<tr class="subtotal"><td colspan="3">Lineman periods total</td><td class="num">$${money(sec.subtotal)}</td></tr>` : "") : `<tr class="subtotal"><td colspan="3">${footerLabel}${perWeekSuffix}</td><td class="num">$${money(footerAmount)}</td></tr>`}
+              ${dated ? (quote.showProjectTotal ? `<tr class="subtotal"><td colspan="3">Lineman periods total</td><td class="num total">$${money(sec.subtotal)}</td></tr>` : "") : `<tr class="subtotal"><td colspan="3">${footerLabel}${perWeekSuffix}</td><td class="num total">$${money(footerAmount)}</td></tr>`}
               ${extRow}
               ${projectTotal}
             </tbody>
@@ -515,8 +523,8 @@ export function buildHtml(
         })
         .join("");
       const projectTotalRow = quote.showProjectTotal && yr.sections.length === 0
-        ? `<table class="rate-table"><tbody>
-          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num">$${money(yr.projectTotal)}</td></tr>
+        ? `<table class="rate-table rate-table-4">${RATE_TABLE_COLS_4}<tbody>
+          <tr class="project-total"><td colspan="3">Estimated Project Total (${yr.year}, ${quote.dailyQuote ? yearDuration(quote, yr) : `${round2(yr.weeks)} wks`})</td><td class="num total">$${money(yr.projectTotal)}</td></tr>
         </tbody></table>`
         : "";
       const bannerText = quote.showProjectTotal
@@ -558,17 +566,26 @@ export function buildHtml(
     ul.details { margin: 4px 0 12px 18px; padding: 0; }
     ul.details li { margin-bottom: 3px; }
     .year-banner { background: ${GOLD_HEX}; color: ${CHARCOAL_HEX}; font-weight: 800; padding: 8px 12px; margin: 18px 0 8px; font-size: 13px; letter-spacing: 1px; }
-    table.rate-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; }
+    table.rate-table { width: 100%; border-collapse: collapse; margin-bottom: 6px; table-layout: fixed; }
     table.rate-table th, table.rate-table td { border: 1px solid #cfd4d8; padding: 5px 8px; }
     table.rate-table thead { display: table-header-group; }
+    table.rate-table-4 col.col-item { width: 42%; }
+    table.rate-table-4 col.col-qty { width: 22%; }
+    table.rate-table-4 col.col-rate { width: 20%; }
+    table.rate-table-4 col.col-total { width: 16%; }
+    table.rate-table-2 col.col-item { width: 78%; }
+    table.rate-table-2 col.col-rate { width: 22%; }
     tr, .section-ending, .top, .sig, .keep-together { break-inside: avoid; }
     .new-page { break-before: page; }
     .year-banner, .section-title, .title { break-after: avoid; }
     p, li { orphans: 2; widows: 2; }
-    td, li { overflow-wrap: anywhere; }
+    li { overflow-wrap: anywhere; }
+    td.item, th.item { overflow-wrap: break-word; word-break: normal; }
+    td.qty, th.qty { overflow-wrap: break-word; word-break: normal; }
     .section-head th { background: ${CHARCOAL_HEX}; color: #fff; text-align: left; font-size: 11px; }
     .col-head th { background: #6c757d; color: #fff; font-size: 10px; }
-    .num { text-align: right; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.rate, td.total, th.rate, th.total { white-space: nowrap; }
     tr.subtotal td { background: #f1f3f5; font-weight: 700; }
     tr.project-total td { background: ${CHARCOAL_HEX}; color: #fff; font-weight: 800; }
     .terms { font-size: 9.5px; }
@@ -691,12 +708,7 @@ export async function buildExcelWorkbook(
   const ws = wb.addWorksheet("Estimate", {
     properties: { defaultColWidth: 18 },
   });
-  ws.columns = [
-    { width: 46 },
-    { width: 22 },
-    { width: 16 },
-    { width: 16 },
-  ];
+  ws.columns = EXCEL_COL_WIDTHS.map((width) => ({ width }));
 
   const fill = (color: string): ExcelJS.Fill => ({
     type: "pattern",
@@ -800,9 +812,11 @@ export async function buildExcelWorkbook(
         r += 1;
         for (const it of sec.items) {
           ws.getCell(r, 1).value = it.label;
+          ws.getCell(r, 1).alignment = { wrapText: true, vertical: "top" };
           ws.getCell(r, 2).value = it.unit
             ? `$${money(it.rate)}${rateSuffix(it.unit)}`
             : it.rate;
+          ws.getCell(r, 2).alignment = { horizontal: "right", wrapText: false };
           if (!it.unit) ws.getCell(r, 2).numFmt = currency;
           r += 1;
         }
@@ -827,13 +841,17 @@ export async function buildExcelWorkbook(
           merged ? extendMerged : quote.showProjectTotal,
         );
         ws.getCell(r, 1).value = itemLabel(it);
+        ws.getCell(r, 1).alignment = { wrapText: true, vertical: "top" };
         ws.getCell(r, 2).value = fmtTimeDistance(it);
+        ws.getCell(r, 2).alignment = { wrapText: true, vertical: "top", horizontal: "right" };
         ws.getCell(r, 3).value = it.unit
           ? `$${money(it.rate)}${rateSuffix(it.unit)}`
           : it.rate;
+        ws.getCell(r, 3).alignment = { horizontal: "right", wrapText: false };
         if (!it.unit) ws.getCell(r, 3).numFmt = currency;
         ws.getCell(r, 4).value = it.extension;
         ws.getCell(r, 4).numFmt = currency;
+        ws.getCell(r, 4).alignment = { horizontal: "right", wrapText: false };
         r += 1;
       }
       const scheduleMatchXl = /Assumes\s+([\d]+-[\d]+s)/i.exec(sec.label);
@@ -860,6 +878,7 @@ export async function buildExcelWorkbook(
       ws.getCell(r, 4).value = footerAmount;
       ws.getCell(r, 4).numFmt = currency;
       ws.getCell(r, 4).font = { bold: true };
+      ws.getCell(r, 4).alignment = { horizontal: "right", wrapText: false };
       r += 1;
       // Extension math: per-week subtotal × this year's weeks = extended total.
       // Suppressed for weekly-indicative quotes (showProjectTotal === false).
@@ -876,6 +895,7 @@ export async function buildExcelWorkbook(
         ws.getCell(r, 4).value = extended;
         ws.getCell(r, 4).numFmt = currency;
         ws.getCell(r, 4).font = { bold: true };
+        ws.getCell(r, 4).alignment = { horizontal: "right", wrapText: false };
         r += 1;
       }
     }
@@ -889,6 +909,7 @@ export async function buildExcelWorkbook(
       ws.getCell(r, 4).numFmt = currency;
       ws.getCell(r, 4).font = { bold: true, color: { argb: "FFFFFFFF" } };
       ws.getCell(r, 4).fill = fill(CHARCOAL);
+      ws.getCell(r, 4).alignment = { horizontal: "right", wrapText: false };
       r += 1;
     }
     r += 1;

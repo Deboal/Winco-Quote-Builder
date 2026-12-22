@@ -23,8 +23,10 @@ export const pdfBrandStyles = `
   ul.details { margin: 3pt 0 10pt 15pt; padding: 0; }
   ul.details li { margin-bottom: 2pt; }
   .year-banner { background: #FDC382; color: #000; font-size: 10pt; padding: 6pt; margin: 12pt 0 6pt; letter-spacing: 1pt; }
-  table.rate-table { margin-bottom: 6pt; font-size: 8.25pt; }
+  table.rate-table { margin-bottom: 6pt; font-size: 8.25pt; table-layout: fixed; width: 100%; }
   table.rate-table th, table.rate-table td { padding: 3pt 5pt; border: .5pt solid #CECACB; }
+  td.rate, td.total, th.rate, th.total { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.item, th.item { overflow-wrap: break-word; word-break: normal; }
   .section-head th { background: #000; font-size: 8.25pt; color: #fff; }
   .col-head th { background: #555555; color: #fff; font-size: 7.5pt; }
   tr.subtotal td, tr.subtotal-ext td, tr.project-total td { background: #F1EEEF; color: #000; font-weight: 700; }

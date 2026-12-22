@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, expect, it } from "vitest";
+import { beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import express from "express";
 import supertest from "supertest";
 import { db, pool, localsTable, localRateYearsTable, localRoleWagesTable, classificationsTable, quotesTable, quoteLinemanDetailTable, quoteLineItemsTable, quoteDocumentsTable } from "@workspace/db";
@@ -25,6 +25,7 @@ let localId: number, classificationId: number, quoteId: number, firstId: number,
 const quoteIds: number[] = [];
 const objects: string[] = [];
 const storage = new ObjectStorageService();
+const uploads = new Map<string, Buffer>();
 const body = () => ({
   localId, year: 2027, workweekStart: "2027-01-29",
   targetMargin: 0.25, weeks: 2.5,
@@ -32,6 +33,16 @@ const body = () => ({
   schedule: { wdDays: 5, wdHrs: 10, satHrs: 0, sunHrs: 0, holHrs: 0, weeks: 2.5 },
 });
 beforeAll(async () => {
+  vi.spyOn(ObjectStorageService.prototype, "uploadObjectBytes").mockImplementation(async (name, bytes) => {
+    const path = `/objects/${name}`;
+    uploads.set(path, Buffer.from(bytes));
+    return path;
+  });
+  vi.spyOn(ObjectStorageService.prototype, "readObjectBytes").mockImplementation(async (path) => {
+    const bytes = uploads.get(path);
+    if (!bytes) throw new Error(`Missing uploaded object ${path}`);
+    return bytes;
+  });
   await ensureUnionDateIdentity();
   const [cls] = await db.insert(classificationsTable).values({ label: "Union date fixture", active: true }).returning();
   classificationId = cls.id;
@@ -50,7 +61,8 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   role = "Administrator";
-  for (const path of objects) await (await storage.getObjectEntityFile(path)).delete().catch(() => {});
+  vi.restoreAllMocks();
+  uploads.clear();
   for (const id of quoteIds) {
     await db.delete(quoteDocumentsTable).where(eq(quoteDocumentsTable.quoteId, id));
     await db.delete(quoteLineItemsTable).where(eq(quoteLineItemsTable.quoteId, id));

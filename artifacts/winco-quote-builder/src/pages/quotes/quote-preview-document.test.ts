@@ -163,3 +163,43 @@ describe("QuotePreviewDocument merged lineman table", () => {
     expect(html).toContain("$12,364.22");
   });
 });
+
+describe("QuotePreviewDocument numeric column layout", () => {
+  it("keeps Rate and Total amounts on one line with nowrap tabular figures", () => {
+    const html = render(preview({
+      grandTotal: 1234567.89,
+      years: [{
+        year: 2027,
+        weeks: 1,
+        mobTotal: 0,
+        weeklyTotal: 1234567.89,
+        linemanTotal: 12364.22,
+        projectTotal: 1234567.89,
+        sections: [{
+          section: "weekly",
+          label: "Customer Project Weekly Rate (Assumes 5-10s)",
+          subtotal: 81843.98,
+          items: [
+            { id: 1, quoteId: 1, year: 2027, section: "weekly", label: "MD500/530 — Aircraft Weekly Rate all-in", timeDistance: 1, units: 1, rate: 46364.04, extension: 46364.04, sortOrder: 1, isCustom: true, weeks: 1, unit: "week" },
+            { id: 2, quoteId: 1, year: 2027, section: "lineman", label: "Journeyman Lineman — 2027-08-02 to 2027-08-08; effective 2026-06-01 [rate period]", timeDistance: 1, units: 1, rate: 12364.22, extension: 12364.22, sortOrder: 2, isCustom: true, weeks: 1, unit: "week_per_lineman", noun: "Lineman" },
+            { id: 3, quoteId: 1, year: 2027, section: "weekly", label: "Seven-figure weekly total check", timeDistance: 1, units: 1, rate: 1234567.89, extension: 1234567.89, sortOrder: 3, isCustom: true, weeks: 1, unit: "week" },
+          ],
+        }],
+      }],
+    }), { ...quote, showProjectTotal: true }, true);
+    expect(html).toContain("table-fixed");
+    expect(html).toContain("whitespace-nowrap");
+    expect(html).toContain("tabular-nums");
+    expect(html).toContain("w-[42%]");
+    expect(html).toContain("w-[20%]");
+    expect(html).toContain("w-[16%]");
+    expect(html).toContain("$46,364.04");
+    expect(html).toContain("$12,364.22");
+    expect(html).toContain("$1,234,567.89");
+    expect(html).toContain("$81,843.98");
+    expect(html).toMatch(/whitespace-nowrap tabular-nums[^>]*>\$46,364\.04/);
+    expect(html).toMatch(/whitespace-nowrap tabular-nums[^>]*>\$12,364\.22/);
+    expect(html).toMatch(/whitespace-nowrap tabular-nums[^>]*>\$1,234,567\.89/);
+  });
+});
+
