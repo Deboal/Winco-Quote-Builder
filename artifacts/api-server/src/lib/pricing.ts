@@ -93,7 +93,14 @@ export const STANDARD_SHARED_OUTLINE: StandardLineDef[] = [
 ];
 
 // Fallback average flight hours per week when an aircraft has none set.
+// Standard / exclusive-use quotes keep the historical 18 hr/week minimum.
 export const DEFAULT_AVG_HOURS = 18;
+// Large projects have no weekly flight-hour minimum.
+export const LARGE_PROJECT_AVG_HOURS = 0;
+
+export function defaultAvgHoursForPricingPath(pricingPath?: string | null): number {
+  return pricingPath === "large_project" ? LARGE_PROJECT_AVG_HOURS : DEFAULT_AVG_HOURS;
+}
 
 export interface QuoteAircraftSpec {
   dailyFlightHours?: number;
@@ -645,7 +652,9 @@ export async function generateLargeProjectLines(
       );
       if (!rate) continue;
       const weeks = Math.max(0, acAlloc[acIdx].get(year) ?? 0);
-      const avgHours = normHours(ac.avgHoursPerWeek);
+      // Large projects bill only the hours entered on the aircraft. Zero means
+      // no weekly minimum and no flight-hour line or charge.
+      const avgHours = ac.avgHoursPerWeek > 0 ? ac.avgHoursPerWeek : 0;
       const note = `Large project: ${ac.aircraftName} / ${tier.label} margin`;
       lines.push({
         year,
@@ -661,20 +670,23 @@ export async function generateLargeProjectLines(
         weeks,
         unit: "week",
       });
-      lines.push({
-        year,
-        section: "weekly",
-        label: `${ac.aircraftName} — Aircraft Flight Hours all-in (${round2(avgHours)} hr/wk)`,
-        timeDistance: avgHours,
-        units: 1,
-        rate: rate.hourlySell,
-        extension: round2(avgHours * rate.hourlySell),
-        sourceNote: note,
-        sortOrder: sort++,
-        weeksApplied: false,
-        weeks,
-        unit: "hr",
-      });
+      if (avgHours > 0) {
+        lines.push({
+          year,
+          section: "weekly",
+          label: `${ac.aircraftName} — Aircraft Flight Hours all-in (${round2(avgHours)} hr/wk)`,
+          timeDistance: avgHours,
+          units: 1,
+          rate: rate.hourlySell,
+          extension: round2(avgHours * rate.hourlySell),
+          sourceNote: note,
+          sortOrder: sort++,
+          weeksApplied: false,
+          weeks,
+          unit: "hr",
+          noun: "Aircraft",
+        });
+      }
     }
   }
   return { lines, warnings };
@@ -913,7 +925,7 @@ export async function buildDefaultAircraftSpec(
     aircraftName,
     weeksOnProject:
       quote.weeksOnProject && quote.weeksOnProject > 0 ? quote.weeksOnProject : 1,
-    avgHoursPerWeek: DEFAULT_AVG_HOURS,
+    avgHoursPerWeek: defaultAvgHoursForPricingPath(quote.pricingPath),
   };
 }
 

@@ -15,6 +15,7 @@ import {
   mergedTableUsesExtendedRows,
   sectionUsesDatedPeriodLayout,
 } from "./estimateTableMerge";
+import { resolveLineNoun } from "./lineItemNoun";
 
 const objectStorageService = new ObjectStorageService();
 
@@ -100,7 +101,7 @@ function rateSuffix(unit: string): string {
 }
 
 function itemLabel(it: PreviewSectionItem): string {
-  const noun = it.noun ?? (it.unit ? UNIT_DISPLAY[it.unit]?.noun : undefined);
+  const noun = resolveLineNoun(it, it.unit ? UNIT_DISPLAY[it.unit]?.noun : undefined);
   if (!noun || it.units <= 1) return it.label;
   return `${it.label} (x${it.units} ${noun})`;
 }
@@ -114,7 +115,7 @@ function fmtTimeDistance(it: PreviewSectionItem): string {
     return `${money(it.timeDistance)} \u00d7 ${money(it.units)}`;
   }
   const tdStr = qtyWord(it.unit, it.timeDistance);
-  const nounRaw = it.noun ?? d.noun;
+  const nounRaw = resolveLineNoun(it, d.noun);
   if (!nounRaw) {
     return `${tdStr} \u00d7 ${fmtCount(it.units)}`;
   }

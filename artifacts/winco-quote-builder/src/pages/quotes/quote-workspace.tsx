@@ -68,6 +68,7 @@ import { useAuth } from "@/lib/auth";
 import { LinemanRateBuilder, type FuseCrewConfig } from "../lineman/lineman-rate-builder";
 import { scheduleWeeklyHours } from "../lineman/calc";
 import { CustomerAutocomplete } from "@/components/customer-autocomplete";
+import { defaultUnitsForLabel, displayLineNoun, inferLineNounFromLabel } from "./line-item-noun";
 import type { QuoteCustomer } from "@workspace/api-client-react";
 
 // Shared indicator + action for when the priced line items are "behind" the
@@ -1678,6 +1679,9 @@ function LineItemsTab({
                 quoteId={quoteId}
                 yearTotal={yearTotal}
                 yearWeeks={yearWeeks}
+                linemanCount={quote.linemanCount}
+                crewSize={quote.crewSize}
+                truckCount={quote.truckCount}
                 onChanged={onChanged}
               />
             );
@@ -1701,6 +1705,9 @@ function YearLineItems({
   quoteId,
   yearTotal,
   yearWeeks,
+  linemanCount,
+  crewSize,
+  truckCount,
   onChanged,
 }: {
   dailyQuote: boolean;
@@ -1711,6 +1718,9 @@ function YearLineItems({
   quoteId: number;
   yearTotal: number;
   yearWeeks: number;
+  linemanCount?: number | null;
+  crewSize?: number | null;
+  truckCount?: number | null;
   onChanged: () => void;
 }) {
   const [adding, setAdding] = useState(false);
@@ -1770,6 +1780,7 @@ function YearLineItems({
               <th className="px-4 py-2 text-left">Label</th>
               <th className="px-2 py-2 text-right w-24">Time/Dist</th>
               <th className="px-2 py-2 text-right w-20">Units</th>
+              <th className="px-2 py-2 text-left w-28">Multiplier</th>
               <th className="px-2 py-2 text-right w-28">Rate</th>
               <th className="px-2 py-2 text-left w-36">Unit</th>
               <th className="px-2 py-2 text-right w-20">{dailyQuote ? "Basis" : "Weeks"}</th>
@@ -1798,13 +1809,16 @@ function YearLineItems({
                 dailyQuote={dailyQuote}
                 quoteId={quoteId}
                 year={year}
+                linemanCount={linemanCount}
+                crewSize={crewSize}
+                truckCount={truckCount}
                 onDone={() => setAdding(false)}
                 onChanged={onChanged}
               />
             )}
             {items.length === 0 && !adding && (
               <tr>
-                <td colSpan={9} className="px-4 py-4 text-center text-muted-foreground">
+                <td colSpan={10} className="px-4 py-4 text-center text-muted-foreground">
                   No items for this year. Use "Add Line Item" or Auto-Generate Lines.
                 </td>
               </tr>
@@ -1840,6 +1854,7 @@ function LineItemRow({
   const [rate, setRate] = useState(String(item.rate));
   const [weeks, setWeeks] = useState(String(item.weeks ?? 1));
   const [unit, setUnit] = useState(item.unit ?? UNIT_NONE);
+  const [noun, setNoun] = useState(displayLineNoun(item));
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const isMob = dailyQuote || item.section === "mobdemob";
@@ -1856,6 +1871,7 @@ function LineItemRow({
     u !== item.units ||
     r !== item.rate ||
     unit !== (item.unit ?? UNIT_NONE) ||
+    noun !== displayLineNoun(item) ||
     (!isMob && w !== normWeeks(item.weeks));
 
   const handleSave = async () => {
@@ -1874,6 +1890,7 @@ function LineItemRow({
           units: u,
           rate: r,
           unit: unit === UNIT_NONE ? null : unit,
+          noun: noun.trim() ? noun.trim() : null,
           ...(isMob ? {} : { weeks: normWeeks(w) }),
         },
       });
@@ -1937,6 +1954,15 @@ function LineItemRow({
           value={units}
           onChange={(e) => setUnits(e.target.value)}
           className="h-8 text-right"
+        />
+      </td>
+      <td className="px-2 py-1">
+        <Input
+          value={noun}
+          onChange={(e) => setNoun(e.target.value)}
+          className="h-8"
+          placeholder="e.g. Truck"
+          title="Multiplier label shown after the unit count, e.g. Lineman, Truck, Aircraft"
         />
       </td>
       <td className="px-2 py-1">
@@ -2038,12 +2064,18 @@ function AddLineItemRow({
   dailyQuote,
   quoteId,
   year,
+  linemanCount,
+  crewSize,
+  truckCount,
   onDone,
   onChanged,
 }: {
   dailyQuote: boolean;
   quoteId: number;
   year: number;
+  linemanCount?: number | null;
+  crewSize?: number | null;
+  truckCount?: number | null;
   onDone: () => void;
   onChanged: () => void;
 }) {
@@ -2051,8 +2083,21 @@ function AddLineItemRow({
   const [label, setLabel] = useState("");
   const [section, setSection] = useState<LineItemInputSection>(QuoteLineItemSection.weekly);
   const [units, setUnits] = useState("1");
+  const [unitsTouched, setUnitsTouched] = useState(false);
+  const [noun, setNoun] = useState("");
+  const [nounTouched, setNounTouched] = useState(false);
   const [rate, setRate] = useState("0");
   const [unit, setUnit] = useState(UNIT_NONE);
+
+  const applyLabelDefaults = (nextLabel: string) => {
+    setLabel(nextLabel);
+    if (!unitsTouched) {
+      setUnits(String(defaultUnitsForLabel(nextLabel, { linemanCount, crewSize, truckCount })));
+    }
+    if (!nounTouched) {
+      setNoun(inferLineNounFromLabel(nextLabel) ?? displayLineNoun({ label: nextLabel, unit: unit === UNIT_NONE ? null : unit }));
+    }
+  };
 
   const handleAdd = async () => {
     if (!label.trim()) {
@@ -2069,6 +2114,7 @@ function AddLineItemRow({
           units: parseFloat(units) || 0,
           rate: parseFloat(rate) || 0,
           unit: unit === UNIT_NONE ? undefined : unit,
+          noun: noun.trim() || inferLineNounFromLabel(label) || undefined,
         },
       });
       toast({ title: "Line item added" });
@@ -2081,13 +2127,13 @@ function AddLineItemRow({
 
   return (
     <tr className="bg-amber-50/60">
-      <td colSpan={9} className="px-4 py-3">
+      <td colSpan={10} className="px-4 py-3">
         <div className="flex flex-wrap items-end gap-2">
           <div className="flex-1 min-w-[160px] space-y-1">
             <Label className="text-xs">Label</Label>
             <Input
               value={label}
-              onChange={(e) => setLabel(e.target.value)}
+              onChange={(e) => applyLabelDefaults(e.target.value)}
               className="h-8"
               placeholder="Custom line item"
             />
@@ -2112,8 +2158,23 @@ function AddLineItemRow({
             <Input
               type="number"
               value={units}
-              onChange={(e) => setUnits(e.target.value)}
+              onChange={(e) => {
+                setUnitsTouched(true);
+                setUnits(e.target.value);
+              }}
               className="h-8 text-right"
+            />
+          </div>
+          <div className="w-28 space-y-1">
+            <Label className="text-xs">Multiplier</Label>
+            <Input
+              value={noun}
+              onChange={(e) => {
+                setNounTouched(true);
+                setNoun(e.target.value);
+              }}
+              className="h-8"
+              placeholder="e.g. Truck"
             />
           </div>
           <div className="w-28 space-y-1">
@@ -2127,7 +2188,12 @@ function AddLineItemRow({
           </div>
           <div className="w-40 space-y-1">
             <Label className="text-xs">Unit</Label>
-            <Select value={unit} onValueChange={setUnit}>
+            <Select value={unit} onValueChange={(v) => {
+              setUnit(v);
+              if (!nounTouched) {
+                setNoun(inferLineNounFromLabel(label) ?? displayLineNoun({ label, unit: v === UNIT_NONE ? null : v }));
+              }
+            }}>
               <SelectTrigger className="h-8 text-xs">
                 <SelectValue placeholder="— none —" />
               </SelectTrigger>
@@ -2789,7 +2855,8 @@ function AircraftManager({
   const [adding, setAdding] = useState(false);
   const [selectedName, setSelectedName] = useState<string>("");
   const [weeks, setWeeks] = useState("1");
-  const [avgHours, setAvgHours] = useState("18");
+  const defaultAvgHours = isLargeProject ? "0" : "18";
+  const [avgHours, setAvgHours] = useState(defaultAvgHours);
   const [dailyHours, setDailyHours] = useState({ dailyFlightHours: 0, dailyMobHours: 0, dailyDemobHours: 0 });
 
   // Default the add-aircraft selector to MD500/530 (or the first catalog
@@ -2822,7 +2889,7 @@ function AircraftManager({
       setAdding(false);
       setSelectedName("");
       setWeeks("1");
-      setAvgHours("18");
+      setAvgHours(defaultAvgHours);
       setDailyHours({ dailyFlightHours: 0, dailyMobHours: 0, dailyDemobHours: 0 });
       onChanged();
       toast({ title: "Aircraft added" });
@@ -2837,7 +2904,7 @@ function AircraftManager({
         <div>
           <CardTitle>Aircraft</CardTitle>
           <CardDescription>
-            {dailyQuote ? "Enter total hours over the quote, not hours per day. Flight, mob and demob use the same blended hourly rate; no booking minimum is added." : "Each aircraft generates per-year flight-hour and weekly lines when you auto-generate."}
+            {dailyQuote ? "Enter total hours over the quote, not hours per day. Flight, mob and demob use the same blended hourly rate; no booking minimum is added." : isLargeProject ? "Large projects have no weekly flight-hour minimum. Leave average hours at 0 unless estimated flight hours should be billed." : "Each aircraft generates per-year flight-hour and weekly lines when you auto-generate."}
           </CardDescription>
         </div>
         <Button size="sm" variant="outline" onClick={() => setAdding((v) => !v)}>
@@ -2851,7 +2918,7 @@ function AircraftManager({
               <tr>
                 <th className="px-2 py-2 text-left">Aircraft</th>
                 {dailyQuote ? <th className="px-2 py-2 text-left" colSpan={2}>Total Flight / Mob / Demob Hours</th> : <><th className="px-2 py-2 text-right w-32">Weeks</th>
-                <th className="px-2 py-2 text-right w-40">Avg Hrs / Week</th></>}
+                <th className="px-2 py-2 text-right w-40">{isLargeProject ? "Est. Hrs / Week" : "Avg Hrs / Week"}</th></>}
                 <th className="px-2 py-2 text-right w-24">Actions</th>
               </tr>
             </thead>
@@ -2903,7 +2970,7 @@ function AircraftManager({
               />
             </div>
             <div className="space-y-2">
-              <Label>Avg Hrs / Week</Label>
+              <Label>{isLargeProject ? "Est. Hrs / Week" : "Avg Hrs / Week"}</Label>
               <FlightHoursInput value={avgHours} onChange={setAvgHours} />
             </div></>}
             <div className="col-span-4 flex gap-2">

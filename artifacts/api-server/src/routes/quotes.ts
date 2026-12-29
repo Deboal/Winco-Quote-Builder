@@ -59,8 +59,9 @@ import {
   findYearsMissingRates,
   resolveAircraftSpecs,
   buildDefaultAircraftSpec,
-  DEFAULT_AVG_HOURS,
+  defaultAvgHoursForPricingPath,
 } from "../lib/pricing";
+import { inferLineNounFromLabel } from "../lib/lineItemNoun";
 import { coerceOt } from "./lineman";
 import { round2 } from "../lib/money";
 import { computeUnionPeriods } from "../lib/unionPricing";
@@ -775,7 +776,7 @@ router.post("/quotes/:id/line-items", requireEditor, async (req, res) => {
       sortOrder: (maxRow?.sortOrder ?? 0) + 1,
       isCustom: true,
       unit: body.unit ?? null,
-      noun: body.noun ?? null,
+      noun: body.noun ?? inferLineNounFromLabel(body.label) ?? null,
     })
     .returning();
   await writeAudit(req, {
@@ -933,7 +934,7 @@ router.post("/quotes/:id/aircraft", requireEditor, async (req, res) => {
       aircraftId: body.aircraftId ?? null,
       aircraftName: body.aircraftName,
       weeksOnProject: body.weeksOnProject,
-      avgHoursPerWeek: body.avgHoursPerWeek ?? DEFAULT_AVG_HOURS,
+      avgHoursPerWeek: body.avgHoursPerWeek ?? defaultAvgHoursForPricingPath(quote.pricingPath),
       dailyFlightHours: body.dailyFlightHours ?? 0,
       dailyMobHours: body.dailyMobHours ?? 0,
       dailyDemobHours: body.dailyDemobHours ?? 0,
