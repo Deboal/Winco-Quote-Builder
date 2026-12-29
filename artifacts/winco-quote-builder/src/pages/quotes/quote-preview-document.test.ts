@@ -51,6 +51,33 @@ function render(p: QuotePreview, q: Quote = quote, showProjectTotal = false) {
   }));
 }
 
+describe("QuotePreviewDocument line-item multiplier nouns", () => {
+  it("shows Lineman Travel Wages as hours times Linemen and honors a stored override", () => {
+    const html = render(preview({
+      years: [{
+        year: 2027,
+        weeks: 1,
+        mobTotal: 22118.4,
+        weeklyTotal: 0,
+        linemanTotal: 0,
+        projectTotal: 22118.4,
+        sections: [{
+          section: "mobdemob",
+          label: "Mobilization / Demobilization Requirements",
+          subtotal: 22118.4,
+          items: [
+            { id: 10, quoteId: 1, year: 2027, section: "mobdemob", label: "Lineman Travel Wages", timeDistance: 32, units: 4, rate: 172.8, extension: 22118.4, sortOrder: 1, isCustom: true, weeks: 1, unit: "hr", noun: "Lineman" },
+            { id: 11, quoteId: 1, year: 2027, section: "mobdemob", label: "Lineman Travel Wages override", timeDistance: 32, units: 5, rate: 172.8, extension: 27648, sortOrder: 2, isCustom: true, weeks: 1, unit: "hr", noun: "Crew" },
+          ],
+        }],
+      }],
+    }));
+    expect(html).toContain("32.00 hours × 4 Linemen");
+    expect(html).toContain("32.00 hours × 5 Crew");
+    expect(html).not.toContain("32.00 hours × 4 Aircraft");
+  });
+});
+
 describe("QuotePreviewDocument merged lineman table", () => {
   it("renders crew rows inside the weekly aircraft table with a combined weekly total", () => {
     const html = render(preview());

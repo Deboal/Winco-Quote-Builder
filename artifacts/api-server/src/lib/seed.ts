@@ -21,7 +21,7 @@ import {
 import type { OtConfig } from "@workspace/db";
 import { eq, inArray, and, ne } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "./auth";
-import { DEFAULT_OT_CONFIG, DEFAULT_AVG_HOURS } from "./pricing";
+import { DEFAULT_OT_CONFIG, defaultAvgHoursForPricingPath } from "./pricing";
 import { logger } from "./logger";
 import { DAILY_RATE_ITEMS, DAILY_WORKBOOK_RATES } from "./dailyRates";
 
@@ -781,7 +781,7 @@ export async function migrateQuoteAircraft(): Promise<void> {
       aircraftName,
       weeksOnProject:
         q.weeksOnProject && q.weeksOnProject > 0 ? q.weeksOnProject : 1,
-      avgHoursPerWeek: DEFAULT_AVG_HOURS,
+      avgHoursPerWeek: defaultAvgHoursForPricingPath(q.pricingPath),
       sortOrder: 0,
     });
     created++;

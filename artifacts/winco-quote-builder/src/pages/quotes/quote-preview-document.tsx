@@ -1,5 +1,6 @@
 import type { Quote, QuoteAircraft, QuotePreview } from "@workspace/api-client-react";
 import { formatCurrency } from "@/lib/utils";
+import { resolveLineNoun } from "./line-item-noun";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -99,7 +100,7 @@ function datedSectionSubtotal(
   return sec.items.reduce((s, it) => s + it.extension * periodWeeks(it), 0);
 }
 
-function fmtTimeDistance(it: { timeDistance?: number | null; units: number; unit?: string | null; noun?: string | null }): string {
+function fmtTimeDistance(it: { label?: string | null; timeDistance?: number | null; units: number; unit?: string | null; noun?: string | null }): string {
   const td = it.timeDistance ?? 0;
   const unit = it.unit;
   const d = unit ? UNIT_DISPLAY[unit] : undefined;
@@ -107,7 +108,7 @@ function fmtTimeDistance(it: { timeDistance?: number | null; units: number; unit
     return `${fmtNum(td)} \u00d7 ${fmtNum(it.units)}`;
   }
   const tdStr = `${fmtNum(td)} ${td === 1 ? d.word : d.plural}`;
-  const nounRaw = it.noun ?? d.noun;
+  const nounRaw = resolveLineNoun(it, d.noun);
   if (!nounRaw) {
     return `${tdStr} \u00d7 ${fmtCount(it.units)}`;
   }
